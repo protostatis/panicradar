@@ -1,14 +1,15 @@
 import { useState } from 'react';
 import { trackEvent, GA_EVENTS } from '../../utils/analytics';
 
-const HeroSignals = ({ hooks }) => {
+const HeroSignals = ({ hooks, briefingDate }) => {
   const [copiedIndex, setCopiedIndex] = useState(null);
 
   if (!hooks || hooks.length === 0) return null;
 
   const handleShare = async (hook, index) => {
-    const url = `${window.location.origin}/news?utm_source=share&utm_medium=signal_card&utm_campaign=daily_briefing`;
-    const text = `PanicRadar signal ${index + 1}: ${hook}`;
+    const url = `${window.location.origin}/news#top-signals`;
+    const datePart = briefingDate ? ` (${briefingDate})` : '';
+    const text = `PanicRadar daily briefing${datePart}: ${hook}`;
 
     trackEvent(GA_EVENTS.NEWS_SHARE_CLICK, {
       label: `top_signal_${index + 1}`,
@@ -33,6 +34,8 @@ const HeroSignals = ({ hooks }) => {
       setCopiedIndex(null);
     }
   };
+
+
 
   return (
     <section id="top-signals" className="radar-panel scroll-mt-32 overflow-hidden p-5 sm:p-6">

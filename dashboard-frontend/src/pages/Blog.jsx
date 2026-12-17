@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import useSEO from '../hooks/useSEO';
+import useRouteSEO from '../hooks/useRouteSEO';
 import { trackEvent, GA_EVENTS } from '../utils/analytics';
 
 const blogPosts = [
@@ -38,12 +38,7 @@ const blogPosts = [
 ];
 
 const Blog = () => {
-  useSEO({
-    title: 'Blog — Crypto Sentiment Research & Analysis',
-    description:
-      'Research findings on crypto sentiment analysis, Bayesian source weighting, and contrarian signal detection. Data-driven insights from PanicRadar.',
-    url: 'https://panicradar.ai/blog',
-  });
+  useRouteSEO('/blog');
 
   return (
     <div className="mx-auto max-w-6xl space-y-8">

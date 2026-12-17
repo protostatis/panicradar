@@ -1,171 +1,85 @@
+import { Link } from 'react-router-dom';
+import useRouteSEO from '../hooks/useRouteSEO';
+
 const About = () => {
+  useRouteSEO('/about');
+
   return (
-    <div className="mx-auto max-w-6xl space-y-8">
-      <div className="radar-panel p-6 sm:p-8">
-        <div className="radar-kicker mb-3">Methodology</div>
-        <h1 className="max-w-3xl text-3xl font-bold text-slate-100 mb-2 sm:text-4xl">
-          About PanicRadar.ai
+    <div className="mx-auto max-w-5xl space-y-8">
+      <header className="radar-panel radar-panel--accent p-6 sm:p-8 lg:p-10">
+        <div className="radar-kicker radar-kicker--tick">Methodology &amp; limits</div>
+        <h1 className="font-display mt-3 max-w-3xl text-3xl font-semibold tracking-tight text-slate-50 sm:text-4xl">
+          What PanicRadar measures—and what it does not claim
         </h1>
-        <p className="max-w-3xl text-slate-400">
-          A real-time crypto sentiment analysis dashboard that predicts
-          volatility, not price direction.
+        <p className="mt-4 max-w-3xl text-base leading-relaxed text-slate-400">
+          PanicRadar is a live explainer for crypto crowd conditions. It brings Reddit sentiment, an external Fear &amp; Greed index, price volatility, and a sourced daily briefing into one place—then shows the inputs, timestamps, and limits behind each number.
         </p>
+      </header>
+
+      <div className="grid gap-6 lg:grid-cols-2">
+        <section className="radar-panel p-6 sm:p-8">
+          <h2 className="font-display text-xl font-semibold text-slate-100">Core inputs</h2>
+          <ul className="mt-4 space-y-3 text-sm leading-relaxed text-slate-400">
+            <li><strong className="text-slate-200">Scored Reddit posts.</strong> A 24-hour sample feeds the Panic Score and the post feed. Scored posts are not a representative poll of all crypto participants.</li>
+            <li><strong className="text-slate-200">Crypto Fear &amp; Greed.</strong> An external index from Alternative.me, shown as its own reading and also used as up to 25 points of the Panic Score.</li>
+            <li><strong className="text-slate-200">Price and realized volatility.</strong> BTC and selected coin prices with 24h and 7d changes. High volatility describes the size of recent moves, not direction.</li>
+            <li><strong className="text-slate-200">Daily briefing.</strong> Selected news signals with links to their original sources and concise context. The briefing is separate from the Reddit Panic Score.</li>
+          </ul>
+        </section>
+
+        <section className="radar-panel p-6 sm:p-8">
+          <h2 className="font-display text-xl font-semibold text-slate-100">How the Panic Score is calculated</h2>
+          <p className="mt-3 text-sm leading-relaxed text-slate-400">
+            The 0–100 score adds five capped components from the same calculation and returns that breakdown with the headline number:
+          </p>
+          <ol className="mt-4 space-y-2 text-sm text-slate-300">
+            <li><span className="font-mono text-cyan-300">0–25</span> Bearish share of scored Reddit posts (below -0.10).</li>
+            <li><span className="font-mono text-cyan-300">0–25</span> Negative shift versus the prior seven-day baseline.</li>
+            <li><span className="font-mono text-cyan-300">0–20</span> Intensity of negative post scores.</li>
+            <li><span className="font-mono text-cyan-300">0–25</span> Market fear context from the latest Fear &amp; Greed reading.</li>
+            <li><span className="font-mono text-cyan-300">0–5</span> Share of posts with literal fear-language triggers.</li>
+          </ol>
+          <Link to="/learn/panic-score" className="mt-4 inline-block text-sm font-medium text-cyan-300 hover:text-cyan-200">
+            Read the full guide with the live breakdown →
+          </Link>
+        </section>
+
+        <section className="radar-panel p-6 sm:p-8">
+          <h2 className="font-display text-xl font-semibold text-slate-100">Source evidence and Bayesian beliefs</h2>
+          <p className="mt-3 text-sm leading-relaxed text-slate-400">
+            Each source has a Beta distribution over recorded outcome accuracy. Belief means and historical alignment labels are shown with sample counts. They are observational summaries of past data, not proof of a repeatable edge.
+          </p>
+          <p className="mt-3 text-sm leading-relaxed text-slate-400">
+            In our July 2026 audit, most sources clustered near 50% accuracy and some early labels were overconfident. We now flag small samples and tied weights. When published weights are equal, source weighting is provisional rather than a learned ranking.
+          </p>
+          <div className="mt-4 flex flex-wrap gap-x-4 gap-y-2 text-sm">
+            <Link to="/sources" className="font-medium text-cyan-300 hover:text-cyan-200">Inspect source evidence →</Link>
+            <Link to="/blog/measuring-ourselves" className="font-medium text-slate-400 hover:text-slate-200">Read the audit</Link>
+          </div>
+        </section>
+
+        <section className="radar-panel p-6 sm:p-8">
+          <h2 className="font-display text-xl font-semibold text-slate-100">Known limits and editorial rules</h2>
+          <ul className="mt-4 space-y-2.5 text-sm leading-relaxed text-slate-400">
+            <li>A reading of fear or greed is a description, not a price forecast.</li>
+            <li>Fear &amp; Greed is already inside the Panic Score, so the two are not independent confirmations.</li>
+            <li>Missing data and stale timestamps are shown as unavailable rather than being treated as calm or zero.</li>
+            <li>Briefing stories link to their original sources. We publish aggregate scores, not private user profiles or screenshots of individuals&apos; posts.</li>
+            <li>Partner links on the dashboard are labeled and separated from editorial data. They do not change scores or rankings.</li>
+          </ul>
+        </section>
       </div>
 
-      <div className="radar-panel p-6 sm:p-8">
-        <div className="grid gap-8 lg:grid-cols-[1fr_1fr]">
-        <section>
-          <h2 className="text-lg font-semibold text-slate-200 mb-3">
-            Our Approach
-          </h2>
-          <p className="text-slate-400 mb-4">
-            Traditional sentiment analysis tries to predict price direction
-            (up or down). Our research shows that crowd sentiment is better at
-            predicting <strong className="text-slate-200">volatility</strong>{' '}
-            — how much prices will move, not which direction.
-          </p>
-          <p className="text-slate-400">
-            When sentiment reaches extremes (very bullish or very bearish),
-            volatility typically increases. This insight helps traders prepare
-            for significant price moves without trying to predict direction.
-          </p>
-        </section>
-
-        <section id="panic-score" className="scroll-mt-20">
-          <h2 className="text-lg font-semibold text-slate-200 mb-3">
-            Panic Score
-          </h2>
-          <p className="text-slate-400 mb-4">
-            Our proprietary Panic Score (0-100) measures real-time fear levels
-            by combining Reddit community sentiment with market-wide fear signals.
-            It uses FinBERT-based sentiment analysis on posts from the last 24 hours,
-            compared against a 7-day rolling baseline to detect genuine sentiment shifts.
-          </p>
-          <div className="radar-card p-4 mb-4">
-            <h3 className="text-sm font-semibold text-slate-300 mb-2">
-              How It&apos;s Calculated
-            </h3>
-            <ul className="list-disc list-inside text-slate-400 space-y-2 text-sm">
-              <li>
-                <strong className="text-slate-300">Bearish Ratio (0-25 pts)</strong>:
-                Percentage of Reddit posts with negative sentiment (&lt; -0.1)
-              </li>
-              <li>
-                <strong className="text-slate-300">Relative Sentiment Shift (0-25 pts)</strong>:
-                How much more negative today&apos;s sentiment is compared to the 7-day rolling average
-              </li>
-              <li>
-                <strong className="text-slate-300">Negative Intensity (0-20 pts)</strong>:
-                How strongly negative the bearish posts are (avg negative score)
-              </li>
-              <li>
-                <strong className="text-slate-300">Market Fear Context (0-25 pts)</strong>:
-                Inverted crypto Fear &amp; Greed Index &mdash; amplifies score during market-wide fear
-              </li>
-              <li>
-                <strong className="text-slate-300">Fear Signals (0-5 pts)</strong>:
-                Bonus for explicit panic language (capitulation, loss mentions)
-              </li>
-            </ul>
-            <p className="text-slate-500 text-xs mt-3">
-              Data sources: Reddit posts via FinBERT sentiment analysis + crypto Fear &amp; Greed Index
-            </p>
-          </div>
-          <div className="grid grid-cols-4 gap-2 text-center text-sm">
-            <div className="radar-card p-2 border-green-400/30">
-              <div className="text-green-300 font-semibold">{'\u25B2'} 0-20</div>
-              <div className="text-slate-500 text-xs">Calm</div>
-            </div>
-            <div className="radar-card p-2 border-slate-400/30">
-              <div className="text-slate-300 font-semibold">{'\u25AC'} 20-40</div>
-              <div className="text-slate-500 text-xs">Moderate</div>
-            </div>
-            <div className="radar-card p-2 border-amber-400/30">
-              <div className="text-amber-300 font-semibold">{'\u25C6'} 40-60</div>
-              <div className="text-slate-500 text-xs">Elevated</div>
-            </div>
-            <div className="radar-card p-2 border-orange-400/30">
-              <div className="text-orange-300 font-semibold">{'\u25CF'} 60-100</div>
-              <div className="text-slate-500 text-xs">High Panic</div>
-            </div>
-          </div>
-        </section>
-
-        <section>
-          <h2 className="text-lg font-semibold text-slate-200 mb-3">
-            Multi-Dimensional Signals
-          </h2>
-          <p className="text-slate-400 mb-4">
-            Beyond simple positive/negative sentiment, we analyze posts at the
-            segment level to extract:
-          </p>
-          <ul className="list-disc list-inside text-slate-400 space-y-2">
-            <li>
-              <strong className="text-slate-200">Fear Index</strong>: Loss
-              mentions, panic language, capitulation signals
-            </li>
-            <li>
-              <strong className="text-slate-200">Euphoria Index</strong>: Moon
-              talk, FOMO indicators, excessive optimism
-            </li>
-            <li>
-              <strong className="text-slate-200">Activity Level</strong>: Scam
-              warnings, promotional content, market activity
-            </li>
-          </ul>
-        </section>
-
-        <section>
-          <h2 className="text-lg font-semibold text-slate-200 mb-3">
-            Bayesian Source Weighting
-          </h2>
-          <p className="text-slate-400 mb-4">
-            Not all sources are equal. Our system learns which sources have
-            predictive value using Bayesian inference:
-          </p>
-          <ul className="list-disc list-inside text-slate-400 space-y-2">
-            <li>
-              <strong className="text-slate-200">Momentum sources</strong>:
-              Their sentiment aligns with future price moves
-            </li>
-            <li>
-              <strong className="text-slate-200">Contrarian sources</strong>:
-              When they&apos;re bullish, prices often fall (and vice versa)
-            </li>
-            <li>
-              <strong className="text-slate-200">Neutral sources</strong>:
-              Little predictive value, weighted minimally
-            </li>
-          </ul>
-        </section>
-
-        <section>
-          <h2 className="text-lg font-semibold text-slate-200 mb-3">
-            Data Sources
-          </h2>
-          <p className="text-slate-400 mb-4">We aggregate data from:</p>
-          <ul className="list-disc list-inside text-slate-400 space-y-1">
-            <li>20+ cryptocurrency subreddits</li>
-            <li>Crypto Twitter/X</li>
-            <li>Fear &amp; Greed Index</li>
-            <li>Price data (CoinGecko)</li>
-            <li>On-chain metrics</li>
-          </ul>
-        </section>
-
-        <section className="lg:col-span-2 border-t border-slate-700/70 pt-6">
-          <h2 className="text-lg font-semibold text-slate-200 mb-3">
-            Disclaimer
-          </h2>
-          <p className="text-slate-400 text-sm">
-            This dashboard is for informational purposes only and does not
-            constitute financial advice. Cryptocurrency investments carry
-            significant risk. Always do your own research and never invest more
-            than you can afford to lose.
-          </p>
-        </section>
+      <section className="radar-panel p-6 sm:p-8">
+        <h2 className="font-display text-xl font-semibold text-slate-100">Disclaimer</h2>
+        <p className="mt-2 text-sm leading-relaxed text-slate-400">
+          PanicRadar is informational only and does not constitute financial, investment, legal, or tax advice. Cryptocurrency markets carry significant risk. Do your own research and never invest more than you can afford to lose.
+        </p>
+        <div className="mt-5 flex flex-wrap gap-3">
+          <Link to="/learn/reading-crypto-sentiment" className="radar-button-primary px-5 py-2.5 text-sm">How to read the data</Link>
+          <Link to="/dashboard" className="radar-button-ghost px-5 py-2.5 text-sm">Open live dashboard</Link>
         </div>
-      </div>
+      </section>
     </div>
   );
 };

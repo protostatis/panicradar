@@ -8,50 +8,82 @@ import Blog from './pages/Blog';
 import BlogPost from './pages/BlogPost';
 import About from './pages/About';
 import News from './pages/News';
+import Learn from './pages/Learn';
+import LearnArticle from './pages/LearnArticle';
+import NotFound from './pages/NotFound';
 import usePageTracking from './hooks/usePageTracking';
+
+const footerLinks = [
+  { to: '/news', label: 'Daily briefing' },
+  { to: '/dashboard', label: 'Live dashboard' },
+  { to: '/learn', label: 'Learn' },
+  { to: '/sources', label: 'Sources' },
+  { to: '/beliefs', label: 'Beliefs' },
+  { to: '/blog', label: 'Research' },
+  { to: '/about', label: 'Methodology' },
+];
 
 function AppContent() {
   usePageTracking();
 
   return (
-    <div className="radar-site min-h-screen text-slate-100">
+    <div className="radar-site flex min-h-screen flex-col text-slate-100">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[1000] focus:rounded-lg focus:bg-cyan-400 focus:px-4 focus:py-2 focus:font-semibold focus:text-slate-950"
+      >
+        Skip to main content
+      </a>
       <Header />
-        <main className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-          <Routes>
-            <Route path="/" element={<Landing />} />
-            <Route path="/news" element={<News />} />
-            <Route path="/dashboard" element={<Dashboard />} />
-            <Route path="/beliefs" element={<Beliefs />} />
-            <Route path="/sources" element={<Sources />} />
-            <Route path="/blog" element={<Blog />} />
-            <Route path="/blog/:slug" element={<BlogPost />} />
-            <Route path="/about" element={<About />} />
-          </Routes>
-        </main>
-        <footer className="radar-footer relative z-10 py-10 mt-16">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div className="flex flex-col items-center gap-4 text-center sm:flex-row sm:justify-between sm:text-left">
-              <div>
+      <main id="main-content" className="relative z-10 mx-auto w-full max-w-7xl flex-1 px-4 py-8 sm:px-6 lg:px-8">
+        <Routes>
+          <Route path="/" element={<Landing />} />
+          <Route path="/news" element={<News />} />
+          <Route path="/dashboard" element={<Dashboard />} />
+          <Route path="/learn" element={<Learn />} />
+          <Route path="/learn/:slug" element={<LearnArticle />} />
+          <Route path="/beliefs" element={<Beliefs />} />
+          <Route path="/sources" element={<Sources />} />
+          <Route path="/blog" element={<Blog />} />
+          <Route path="/blog/:slug" element={<BlogPost />} />
+          <Route path="/about" element={<About />} />
+          <Route path="*" element={<NotFound />} />
+        </Routes>
+      </main>
+      <footer className="radar-footer relative z-10 mt-16 py-10">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <div className="flex flex-col gap-7">
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+              <div className="max-w-md">
                 <div className="font-display text-base font-semibold text-slate-200">
                   PanicRadar<span className="text-cyan-400">.ai</span>
                 </div>
-                <p className="mt-1 text-sm text-slate-500">
-                  Crypto crowd-risk intelligence. Data updated continuously — not financial advice.
+                <p className="mt-1.5 text-sm leading-relaxed text-slate-500">
+                  Crypto crowd-risk intelligence with inputs, timestamps and limits shown. Informational only — not financial advice.
                 </p>
               </div>
-              <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-sm">
-                <a href="https://t.me/PanicRadarAlerts" target="_blank" rel="noopener noreferrer" className="text-slate-400 transition-colors hover:text-cyan-300">Telegram</a>
-                <span className="text-slate-700">&middot;</span>
-                <a href="https://panicradar.substack.com" target="_blank" rel="noopener noreferrer" className="text-slate-400 transition-colors hover:text-cyan-300">Newsletter</a>
-                <span className="text-slate-700">&middot;</span>
-                <a href="https://x.com/PanicRadar_AI" target="_blank" rel="noopener noreferrer" className="text-slate-400 transition-colors hover:text-cyan-300">Twitter/X</a>
-                <span className="text-slate-700">&middot;</span>
-                <a href="mailto:protostatis.dev@gmail.com?subject=Affiliate%20Partnership%20Inquiry%20-%20PanicRadar.ai&body=Hi%20PanicRadar.ai%20Team%2C%0A%0AI'm%20interested%20in%20becoming%20an%20affiliate%20partner.%0A%0ACompany%2FName%3A%20%0AWebsite%3A%20%0AHow%20I%20plan%20to%20promote%3A%20%0A%0AThanks!" className="text-slate-400 transition-colors hover:text-cyan-300">Become a Partner</a>
+              <nav aria-label="Footer" className="flex max-w-xl flex-wrap gap-x-4 gap-y-2 text-sm">
+                {footerLinks.map((link) => (
+                  <a key={link.to} href={link.to} className="text-slate-400 transition-colors hover:text-cyan-300">
+                    {link.label}
+                  </a>
+                ))}
+              </nav>
+            </div>
+            <div className="flex flex-col gap-3 border-t border-slate-800/80 pt-5 text-xs text-slate-500 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                <a href="https://t.me/PanicRadarAlerts" target="_blank" rel="noopener noreferrer" className="hover:text-cyan-300">Telegram</a>
+                <a href="https://panicradar.substack.com" target="_blank" rel="noopener noreferrer" className="hover:text-cyan-300">Newsletter</a>
+                <a href="https://x.com/PanicRadar_AI" target="_blank" rel="noopener noreferrer" className="hover:text-cyan-300">Twitter/X</a>
+                <a href="/game/" className="hover:text-cyan-300">BlockCoined game</a>
+                <a href="mailto:protostatis.dev@gmail.com?subject=Partnership%20Inquiry" className="hover:text-cyan-300">Partner with us</a>
               </div>
+              <span>Sources include Reddit and Alternative.me’s Fear &amp; Greed Index.</span>
             </div>
           </div>
-        </footer>
-      </div>
+        </div>
+      </footer>
+    </div>
   );
 }
 

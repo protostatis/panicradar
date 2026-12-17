@@ -43,6 +43,7 @@ from .schemas import (
     DashboardHistory,
     DashboardSummary,
     HistoryPoint,
+    PanicScoreResponse,
     RecentPost,
     RecentPostsResponse,
     SourceBelief,
@@ -112,6 +113,26 @@ def get_source_type_label(accuracy: float | None, is_contrarian: bool) -> str:
     return "Neutral"
 
 
+def _latest_data_timestamp(*timestamps: object) -> str | None:
+    """Return the newest parseable source timestamp, normalized to ISO-8601."""
+    latest: datetime | None = None
+    for value in timestamps:
+        if not value:
+            continue
+        if isinstance(value, datetime):
+            parsed = value
+        else:
+            try:
+                parsed = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+            except ValueError:
+                continue
+        if parsed.tzinfo is None:
+            parsed = parsed.replace(tzinfo=timezone.utc)
+        if latest is None or parsed > latest:
+            latest = parsed
+    return latest.isoformat() if latest else None
+
+
 @router.get("/dashboard/summary", response_model=DashboardSummary)
 def get_dashboard_summary():
     """
@@ -133,8 +154,18 @@ def get_dashboard_summary():
         fear_greed = confounders["fear_greed_index"]
         volatility = confounders["volatility_24h"]
 
+        sentiment_as_of = sentiment.get("timestamp")
+        market_as_of = confounders.get("timestamp")
+        price_as_of = price.get("timestamp")
+
         return DashboardSummary(
             timestamp=datetime.now(timezone.utc).isoformat(),
+            as_of=_latest_data_timestamp(
+                sentiment_as_of, market_as_of, price_as_of
+            ),
+            sentiment_as_of=sentiment_as_of,
+            market_as_of=market_as_of,
+            price_as_of=price_as_of,
             sentiment_score=round(sentiment_score, 3),
             sentiment_state=get_sentiment_state(sentiment_score),
             fear_greed_index=fear_greed,
@@ -651,7 +682,7 @@ def get_daily_sentiment(
         conn.close()
 
 
-@router.get("/dashboard/panic-score")
+@router.get("/dashboard/panic-score", response_model=PanicScoreResponse)
 def get_panic_score():
     """
     Get Reddit-based panic score for the last 24 hours.

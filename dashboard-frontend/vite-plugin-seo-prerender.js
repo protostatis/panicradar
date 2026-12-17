@@ -1,163 +1,135 @@
-import { readFileSync, writeFileSync, mkdirSync } from 'fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'fs';
 import { join } from 'path';
+import { learnPageMap } from './src/content/learnPages.js';
+import { canonicalUrl, routeStructuredData, seoRoutes } from './src/content/seoRoutes.js';
+
+const escapeHtml = (value = '') =>
+  String(value)
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;');
+
+const replaceMeta = (html, route, template) => {
+  let result = html;
+  const title = escapeHtml(route.title);
+  const description = escapeHtml(route.description);
+  const ogTitle = escapeHtml(route.ogTitle || route.title);
+  const url = escapeHtml(canonicalUrl(route.path));
+
+  const replaceFirst = (pattern, replacement) => {
+    if (!pattern.test(result)) {
+      // Meta/tag drift should fail the build instead of shipping duplicate
+      // homepage metadata on a deep link.
+      throw new Error(`[seo-prerender] Missing required tag in template: ${pattern}`);
+    }
+    result = result.replace(pattern, replacement);
+  };
+
+  replaceFirst(/<title>[^<]*<\/title>/, `<title>${title}</title>`);
+  replaceFirst(
+    /<meta name="description" content="[^"]*"\s*\/?>/,
+    `<meta name="description" content="${description}" />`,
+  );
+  replaceFirst(
+    /<meta property="og:url" content="[^"]*"\s*\/?>/,
+    `<meta property="og:url" content="${url}" />`,
+  );
+  replaceFirst(
+    /<meta property="og:title" content="[^"]*"\s*\/?>/,
+    `<meta property="og:title" content="${ogTitle}" />`,
+  );
+  replaceFirst(
+    /<meta property="og:description" content="[^"]*"\s*\/?>/,
+    `<meta property="og:description" content="${description}" />`,
+  );
+  replaceFirst(
+    /<meta property="og:type" content="[^"]*"\s*\/?>/,
+    `<meta property="og:type" content="${route.type === 'article' ? 'article' : 'website'}" />`,
+  );
+  replaceFirst(
+    /<meta name="twitter:title" content="[^"]*"\s*\/?>/,
+    `<meta name="twitter:title" content="${ogTitle}" />`,
+  );
+  replaceFirst(
+    /<meta name="twitter:description" content="[^"]*"\s*\/?>/,
+    `<meta name="twitter:description" content="${description}" />`,
+  );
+  replaceFirst(
+    /<link rel="canonical" href="[^"]*"\s*\/?>/,
+    `<link rel="canonical" href="${url}" />`,
+  );
+
+  const structured = JSON.stringify(routeStructuredData(route)).replace(/</g, '\\u003c');
+  replaceFirst(
+    /<script[^>]*id="structured-data"[^>]*>[\s\S]*?<\/script>/,
+    `<script id="structured-data" type="application/ld+json">${structured}</script>`,
+  );
+
+  const fallback = route.learnSlug ? renderLearnFallback(route.learnSlug) : '';
+  if (!result.includes('<div id="root"></div>')) {
+    throw new Error('[seo-prerender] Missing empty #root in template');
+  }
+  result = result.replace('<div id="root"></div>', `<div id="root">${fallback}</div>`);
+
+  // Safety check: every generated document must carry its own canonical/OG URL.
+  if (template && route.path !== '/' && result.includes('<meta property="og:url" content="https://panicradar.ai" />')) {
+    throw new Error(`[seo-prerender] Deep link kept homepage og:url: ${route.path}`);
+  }
+  return result;
+};
 
 /**
- * Lightweight Vite plugin that generates per-route HTML files at build time
- * with correct <title>, meta description, OG tags, Twitter Cards, and canonical URLs.
- *
- * This solves the SPA SEO problem: crawlers and social media scrapers get
- * route-specific meta tags without needing to execute JavaScript.
- *
- * Zero external dependencies — just copies dist/index.html and swaps meta tags.
+ * Minimal semantic reading fallback for crawlers and the first paint before
+ * React mounts. It is generated from the same evergreen content as the page.
+ * Live data panels remain client-rendered and are not claimed as static.
  */
+function renderLearnFallback(slug) {
+  const page = learnPageMap[slug];
+  if (!page) return '';
+  const sections = page.sections
+    .map(
+      (section) => `
+      <section>
+        <h2>${escapeHtml(section.heading)}</h2>
+        ${section.paragraphs.map((p) => `<p>${escapeHtml(p)}</p>`).join('')}
+        ${
+          section.bullets?.length
+            ? `<ul>${section.bullets.map((item) => `<li>${escapeHtml(item)}</li>`).join('')}</ul>`
+            : ''
+        }
+      </section>`,
+    )
+    .join('');
+  return `<main class="radar-site max-w-3xl mx-auto px-4 py-10 text-slate-200">
+    <article>
+      <p><a href="/learn">Back to all guides</a></p>
+      <p>${escapeHtml(page.category)} · ${escapeHtml(page.readTime)} · Updated ${escapeHtml(page.updated)}</p>
+      <h1>${escapeHtml(page.title)}</h1>
+      <p>${escapeHtml(page.intro)}</p>
+      <ul>${page.takeaways.map((item) => `<li>${escapeHtml(item)}</li>`).join('')}</ul>
+      ${sections}
+      <p>Live market readings load in your browser. <a href="/dashboard">Open the live dashboard</a>.</p>
+    </article>
+  </main>`;
+}
 
-const routes = [
-  {
-    path: '/',
-    title: 'PanicRadar — Crypto Panic Early Warning System',
-    description:
-      'Real-time contrarian signals from 30+ crypto communities. Bayesian intelligence detects when extreme fear means opportunity. Free alerts.',
-    url: 'https://panicradar.ai',
-    ogTitle: 'PanicRadar — See the panic before the crowd.',
-  },
-  {
-    path: '/dashboard',
-    title: 'Live Crypto Sentiment Dashboard — PanicRadar',
-    description:
-      'Real-time crypto sentiment dashboard with panic scores, source weights, and contrarian signals from 30+ communities.',
-    url: 'https://panicradar.ai/dashboard',
-    ogTitle: 'Live Crypto Sentiment Dashboard | PanicRadar',
-  },
-  {
-    path: '/beliefs',
-    title: 'Bayesian Beliefs — PanicRadar',
-    description:
-      "See how PanicRadar's Bayesian system weights each crypto sentiment source. Thompson Sampling learns which communities predict price movements.",
-    url: 'https://panicradar.ai/beliefs',
-    ogTitle: 'Bayesian Source Beliefs | PanicRadar',
-  },
-  {
-    path: '/sources',
-    title: 'Source Intelligence — PanicRadar',
-    description:
-      'Explore 30+ crypto sentiment sources ranked by Bayesian accuracy. See which communities are momentum vs contrarian indicators.',
-    url: 'https://panicradar.ai/sources',
-    ogTitle: 'Crypto Sentiment Source Rankings | PanicRadar',
-  },
-  {
-    path: '/blog',
-    title: 'Blog — Crypto Sentiment Research & Analysis | PanicRadar',
-    description:
-      'Research findings on crypto sentiment analysis, Bayesian source weighting, and contrarian signal detection. Data-driven insights from PanicRadar.',
-    url: 'https://panicradar.ai/blog',
-    ogTitle: 'Crypto Sentiment Research & Insights | PanicRadar',
-  },
-  {
-    path: '/blog/gp-beta-correlated-sampling',
-    title:
-      'Teaching Our Crawler That r/Bitcoin and r/CryptoCurrency Are Related | PanicRadar',
-    description:
-      'How we built a Gaussian Process model that shares knowledge between correlated Reddit sources, enabling correlated Thompson Sampling for smarter crawl decisions.',
-    url: 'https://panicradar.ai/blog/gp-beta-correlated-sampling',
-    ogTitle:
-      'Teaching Our Crawler That r/Bitcoin and r/CryptoCurrency Are Related',
-    type: 'article',
-  },
-  {
-    path: '/blog/looking-for-partners',
-    title: 'Looking for Affiliate Partners | PanicRadar',
-    description:
-      'PanicRadar.ai is seeking affiliate partners to help grow our crypto sentiment intelligence platform. Learn about our partnership program.',
-    url: 'https://panicradar.ai/blog/looking-for-partners',
-    ogTitle: 'Looking for Affiliate Partners | PanicRadar',
-    type: 'article',
-  },
-  {
-    path: '/blog/causal-analysis-findings',
-    title:
-      'What We Learned: Does Reddit Sentiment Actually Move Crypto Prices? | PanicRadar',
-    description:
-      'Granger causality analysis reveals price leads crypto sentiment by ~15 hours. We explain what this means for traders and how PanicRadar uses contrarian signals.',
-    url: 'https://panicradar.ai/blog/causal-analysis-findings',
-    ogTitle: 'Does Reddit Sentiment Actually Move Crypto Prices?',
-    type: 'article',
-  },
-  {
-    path: '/about',
-    title: 'About PanicRadar — Crypto Sentiment Intelligence',
-    description:
-      'PanicRadar uses Bayesian intelligence and FinBERT NLP to detect contrarian crypto signals from 30+ communities. Learn about our methodology.',
-    url: 'https://panicradar.ai/about',
-    ogTitle: 'About PanicRadar | Crypto Sentiment Intelligence',
-  },
-];
-
-function replaceMeta(html, route) {
-  let result = html;
-
-  // Title
-  result = result.replace(
-    /<title>[^<]*<\/title>/,
-    `<title>${route.title}</title>`,
-  );
-
-  // Meta description
-  result = result.replace(
-    /<meta name="description" content="[^"]*"/,
-    `<meta name="description" content="${route.description}"`,
-  );
-
-  // OG tags
-  result = result.replace(
-    /<meta property="og:url" content="[^"]*"/,
-    `<meta property="og:url" content="${route.url}"`,
-  );
-  result = result.replace(
-    /<meta property="og:title" content="[^"]*"/,
-    `<meta property="og:title" content="${route.ogTitle || route.title}"`,
-  );
-  result = result.replace(
-    /<meta property="og:description" content="[^"]*"/,
-    `<meta property="og:description" content="${route.description}"`,
-  );
-  if (route.type) {
-    result = result.replace(
-      /<meta property="og:type" content="[^"]*"/,
-      `<meta property="og:type" content="${route.type}"`,
-    );
-  }
-
-  // Twitter Card tags
-  result = result.replace(
-    /<meta name="twitter:title" content="[^"]*"/,
-    `<meta name="twitter:title" content="${route.ogTitle || route.title}"`,
-  );
-  result = result.replace(
-    /<meta name="twitter:description" content="[^"]*"/,
-    `<meta name="twitter:description" content="${route.description}"`,
-  );
-
-  // OG image (ensure it's set for all routes)
-  if (!result.includes('og:image')) {
-    result = result.replace(
-      '</head>',
-      '    <meta property="og:image" content="https://panicradar.ai/og-image.png" />\n    <meta property="og:image:width" content="1200" />\n    <meta property="og:image:height" content="630" />\n  </head>',
-    );
-  }
-  if (!result.includes('twitter:image')) {
-    result = result.replace(
-      '</head>',
-      '    <meta name="twitter:image" content="https://panicradar.ai/og-image.png" />\n  </head>',
-    );
-  }
-
-  // Canonical URL
-  result = result.replace(
-    /<link rel="canonical" href="[^"]*"/,
-    `<link rel="canonical" href="${route.url}"`,
-  );
-
-  return result;
+function buildSitemap() {
+  const urls = seoRoutes
+    .map(
+      (route) => `  <url>
+    <loc>${escapeHtml(canonicalUrl(route.path))}</loc>
+    <lastmod>${escapeHtml(route.lastmod)}</lastmod>
+    <changefreq>${escapeHtml(route.changefreq)}</changefreq>
+    <priority>${escapeHtml(route.priority)}</priority>
+  </url>`,
+    )
+    .join('\n');
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+${urls}
+</urlset>
+`;
 }
 
 export default function seoPrerender() {
@@ -170,28 +142,25 @@ export default function seoPrerender() {
       try {
         template = readFileSync(join(distDir, 'index.html'), 'utf-8');
       } catch {
-        console.warn('[seo-prerender] No dist/index.html found, skipping.');
-        return;
+        throw new Error('[seo-prerender] dist/index.html not found; cannot generate route metadata.');
       }
 
       let count = 0;
-      for (const route of routes) {
-        const html = replaceMeta(template, route);
-
+      for (const route of seoRoutes) {
+        if (route.prerender === false) continue;
+        const html = replaceMeta(template, route, template);
         if (route.path === '/') {
-          // Overwrite root index.html with correct meta
           writeFileSync(join(distDir, 'index.html'), html);
         } else {
-          const dir = join(distDir, route.path);
+          const dir = join(distDir, route.path.replace(/^\/+/, ''));
           mkdirSync(dir, { recursive: true });
           writeFileSync(join(dir, 'index.html'), html);
         }
         count++;
       }
 
-      console.log(
-        `[seo-prerender] Generated ${count} pre-rendered HTML files with route-specific meta tags.`,
-      );
+      writeFileSync(join(distDir, 'sitemap.xml'), buildSitemap());
+      console.log(`[seo-prerender] Generated ${count} route HTML files and sitemap.xml.`);
     },
   };
 }

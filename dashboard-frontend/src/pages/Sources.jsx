@@ -1,16 +1,19 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
+import { Link } from 'react-router-dom';
 import SourceTable from '../components/SourceTable';
 import LoadingSpinner from '../components/LoadingSpinner';
 import ErrorMessage from '../components/ErrorMessage';
 import SectionHeader from '../components/ui/SectionHeader';
 import { fetchSourceRankings } from '../api/client';
+import useRouteSEO from '../hooks/useRouteSEO';
 
 const Sources = () => {
+  useRouteSEO('/sources');
   const [sources, setSources] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
-  const loadData = async () => {
+  const loadData = useCallback(async () => {
     setLoading(true);
     setError(null);
 
@@ -23,11 +26,11 @@ const Sources = () => {
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     loadData();
-  }, []);
+  }, [loadData]);
 
   if (loading) {
     return <LoadingSpinner message="Loading source rankings..." />;
@@ -39,51 +42,49 @@ const Sources = () => {
 
   return (
     <div className="space-y-8">
-      <SectionHeader kicker="Source intelligence" kickerTick title="Source Intelligence" description="Our Bayesian learning system ranks sources by their predictive accuracy. Sources are classified as momentum (sentiment aligns with future price) or contrarian (inverted signal)." />
-
-      <SourceTable
-        sources={sources?.sources || []}
-        lastUpdated={sources?.last_updated}
+      <SectionHeader
+        as="h1"
+        kicker="Source evidence"
+        kickerTick
+        title="Which sources show up—and how much evidence we have"
+        description="A transparent view of tracked crypto discussion sources, their historical alignment with later price moves, and the number of recorded outcome samples. Treat this as provisional evidence, not a leaderboard of guaranteed predictors."
       />
 
-      <div className="radar-panel p-6">
-        <h3 className="text-lg font-semibold text-slate-200 mb-4">
-          How It Works
-        </h3>
-        <div className="space-y-4 text-slate-400">
+      <SourceTable sources={sources?.sources || []} lastUpdated={sources?.last_updated} />
+
+      <div className="radar-panel p-6 sm:p-8">
+        <h2 className="font-display text-xl font-semibold text-slate-100">How to read these fields</h2>
+        <div className="mt-5 grid gap-6 md:grid-cols-2">
           <div>
-            <h4 className="text-slate-200 font-medium mb-1">Weight</h4>
-            <p>
-              The influence a source has on the aggregate sentiment score.
-              Higher weights indicate more predictive power.
+            <h3 className="text-sm font-semibold text-slate-200">Weight</h3>
+            <p className="mt-1.5 text-sm leading-relaxed text-slate-400">
+              The influence a source can have on aggregate sentiment. When weights are tied at the floor, the model is not yet distinguishing between sources; that status is flagged above instead of being presented as a learned ranking.
             </p>
           </div>
           <div>
-            <h4 className="text-slate-200 font-medium mb-1">Accuracy</h4>
-            <p>
-              Percentage of times the source&apos;s sentiment correctly predicted
-              price direction. Contrarian sources have accuracy below 50%
-              (intentionally inverted).
+            <h3 className="text-sm font-semibold text-slate-200">Observed accuracy</h3>
+            <p className="mt-1.5 text-sm leading-relaxed text-slate-400">
+              The share of recorded outcomes where the source&apos;s sentiment direction matched a later 4-hour price move. It is a historical observation, not certainty about the next move, and small samples can swing sharply.
             </p>
           </div>
           <div>
-            <h4 className="text-slate-200 font-medium mb-1">Type</h4>
-            <ul className="list-disc list-inside space-y-1">
-              <li>
-                <span className="text-green-300">{'\u25B2'} Momentum</span>: Sentiment
-                aligns with future price moves
-              </li>
-              <li>
-                <span className="text-red-300">{'\u25BC'} Contrarian</span>: Inverted
-                signal (crowd is often wrong)
-              </li>
-              <li>
-                <span className="text-slate-400">{'\u25AC'} Neutral</span>: Insufficient
-                data or near 50% accuracy
-              </li>
+            <h3 className="text-sm font-semibold text-slate-200">Label</h3>
+            <ul className="mt-1.5 space-y-1.5 text-sm text-slate-400">
+              <li><span className="text-green-300">▲ Momentum</span>: observed sentiment leaned in the same direction as later price moves.</li>
+              <li><span className="text-orange-300">▼ Contrarian</span>: observed sentiment leaned opposite to later price moves; the display can invert it.</li>
+              <li><span className="text-slate-300">▬ Neutral</span>: little evidence, around 50%, or insufficient data.</li>
             </ul>
           </div>
+          <div>
+            <h3 className="text-sm font-semibold text-slate-200">Samples</h3>
+            <p className="mt-1.5 text-sm leading-relaxed text-slate-400">
+              The number of evaluated outcomes behind the accuracy value. We mark fewer than 30 samples as “low”. No result with a small sample should be treated as settled.
+            </p>
+          </div>
         </div>
+        <p className="mt-6 border-t border-slate-800 pt-4 text-sm text-slate-400">
+          Read the audit behind these limits in <Link to="/blog/measuring-ourselves" className="text-cyan-300 hover:text-cyan-200">our research log</Link>, or learn <Link to="/learn/reading-crypto-sentiment" className="text-cyan-300 hover:text-cyan-200">how to interpret source accuracy</Link>.
+        </p>
       </div>
     </div>
   );

@@ -58,16 +58,16 @@ export const lensFromBelief = (belief, rawLabel = 'Bullish') => {
       value: rawLabel,
     },
     reliability: {
-      toneKey: reliable ? 'bull' : 'warn',
-      value: `${accPct} reliable`,
+      toneKey: reliable ? 'neutral' : 'warn',
+      value: `${accPct} observed`,
     },
     model: {
       toneKey: inverted ? 'bear' : momentum ? 'bull' : 'neutral',
-      value: inverted ? 'Inverted' : momentum ? 'Momentum' : 'Neutral',
+      value: inverted ? 'Inverted display' : momentum ? 'Aligned display' : 'Neutral',
     },
     readout: {
-      toneKey: inverted ? 'bull' : momentum ? 'bear' : 'neutral',
-      value: inverted ? 'Fade the crowd' : momentum ? 'Follow the signal' : 'Low weight',
+      toneKey: 'neutral',
+      value: inverted ? 'Display inverted' : momentum ? 'Directional alignment' : 'Provisional only',
     },
   };
 };
@@ -90,15 +90,15 @@ const ContrarianLens = ({
 
   const stageList = [
     { kicker: 'Raw crowd', ...data.raw },
-    { kicker: 'Reliability', ...data.reliability },
-    { kicker: 'Model', ...data.model },
-    { kicker: 'Readout', ...data.readout },
+    { kicker: 'Observed accuracy', ...data.reliability },
+    { kicker: 'Historical label', ...data.model },
+    { kicker: 'Interpretation', ...data.readout },
   ];
 
   return (
     <div className={`radar-panel radar-panel--accent p-5 sm:p-6 ${className}`.trim()}>
       <div className="mb-4 flex items-center justify-between gap-3">
-        <span className="radar-kicker radar-kicker--tick">Contrarian lens</span>
+        <span className="radar-kicker radar-kicker--tick">Source evidence lens</span>
         {source && (
           <span className="radar-chip px-2.5 py-1 text-xs">
             <span className="text-slate-500">source</span>

@@ -1,16 +1,34 @@
-# React + Vite
+# PanicRadar Frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+React 19 + Vite + Tailwind 4 dashboard and public data explainers for
+[panicradar.ai](https://panicradar.ai).
 
-Currently, two official plugins are available:
+## Commands
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Babel](https://babeljs.io/) (or [oxc](https://oxc.rs) when used in [rolldown-vite](https://vite.dev/guide/rolldown)) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+```bash
+npm ci
+npm run dev      # Vite dev server on :5173, proxies /api to :8000
+npm test         # node:test unit tests for formatting/story/SEO helpers
+npm run lint
+npm run build    # production bundle plus route HTML and sitemap.xml
+```
 
-## React Compiler
+`npm run build` runs `vite-plugin-seo-prerender.js`, which uses the shared route
+table in `src/content/seoRoutes.js` to emit per-route `<title>`, description,
+canonical/OG tags, JSON-LD, and `dist/sitemap.xml`. Evergreen `/learn/:slug`
+pages also get a semantic HTML reading fallback generated from
+`src/content/learnPages.js`; live readings remain client-rendered.
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## Structure
 
-## Expanding the ESLint configuration
+- `src/pages/` — route components (`Landing`, `News`, `Dashboard`, `Learn`, ...)
+- `src/content/` — evergreen guide copy and shared SEO route metadata
+- `src/utils/marketStory.js` — deterministic explanation of the live summary,
+  panic breakdown, and source-evidence caveats (unit tested)
+- `src/hooks/useSEO.js` / `useRouteSEO.js` — client-side metadata updates for SPA
+  navigation
+- `src/components/` — dashboard charts, news briefing components, and shared UI
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+The public data pages avoid predictive claims. Fear & Greed is disclosed as an
+input to the Panic Score (up to 25 points), unavailable values render as
+unavailable, and tied source weights are flagged in the source table.

@@ -60,10 +60,16 @@ jobs:
         run: npm ci
 
       - name: Run linting
-        run: npm run lint || true  # 6 pre-existing lint findings — fix in dedicated cleanup PR
+        run: npm run lint
+
+      - name: Run unit tests
+        run: npm test
 
       - name: Build
         run: npm run build
+
+      - name: Verify prerendered routes and sitemap
+        run: npm run verify:build
 
       - name: Install game dependencies
         working-directory: dashboard-frontend/game

@@ -19,7 +19,7 @@ const countByLevel = (signals) => {
   return counts;
 };
 
-const SignalsSection = ({ signals }) => {
+const SignalsSection = ({ signals, briefingDate }) => {
   const [filter, setFilter] = useState('all');
   const [query, setQuery] = useState('');
 
@@ -90,11 +90,14 @@ const SignalsSection = ({ signals }) => {
 
       {visible.length > 0 ? (
         <div className="space-y-4">
-          {visible.map((signal, i) => (
-            <Reveal key={i} delay={Math.min(i, 6) * 60}>
-              <SignalCard signal={signal} />
-            </Reveal>
-          ))}
+          {visible.map((signal, visibleIndex) => {
+            const originalIndex = signals.indexOf(signal);
+            return (
+              <Reveal key={`${signal.headline}-${originalIndex}`} delay={Math.min(visibleIndex, 6) * 60}>
+                <SignalCard signal={signal} briefingDate={briefingDate} index={originalIndex} />
+              </Reveal>
+            );
+          })}
         </div>
       ) : (
         <EmptyState
