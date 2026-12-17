@@ -39,7 +39,7 @@ const MetricCard = ({ title, value, subtitle, info, type = 'default', score, cat
         {value}
       </div>
       <div className={`mt-2 text-sm font-medium ${t.text}`}>{subtitle}</div>
-      {info && <p className="mt-3 max-w-xs text-xs leading-relaxed text-slate-500">{info}</p>}
+      {info && <p className="mt-3 max-w-xs text-xs leading-relaxed text-slate-400">{info}</p>}
     </div>
   );
 

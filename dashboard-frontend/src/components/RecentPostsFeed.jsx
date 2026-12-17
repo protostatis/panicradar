@@ -166,9 +166,11 @@ const RecentPostsFeed = () => {
             </select>
             <span aria-hidden="true" className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-[0.65rem] text-slate-400">▾</span>
           </div>
-          <span className="radar-tabular hidden text-xs text-slate-400 sm:inline">
-            {total.toLocaleString()} collected
-          </span>
+          {!loading && (
+            <span className="radar-tabular hidden text-xs text-slate-400 sm:inline">
+              {total.toLocaleString()} collected
+            </span>
+          )}
         </div>
       </div>
 

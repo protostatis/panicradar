@@ -10,6 +10,31 @@ const client = axios.create({
   },
 });
 
+// Small shared cache for coin lookups used by multiple dashboard panels.
+// In-flight deduplication prevents duplicate simultaneous requests, and the
+// short TTL avoids serving stale market data across longer sessions.
+const requestCache = new Map();
+const inFlightRequests = new Map();
+
+const cachedRequest = (key, loader, ttlMs) => {
+  const cached = requestCache.get(key);
+  if (cached && Date.now() - cached.at < ttlMs) {
+    return Promise.resolve(cached.value);
+  }
+  if (inFlightRequests.has(key)) return inFlightRequests.get(key);
+
+  const promise = loader()
+    .then((value) => {
+      requestCache.set(key, { at: Date.now(), value });
+      return value;
+    })
+    .finally(() => {
+      inFlightRequests.delete(key);
+    });
+  inFlightRequests.set(key, promise);
+  return promise;
+};
+
 export const fetchDashboardSummary = async () => {
   const response = await client.get('/api/dashboard/summary');
   return response.data;
@@ -56,22 +81,31 @@ export const fetchSourcesList = async () => {
   return response.data;
 };
 
-export const fetchCoinsList = async () => {
-  const response = await client.get('/api/dashboard/coins');
-  return response.data;
-};
+export const fetchCoinsList = () =>
+  cachedRequest(
+    'coins:list',
+    async () => (await client.get('/api/dashboard/coins')).data,
+    60_000,
+  );
 
-export const fetchCoinPrice = async (coin) => {
-  const response = await client.get(`/api/dashboard/coins/${coin}`);
-  return response.data;
-};
+export const fetchCoinPrice = (coin) =>
+  cachedRequest(
+    `coins:price:${coin}`,
+    async () => (await client.get(`/api/dashboard/coins/${coin}`)).data,
+    30_000,
+  );
 
-export const fetchCoinHistory = async (coin, days = 30) => {
-  const response = await client.get(`/api/dashboard/coins/${coin}/history`, {
-    params: { days },
-  });
-  return response.data;
-};
+export const fetchCoinHistory = (coin, days = 30) =>
+  cachedRequest(
+    `coins:history:${coin}:${days}`,
+    async () =>
+      (
+        await client.get(`/api/dashboard/coins/${coin}/history`, {
+          params: { days },
+        })
+      ).data,
+    60_000,
+  );
 
 export const fetchRecentPosts = async (limit = 20, source = null) => {
   const params = { limit };

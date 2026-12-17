@@ -6,7 +6,7 @@ const SourceRow = ({ belief }) => (
   <li className="flex items-baseline justify-between gap-4 py-2.5">
     <span className="truncate text-sm text-slate-200">{prettySourceName(belief.source)}</span>
     <span className="flex shrink-0 items-baseline gap-2">
-      <span className="text-xs text-slate-500">{belief.total_crawls?.toLocaleString()} posts</span>
+      <span className="text-xs text-slate-400">{belief.total_crawls?.toLocaleString()} posts</span>
       <span className="radar-tabular text-sm font-medium text-slate-100">
         {belief.accuracy !== null ? `${(belief.accuracy * 100).toFixed(1)}%` : '—'}
       </span>
@@ -31,7 +31,7 @@ const BeliefsSummary = ({ beliefs, lastUpdate }) => {
       <div className="flex items-start justify-between gap-4">
         <div>
           <h3 className="font-display text-lg font-semibold text-slate-100">Observed source accuracy</h3>
-          <p className="mt-1.5 max-w-2xl text-xs leading-relaxed text-slate-500">
+          <p className="mt-1.5 max-w-2xl text-xs leading-relaxed text-slate-400">
             Historical alignment between a source’s sentiment and later price movement. Accuracy percentages are descriptive and can be noisy.
           </p>
         </div>
@@ -43,23 +43,23 @@ const BeliefsSummary = ({ beliefs, lastUpdate }) => {
       <div className={`mt-5 grid gap-8 ${lower.length > 0 ? 'md:grid-cols-2' : ''}`}>
         <div>
           <div className="flex items-center justify-between border-b border-slate-800/80 pb-2">
-            <span className="text-xs font-medium text-slate-500">Higher observed accuracy</span>
-            <span className="text-[0.65rem] text-slate-600">Top 3 with ≥20 posts</span>
+            <span className="text-xs font-medium text-slate-400">Higher observed accuracy</span>
+            <span className="text-[0.65rem] text-slate-400">Top 3 with ≥20 posts</span>
           </div>
           {higher.length > 0 ? (
             <ul className="divide-y divide-slate-800/60">
               {higher.map((belief) => <SourceRow key={belief.source} belief={belief} />)}
             </ul>
           ) : (
-            <p className="py-4 text-sm text-slate-500">No source currently meets the criteria.</p>
+            <p className="py-4 text-sm text-slate-400">No source currently meets the criteria.</p>
           )}
         </div>
 
         {lower.length > 0 && (
           <div>
             <div className="flex items-center justify-between border-b border-slate-800/80 pb-2">
-              <span className="text-xs font-medium text-slate-500">Lower observed accuracy</span>
-              <span className="text-[0.65rem] text-slate-600">Top 3 with ≥20 posts</span>
+              <span className="text-xs font-medium text-slate-400">Lower observed accuracy</span>
+              <span className="text-[0.65rem] text-slate-400">Top 3 with ≥20 posts</span>
             </div>
             <ul className="divide-y divide-slate-800/60">
               {lower.map((belief) => <SourceRow key={belief.source} belief={belief} />)}
@@ -68,7 +68,7 @@ const BeliefsSummary = ({ beliefs, lastUpdate }) => {
         )}
       </div>
 
-      <div className="mt-5 flex flex-wrap gap-x-5 gap-y-1 border-t border-slate-800/80 pt-3 text-xs text-slate-500">
+      <div className="mt-5 flex flex-wrap gap-x-5 gap-y-1 border-t border-slate-800/80 pt-3 text-xs text-slate-400">
         <span><span className="text-slate-300">{withEvidence.length}</span> sources with at least 20 posts</span>
         <span><span className="text-green-300">{beliefs.filter((belief) => belief.type_label === 'Momentum').length}</span> labeled momentum</span>
         <span><span className="text-red-300">{beliefs.filter((belief) => belief.type_label === 'Contrarian').length}</span> labeled contrarian</span>
@@ -78,7 +78,7 @@ const BeliefsSummary = ({ beliefs, lastUpdate }) => {
           </span>
         )}
       </div>
-      <p className="mt-2.5 text-xs leading-relaxed text-slate-500">
+      <p className="mt-2.5 text-xs leading-relaxed text-slate-400">
         Labels are provisional while evidence accumulates. See the source table for sample counts and current weight status.
       </p>
     </Panel>

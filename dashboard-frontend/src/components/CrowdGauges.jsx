@@ -37,7 +37,7 @@ const GaugeBar = ({ label, value, toneKey, glyph, tooltip }) => {
           <span aria-hidden="true" className={`text-[0.6rem] ${t.text}`}>{glyph}</span>
           {label}
         </span>
-        <span className={`radar-tabular text-sm font-medium ${hasValue ? 'text-slate-200' : 'text-slate-500'}`}>
+        <span className={`radar-tabular text-sm font-medium ${hasValue ? 'text-slate-200' : 'text-slate-400'}`}>
           {hasValue
             ? formatRatePercent(fraction, fraction > 0 && fraction < 0.001 ? 2 : 1)
             : 'Unavailable'}
@@ -76,7 +76,7 @@ const CrowdGauges = ({
     return (
       <div>
         <h3 className="font-display text-lg font-semibold text-slate-100">Explicit phrase triggers</h3>
-        <p className="mt-2 text-sm leading-relaxed text-slate-500">
+        <p className="mt-2 text-sm leading-relaxed text-slate-400">
           Unavailable — phrase-rate data could not be loaded. No missing rate has been replaced with zero.
         </p>
       </div>
@@ -112,7 +112,7 @@ const CrowdGauges = ({
         <h3 className="font-display text-lg font-semibold text-slate-100">Explicit phrase triggers</h3>
         <span className={`text-sm font-medium ${tone(dominantTone).text}`}>{dominant}</span>
       </div>
-      <p className="mt-1.5 text-xs leading-relaxed text-slate-500">
+      <p className="mt-1.5 text-xs leading-relaxed text-slate-400">
         Share of analyzed posts matching literal trigger phrases. Most posts match none, so a low value does not mean calm.
       </p>
       <div className="mt-5 space-y-4">
@@ -120,7 +120,7 @@ const CrowdGauges = ({
           <GaugeBar key={gauge.key} label={gauge.label} value={gauge.value} toneKey={gauge.toneKey} glyph={gauge.glyph} tooltip={gauge.tooltip} />
         ))}
       </div>
-      <p className="mt-5 border-t border-slate-800/80 pt-3 text-xs leading-relaxed text-slate-500">
+      <p className="mt-5 border-t border-slate-800/80 pt-3 text-xs leading-relaxed text-slate-400">
         Literal phrase detectors, not psychological measurements. They miss sarcasm and implicit sentiment.
       </p>
     </div>
