@@ -73,6 +73,25 @@ class DashboardHistory(BaseModel):
     data: list[HistoryPoint]
 
 
+class HistoryExplorerPoint(BaseModel):
+    """One UTC calendar day in the long-range historical explorer."""
+
+    date: str
+    sentiment_score: Optional[float] = None
+    btc_price: Optional[float] = None
+    fear_greed_index: Optional[int] = None
+    sample_count: int = 0
+
+
+class HistoryExplorerResponse(BaseModel):
+    """Daily historical series with explicit missing-day rows."""
+
+    days: int
+    start_date: str
+    end_date: str
+    data: list[HistoryExplorerPoint]
+
+
 class SourceRanking(BaseModel):
     """Source accuracy ranking."""
 

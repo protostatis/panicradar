@@ -17,6 +17,7 @@ from .queries import (
     get_daily_sentiment_counts,
     get_db_connection,
     get_fear_greed_history,
+    get_history_explorer,
     get_latest_confounders,
     get_latest_price,
     get_latest_sentiment,
@@ -42,6 +43,7 @@ from .schemas import (
     CoinPrice,
     DashboardHistory,
     DashboardSummary,
+    HistoryExplorerResponse,
     HistoryPoint,
     PanicScoreResponse,
     RecentPost,
@@ -226,6 +228,27 @@ def get_dashboard_history(
         ]
 
         return DashboardHistory(days=days, data=history_points)
+    finally:
+        conn.close()
+
+
+@router.get("/dashboard/history/explorer", response_model=HistoryExplorerResponse)
+def get_dashboard_history_explorer(
+    days: int = Query(
+        365,
+        ge=1,
+        le=730,
+        description="Number of UTC calendar days to include (up to 2 years)",
+    ),
+):
+    """Get daily sentiment, BTC price, and Fear & Greed over a longer window.
+
+    Missing days are returned explicitly with null values so clients can show
+    gaps and report real coverage instead of treating absence as zero.
+    """
+    conn = get_db_connection(DB_PATH)
+    try:
+        return get_history_explorer(conn, days)
     finally:
         conn.close()
 

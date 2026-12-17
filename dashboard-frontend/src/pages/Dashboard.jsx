@@ -12,6 +12,7 @@ import RecentPostsFeed from '../components/RecentPostsFeed';
 import LoadingSpinner from '../components/LoadingSpinner';
 import ErrorMessage from '../components/ErrorMessage';
 import PanicBreakdown from '../components/PanicBreakdown';
+import HistoricalExplorer from '../components/HistoricalExplorer';
 import { ChartSyncProvider } from '../context/ChartSyncContext';
 import FreshnessChip from '../components/ui/FreshnessChip';
 import SectionHeader from '../components/ui/SectionHeader';
@@ -291,8 +292,9 @@ const Dashboard = () => {
             variant="editorial"
             kicker="History"
             title="Crowd and price over time"
-            description="Sentiment and price are plotted on separate panels. Hover either chart to compare dates; one moving first does not prove that it caused the other."
+            description="Explore up to two years of daily sentiment and BTC price, then use the shorter windows below for phrase triggers, recent price history, and tracked coins. Shared dates do not prove causation."
           />
+          <HistoricalExplorer />
           <BullBearChart />
           <CoinPriceCard />
           <MultiCoinStrip />

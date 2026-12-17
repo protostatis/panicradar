@@ -13,6 +13,8 @@ export const GA_EVENTS = {
   LEARN_VIEW: 'learn_view',
   LEARN_ARTICLE_CLICK: 'learn_article_click',
   SIGNAL_SHARE_CLICK: 'signal_share_click',
+  HISTORY_RANGE_CHANGE: 'history_range_change',
+  HISTORY_EXPORT: 'history_export',
 };
 
 export function trackEvent(eventName, params = {}) {

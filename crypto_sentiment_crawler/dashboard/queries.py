@@ -368,6 +368,110 @@ def get_source_weights(conn: sqlite3.Connection) -> list[dict]:
     return {"sources": sources, "last_updated": last_updated}
 
 
+def get_history_explorer(conn: sqlite3.Connection, days: int = 365) -> dict:
+    """Get daily historical averages over an explicit UTC calendar window.
+
+    Unlike ``get_sentiment_history`` (hourly rolling 4h values), this returns one
+    row per UTC day, including days with no observations, so charts can show
+    gaps without inventing zero sentiment or zero prices.
+    """
+    if days < 1:
+        raise ValueError("days must be at least 1")
+
+    today = datetime.now(timezone.utc).date()
+    start = today - timedelta(days=days - 1)
+    end_exclusive = today + timedelta(days=1)
+    start_bound = start.isoformat()
+    end_bound = end_exclusive.isoformat()
+    bounds = (start_bound, end_bound)
+
+    sentiment_cursor = conn.execute(
+        """
+        SELECT
+            date(timestamp) as date,
+            AVG(final_score) as sentiment_score,
+            COUNT(*) as sample_count
+        FROM user_sentiment_scores
+        WHERE timestamp >= ?
+          AND timestamp < ?
+          AND final_score IS NOT NULL
+        GROUP BY date(timestamp)
+        ORDER BY date ASC
+        """,
+        bounds,
+    )
+    sentiment_by_date = {row["date"]: row for row in sentiment_cursor.fetchall()}
+
+    price_cursor = conn.execute(
+        """
+        SELECT
+            date(timestamp) as date,
+            AVG(price_usd) as btc_price
+        FROM price_data
+        WHERE coin = 'BTC'
+          AND timestamp >= ?
+          AND timestamp < ?
+          AND price_usd IS NOT NULL
+        GROUP BY date(timestamp)
+        ORDER BY date ASC
+        """,
+        bounds,
+    )
+    price_by_date = {row["date"]: row for row in price_cursor.fetchall()}
+
+    fear_greed_cursor = conn.execute(
+        """
+        SELECT
+            date(timestamp) as date,
+            AVG(fear_greed_index) as fear_greed_index
+        FROM confounders
+        WHERE timestamp >= ?
+          AND timestamp < ?
+          AND fear_greed_index IS NOT NULL
+        GROUP BY date(timestamp)
+        ORDER BY date ASC
+        """,
+        bounds,
+    )
+    fear_greed_by_date = {row["date"]: row for row in fear_greed_cursor.fetchall()}
+
+    data = []
+    for offset in range(days):
+        date = (start + timedelta(days=offset)).isoformat()
+        sentiment_row = sentiment_by_date.get(date)
+        price_row = price_by_date.get(date)
+        fear_greed_row = fear_greed_by_date.get(date)
+
+        data.append(
+            {
+                "date": date,
+                "sentiment_score": (
+                    round(sentiment_row["sentiment_score"], 4)
+                    if sentiment_row and sentiment_row["sentiment_score"] is not None
+                    else None
+                ),
+                "btc_price": (
+                    round(price_row["btc_price"], 2)
+                    if price_row and price_row["btc_price"] is not None
+                    else None
+                ),
+                "fear_greed_index": (
+                    int(round(fear_greed_row["fear_greed_index"]))
+                    if fear_greed_row and fear_greed_row["fear_greed_index"] is not None
+                    else None
+                ),
+                "sample_count": int(sentiment_row["sample_count"]) if sentiment_row else 0,
+            }
+        )
+
+    return {
+        "days": days,
+        "start_date": start.isoformat(),
+        "end_date": today.isoformat(),
+        "data": data,
+    }
+
+
 def merge_history_data(
     sentiment: list[dict],
     prices: list[dict],

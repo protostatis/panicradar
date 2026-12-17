@@ -25,6 +25,10 @@ pages also get a semantic HTML reading fallback generated from
 - `src/content/` — evergreen guide copy and shared SEO route metadata
 - `src/utils/marketStory.js` — deterministic explanation of the live summary,
   panic breakdown, and source-evidence caveats (unit tested)
+- `src/utils/historyExplorer.js` — daily history summaries, axis labels, and CSV
+  export for the up-to-two-year sentiment vs BTC explorer (unit tested)
+- `src/components/HistoricalExplorer.jsx` — range-controlled daily sentiment vs
+  price chart, coverage stats, accessible table, and CSV export
 - `src/hooks/useSEO.js` / `useRouteSEO.js` — client-side metadata updates for SPA
   navigation
 - `src/components/` — dashboard charts, news briefing components, and shared UI
