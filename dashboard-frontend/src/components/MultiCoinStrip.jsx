@@ -96,7 +96,11 @@ const MultiCoinStrip = () => {
                 symbol,
                 price: price?.price,
                 change24h: price?.change_24h,
-                spark: history?.data?.map((day) => day.price).filter(Number.isFinite) || [],
+                spark:
+                  (history?.data || [])
+                    .slice(-SPARK_DAYS)
+                    .map((day) => day.price)
+                    .filter(Number.isFinite) || [],
               };
             } catch {
               return { symbol, spark: [] };

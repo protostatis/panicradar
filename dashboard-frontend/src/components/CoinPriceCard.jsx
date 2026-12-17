@@ -111,7 +111,10 @@ const CoinPriceCard = () => {
   }, [selectedCoin]);
 
   const chartData = useMemo(
-    () => (coinHistory?.data || []).map((item) => ({ date: item.date, price: item.price })),
+    () =>
+      (coinHistory?.data || [])
+        .slice(-30)
+        .map((item) => ({ date: item.date, price: item.price })),
     [coinHistory],
   );
 
