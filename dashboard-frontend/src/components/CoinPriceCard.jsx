@@ -57,7 +57,11 @@ const CoinPriceCard = () => {
   const [coinPrice, setCoinPrice] = useState(null);
   const [coinHistory, setCoinHistory] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [warning, setWarning] = useState(null);
+  const [historyFailed, setHistoryFailed] = useState(false);
   const [containerWidth, setContainerWidth] = useState(0);
+  const quoteCoinRef = useRef(null);
+  const historyCoinRef = useRef(null);
   const { activeDate, handleMouseMove, handleMouseLeave } = useChartSync();
   const resizeObserverRef = useRef(null);
 
@@ -95,30 +99,57 @@ const CoinPriceCard = () => {
 
   useEffect(() => {
     let cancelled = false;
-    const loadCoinData = async () => {
-      setLoading(true);
-      try {
-        const [priceData, historyData] = await Promise.all([
-          fetchCoinPrice(selectedCoin),
-          fetchCoinHistory(selectedCoin, PRICE_FETCH_DAYS),
-        ]);
-        if (!cancelled) {
-          setCoinPrice(priceData);
-          setCoinHistory(historyData);
-        }
-      } catch (err) {
-        console.error('Failed to load coin data:', err);
-        if (!cancelled) {
-          setCoinPrice(null);
-          setCoinHistory(null);
-        }
-      } finally {
-        if (!cancelled) setLoading(false);
+    let sequence = 0;
+    const loadCoinData = async (showLoading = false) => {
+      const requestId = ++sequence;
+      if (showLoading) setLoading(true);
+      const [priceResult, historyResult] = await Promise.allSettled([
+        fetchCoinPrice(selectedCoin),
+        fetchCoinHistory(selectedCoin, PRICE_FETCH_DAYS),
+      ]);
+      if (cancelled || requestId !== sequence) return;
+      const failures = [];
+      let keptPrevious = false;
+
+      if (priceResult.status === 'fulfilled') {
+        quoteCoinRef.current = selectedCoin;
+        setCoinPrice(priceResult.value);
+      } else {
+        console.error('Failed to load coin quote:', priceResult.reason);
+        failures.push('latest quote');
+        if (quoteCoinRef.current === selectedCoin) keptPrevious = true;
+        else setCoinPrice(null);
       }
+
+      if (historyResult.status === 'fulfilled') {
+        historyCoinRef.current = selectedCoin;
+        setCoinHistory(historyResult.value);
+        setHistoryFailed(false);
+      } else {
+        console.error('Failed to load coin history:', historyResult.reason);
+        failures.push('daily price history');
+        setHistoryFailed(true);
+        if (historyCoinRef.current === selectedCoin) keptPrevious = true;
+        else setCoinHistory(null);
+      }
+
+      if (failures.length > 0) {
+        setWarning(
+          keptPrevious
+            ? `Could not refresh ${failures.join(' or ')}; showing the last loaded values.`
+            : `Could not load ${failures.join(' or ')}.`,
+        );
+      } else {
+        setWarning(null);
+      }
+      setLoading(false);
     };
-    loadCoinData();
+    loadCoinData(true);
+    const interval = setInterval(() => loadCoinData(false), 5 * 60 * 1000);
     return () => {
       cancelled = true;
+      sequence += 1;
+      clearInterval(interval);
     };
   }, [selectedCoin]);
 
@@ -138,8 +169,8 @@ const CoinPriceCard = () => {
     observed.length < 2 || firstObserved === lastObserved
       ? '#94a3b8'
       : lastObserved > firstObserved
-        ? '#34d399'
-        : '#fb7185';
+        ? '#4ade80'
+        : '#f87171';
 
   const domain = useMemo(() => {
     if (!observedRange) return [0, 100];
@@ -174,7 +205,7 @@ const CoinPriceCard = () => {
               </select>
               <span aria-hidden="true" className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-slate-400">▾</span>
             </div>
-            <span className="text-xs text-slate-400">Latest quote and daily averages</span>
+            <span className="text-xs text-slate-400">Latest quote and daily averages · refreshes every 5 min</span>
           </div>
           <div className="mt-3 flex items-baseline gap-2">
             <span className="radar-tabular font-display text-3xl font-semibold leading-none tracking-tight text-slate-50">
@@ -195,6 +226,12 @@ const CoinPriceCard = () => {
           ))}
         </dl>
       </div>
+
+      {warning && (
+        <p className="mt-3 rounded-lg border border-amber-400/30 bg-amber-400/[0.06] px-3 py-2 text-xs text-amber-200" role="status">
+          {warning}
+        </p>
+      )}
 
       <div className="mt-5 flex flex-wrap items-baseline justify-between gap-2 border-b border-slate-800/60 pb-2">
         <span className="text-xs font-medium text-slate-400">30 UTC calendar days · daily average price</span>
@@ -261,10 +298,48 @@ const CoinPriceCard = () => {
           <p id="price-history-note" className="mt-3 text-xs leading-relaxed text-slate-400">
             Daily average USD prices over the last 30 UTC calendar days; * today is partial and gaps are days without observations. Line color follows the plotted 30-day direction; header changes compare each period with the latest quote.
           </p>
+
+          <details className="group mt-3 border-t border-slate-800/80 pt-3">
+            <summary className="inline-flex cursor-pointer list-none items-center gap-1.5 text-xs font-medium text-cyan-300 transition-colors hover:text-cyan-200 [&::-webkit-details-marker]:hidden">
+              View 30-day daily average prices
+              <span aria-hidden="true" className="transition-transform group-open:rotate-45">+</span>
+            </summary>
+            <div className="mt-3 max-h-64 overflow-auto rounded-lg border border-slate-800/70">
+              <table className="w-full text-left text-xs">
+                <caption className="sr-only">
+                  {selectedCoin} daily average USD prices for the last 30 UTC calendar days
+                </caption>
+                <thead className="sticky top-0 bg-slate-900 text-slate-400">
+                  <tr>
+                    <th scope="col" className="px-3 py-2 font-medium">Date (UTC)</th>
+                    <th scope="col" className="px-3 py-2 text-right font-medium">Daily average (USD)</th>
+                    <th scope="col" className="px-3 py-2 font-medium">Note</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-800/60">
+                  {[...chartData].reverse().map((day) => (
+                    <tr key={day.date}>
+                      <th scope="row" className="px-3 py-2 font-normal text-slate-200">
+                        {formatAxisDate(day.date)}
+                      </th>
+                      <td className="radar-tabular px-3 py-2 text-right text-slate-300">
+                        {day.hasData && Number.isFinite(day.price) ? formatPrice(day.price) : '—'}
+                      </td>
+                      <td className="px-3 py-2 text-slate-400">
+                        {day.isToday ? 'Today (partial)' : day.hasData ? '' : 'No observations'}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </details>
         </>
       ) : (
-        <div className="mt-3 flex h-[168px] items-center justify-center rounded-xl border border-dashed border-slate-800/80 text-sm text-slate-400">
-          No price observations in the last 30 UTC calendar days
+        <div className="mt-3 flex h-[168px] items-center justify-center rounded-xl border border-dashed border-slate-800/80 px-4 text-center text-sm text-slate-400">
+          {historyFailed
+            ? 'Price history unavailable after a failed request; this is not the same as zero observations.'
+            : 'No price observations in the last 30 UTC calendar days'}
         </div>
       )}
     </div>

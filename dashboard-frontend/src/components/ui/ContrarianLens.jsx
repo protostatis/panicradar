@@ -17,7 +17,7 @@ import { tone, categoryToTone } from './tones';
 /* eslint-disable react-refresh/only-export-components */
 
 const Arrow = () => (
-  <div className="flex items-center px-1 text-slate-600" aria-hidden="true">
+  <div className="flex items-center px-1 text-slate-400" aria-hidden="true">
     <span className="h-px w-4 bg-slate-700 sm:w-6" />
     <span className="-ml-px text-[0.6rem]">{'\u25B6'}</span>
   </div>
@@ -27,7 +27,7 @@ const Stage = ({ kicker, value, toneKey, mono = false }) => {
   const t = tone(toneKey);
   return (
     <div className="flex min-w-0 flex-1 flex-col gap-1">
-      <span className="text-[0.6rem] font-semibold uppercase tracking-[0.18em] text-slate-500">
+      <span className="text-[0.6rem] font-semibold uppercase tracking-[0.18em] text-slate-400">
         {kicker}
       </span>
       <span
@@ -98,10 +98,13 @@ const ContrarianLens = ({
   return (
     <div className={`radar-panel radar-panel--accent p-5 sm:p-6 ${className}`.trim()}>
       <div className="mb-4 flex items-center justify-between gap-3">
-        <span className="radar-kicker radar-kicker--tick">Source evidence lens</span>
+        <span className="inline-flex items-center gap-2 text-xs font-medium text-slate-400">
+          <span className="h-px w-5 bg-cyan-400/60" aria-hidden="true" />
+          Source evidence lens
+        </span>
         {source && (
           <span className="radar-chip px-2.5 py-1 text-xs">
-            <span className="text-slate-500">source</span>
+            <span className="text-slate-400">source</span>
             <span className="font-mono text-slate-300">{source}</span>
           </span>
         )}
@@ -117,14 +120,14 @@ const ContrarianLens = ({
       </div>
 
       {(horizon || footnote) && (
-        <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-slate-800 pt-3 text-xs text-slate-500">
+        <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-slate-800 pt-3 text-xs text-slate-400">
           {horizon && (
             <span>
-              <span className="text-slate-600">Horizon</span>{' '}
+              <span className="text-slate-400">Horizon</span>{' '}
               <span className="radar-tabular text-slate-400">{horizon}</span>
             </span>
           )}
-          {footnote && <span className="text-slate-500">{footnote}</span>}
+          {footnote && <span className="text-slate-400">{footnote}</span>}
         </div>
       )}
     </div>

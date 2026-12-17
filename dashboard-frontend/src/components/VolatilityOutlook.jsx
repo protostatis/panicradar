@@ -5,7 +5,7 @@ const VolatilityOutlook = ({ volatilityState, sentimentState }) => {
     return (
       <div>
         <h3 className="font-display text-lg font-semibold text-slate-100">Volatility context</h3>
-        <p className="mt-2 text-sm leading-relaxed text-slate-500">
+        <p className="mt-2 text-sm leading-relaxed text-slate-400">
           The market summary could not be loaded. Missing volatility or sentiment is not treated as neutral.
         </p>
       </div>
@@ -56,16 +56,16 @@ const VolatilityOutlook = ({ volatilityState, sentimentState }) => {
 
       <dl className="mt-5 grid grid-cols-2 gap-4 border-y border-slate-800/80 py-4 text-sm">
         <div>
-          <dt className="text-xs text-slate-500">Aggregate sentiment</dt>
+          <dt className="text-xs text-slate-400">Aggregate sentiment</dt>
           <dd className="mt-1 font-medium text-slate-200">{sentimentState}</dd>
         </div>
         <div>
-          <dt className="text-xs text-slate-500">24h volatility state</dt>
+          <dt className="text-xs text-slate-400">24h volatility state</dt>
           <dd className="mt-1 font-medium text-slate-200">{volatilityState}</dd>
         </div>
       </dl>
 
-      <p className="mt-3 text-xs leading-relaxed text-slate-500">
+      <p className="mt-3 text-xs leading-relaxed text-slate-400">
         Compares aggregate sentiment with realized 24h volatility. Not a price-direction forecast.
       </p>
     </div>

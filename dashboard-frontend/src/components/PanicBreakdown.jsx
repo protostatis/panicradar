@@ -19,7 +19,7 @@ const PanicBreakdown = ({ panic, loading = false, showLink = true, className = '
     return (
       <div className={`radar-panel p-5 sm:p-6 lg:p-7 ${className}`.trim()}>
         <h2 className="font-display text-xl font-semibold text-slate-100">What’s inside the Panic Score</h2>
-        <p className="mt-2 text-sm text-slate-500">Loading the latest 24-hour breakdown…</p>
+        <p className="mt-2 text-sm text-slate-400">Loading the latest 24-hour breakdown…</p>
       </div>
     );
   }
@@ -27,7 +27,7 @@ const PanicBreakdown = ({ panic, loading = false, showLink = true, className = '
   if (!panic) {
     return (
       <div className={`radar-panel p-5 sm:p-6 lg:p-7 ${className}`.trim()}>
-        <div className="text-xs font-medium text-slate-500">24-hour score</div>
+        <div className="text-xs font-medium text-slate-400">24-hour score</div>
         <h2 className="font-display mt-2 text-xl font-semibold text-slate-100">Live breakdown unavailable</h2>
         <p className="mt-2 max-w-2xl text-sm leading-relaxed text-slate-400">
           The panic-score feed could not be loaded. No missing value has been replaced with zero.
@@ -42,7 +42,7 @@ const PanicBreakdown = ({ panic, loading = false, showLink = true, className = '
   if (!panic.components?.length) {
     return (
       <div className={`radar-panel p-5 sm:p-6 lg:p-7 ${className}`.trim()}>
-        <div className="text-xs font-medium text-slate-500">24-hour score</div>
+        <div className="text-xs font-medium text-slate-400">24-hour score</div>
         <h2 className="font-display mt-2 text-xl font-semibold text-slate-100">No scored Reddit posts in the current window</h2>
         <p className="mt-2 max-w-2xl text-sm leading-relaxed text-slate-400">
           There is no headline score to explain yet. Missing posts are not treated as calm sentiment.
@@ -59,7 +59,7 @@ const PanicBreakdown = ({ panic, loading = false, showLink = true, className = '
   return (
     <section className={`radar-panel p-5 sm:p-6 lg:p-7 ${className}`.trim()} aria-labelledby="panic-breakdown-title">
       <div className="border-b border-slate-800/80 pb-5">
-        <div className="text-xs font-medium text-slate-500">24-hour score</div>
+        <div className="text-xs font-medium text-slate-400">24-hour score</div>
         <div className="mt-2 flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
           <div>
             <h2 id="panic-breakdown-title" className="font-display text-xl font-semibold leading-snug tracking-tight text-slate-50 sm:text-2xl">
@@ -73,7 +73,7 @@ const PanicBreakdown = ({ panic, loading = false, showLink = true, className = '
             <span className={`radar-tabular font-display text-4xl font-semibold leading-none ${scoreTone.text}`}>
               {panic.panic_score}
             </span>
-            <span className="text-sm text-slate-500">/ 100</span>
+            <span className="text-sm text-slate-400">/ 100</span>
             <span className={`ml-1 rounded-full border px-2.5 py-1 text-xs font-medium ${scoreTone.border} ${scoreTone.chipBg} ${scoreTone.text}`}>
               {panic.sentiment_label}
             </span>
@@ -101,11 +101,11 @@ const PanicBreakdown = ({ panic, loading = false, showLink = true, className = '
                       </span>
                     )}
                   </div>
-                  <p className="mt-0.5 text-xs leading-relaxed text-slate-500">{component.detail}</p>
+                  <p className="mt-0.5 text-xs leading-relaxed text-slate-400">{component.detail}</p>
                 </div>
                 <span className="radar-tabular shrink-0 text-sm font-medium text-slate-200">
                   {component.points.toFixed(1)}
-                  <span className="font-normal text-slate-500"> / {component.max_points}</span>
+                  <span className="font-normal text-slate-400"> / {component.max_points}</span>
                 </span>
               </div>
               <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-800/80" aria-hidden="true">
@@ -123,7 +123,7 @@ const PanicBreakdown = ({ panic, loading = false, showLink = true, className = '
         })}
       </ol>
 
-      <div className="mt-5 flex flex-col gap-2 border-t border-slate-800/80 pt-4 text-xs leading-relaxed text-slate-500 sm:flex-row sm:items-center sm:justify-between">
+      <div className="mt-5 flex flex-col gap-2 border-t border-slate-800/80 pt-4 text-xs leading-relaxed text-slate-400 sm:flex-row sm:items-center sm:justify-between">
         <span>
           Components add to the headline score. Fear &amp; Greed is an input, not an independent check.
         </span>

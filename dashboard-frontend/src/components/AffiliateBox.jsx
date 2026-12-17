@@ -17,20 +17,20 @@ const AffiliateBox = ({ recommendations }) => {
             href={affiliate.url}
             target="_blank"
             rel="noopener noreferrer"
-            className="group flex flex-col bg-[#07111f] p-4 transition-colors hover:bg-slate-900/70"
+            className="group flex flex-col bg-[var(--radar-surface-0)] p-4 transition-colors hover:bg-slate-900/70"
           >
             <div className="flex items-center justify-between gap-3">
-              <span className="text-[0.68rem] font-medium uppercase tracking-[0.14em] text-slate-500">
+              <span className="text-[0.68rem] font-medium uppercase tracking-[0.14em] text-slate-400">
                 {CATEGORY_LABELS[affiliate.category] || 'Partner'}
               </span>
-              <span aria-hidden="true" className="text-xs text-slate-600 transition-colors group-hover:text-cyan-300">↗</span>
+              <span aria-hidden="true" className="text-xs text-slate-400 transition-colors group-hover:text-cyan-300">↗</span>
             </div>
             <div className="mt-2 text-sm font-medium text-slate-100">{affiliate.name}</div>
             <div className="mt-1 text-sm leading-relaxed text-slate-400">{affiliate.description}</div>
           </a>
         ))}
       </div>
-      <p className="mt-3 text-xs text-slate-600">
+      <p className="mt-3 text-xs text-slate-400">
         Partner links. We may earn a commission at no extra cost to you.
       </p>
     </div>

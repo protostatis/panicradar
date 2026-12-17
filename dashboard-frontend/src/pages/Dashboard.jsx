@@ -14,6 +14,7 @@ import ErrorMessage from '../components/ErrorMessage';
 import PanicBreakdown from '../components/PanicBreakdown';
 import { ChartSyncProvider } from '../context/ChartSyncContext';
 import FreshnessChip from '../components/ui/FreshnessChip';
+import SectionHeader from '../components/ui/SectionHeader';
 import ContrarianLens, { lensFromBelief } from '../components/ui/ContrarianLens';
 import { formatUtcDateTime, prettySourceName } from '../utils/format';
 import { buildMarketStory } from '../utils/marketStory';
@@ -50,21 +51,6 @@ const formatSignedDecimal = (value, digits = 3) => {
   if (typeof value !== 'number' || !Number.isFinite(value)) return '—';
   return `${value > 0 ? '+' : ''}${value.toFixed(digits)}`;
 };
-
-const DashboardSectionHeader = ({ label, title, description }) => (
-  <div className="max-w-3xl">
-    <div className="flex items-center gap-2.5 text-xs font-medium text-slate-500">
-      <span className="h-px w-5 bg-cyan-400/60" aria-hidden="true" />
-      {label}
-    </div>
-    <h2 className="font-display mt-2.5 text-2xl font-semibold tracking-tight text-slate-50 sm:text-[1.75rem]">
-      {title}
-    </h2>
-    {description && (
-      <p className="mt-2 max-w-2xl text-sm leading-relaxed text-slate-400">{description}</p>
-    )}
-  </div>
-);
 
 const Dashboard = () => {
   useRouteSEO('/dashboard');
@@ -143,7 +129,7 @@ const Dashboard = () => {
       <div className="space-y-10">
         <header className="radar-reveal flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div className="max-w-3xl">
-            <div className="text-xs font-medium text-slate-500">Live dashboard</div>
+            <div className="text-xs font-medium text-slate-400">Live dashboard</div>
             <h1 className="font-display mt-2 text-3xl font-semibold tracking-tight text-slate-50 sm:text-[2.6rem] sm:leading-none">
               Crypto market, in context
             </h1>
@@ -154,7 +140,7 @@ const Dashboard = () => {
           <FreshnessChip
             updatedAt={summary?.as_of || panicScore?.as_of}
             staleAfterMs={90 * 60 * 1000}
-            label="Updated"
+            label="Headline updated"
             className="self-start sm:self-auto"
           />
         </header>
@@ -165,7 +151,7 @@ const Dashboard = () => {
           aria-labelledby="market-read-heading"
         >
           <div className="lg:pr-10">
-            <div className="text-xs font-medium text-slate-500">Today’s read</div>
+            <div className="text-xs font-medium text-slate-400">Today’s read</div>
             <h2
               id="market-read-heading"
               className="font-display mt-3 max-w-3xl text-[1.85rem] font-semibold leading-[1.15] tracking-tight text-slate-50 sm:text-[2.2rem]"
@@ -184,34 +170,37 @@ const Dashboard = () => {
           </div>
 
           <aside className="border-t border-slate-800/70 pt-6 lg:border-l lg:border-t-0 lg:pl-8 lg:pt-0">
-            <h3 className="text-xs font-medium text-slate-500">Observation times</h3>
+            <h3 className="text-xs font-medium text-slate-400">Observation times</h3>
             {story.feedTimes.length > 0 ? (
               <dl className="mt-4 space-y-2.5">
                 {story.feedTimes.map((feed) => (
                   <div key={feed.label} className="flex items-start justify-between gap-4 text-xs">
-                    <dt className="text-slate-500">{feed.label}</dt>
+                    <dt className="text-slate-400">{feed.label}</dt>
                     <dd className="radar-tabular text-right text-slate-300">{feed.formatted}</dd>
                   </div>
                 ))}
               </dl>
             ) : (
-              <p className="mt-3 text-xs text-slate-500">No observation timestamps available.</p>
+              <p className="mt-3 text-xs text-slate-400">No observation timestamps available.</p>
             )}
 
-            <p className="mt-5 border-t border-slate-800/70 pt-4 text-xs leading-relaxed text-slate-500">
+            <p className="mt-5 border-t border-slate-800/70 pt-4 text-xs leading-relaxed text-slate-400">
               {story.divergenceCaveat}
             </p>
 
             {story.dataNotes.length > 0 && (
               <details className="group mt-3">
-                <summary className="inline-flex cursor-pointer list-none items-center gap-1.5 text-xs font-medium text-slate-500 transition-colors hover:text-slate-300 [&::-webkit-details-marker]:hidden">
+                <summary className="inline-flex cursor-pointer list-none items-center gap-1.5 text-xs font-medium text-slate-400 transition-colors hover:text-slate-300 [&::-webkit-details-marker]:hidden">
                   About this snapshot
-                  <span aria-hidden="true" className="text-sm font-normal leading-none text-slate-600 transition-transform group-open:rotate-45">+</span>
+                  <span aria-hidden="true" className="text-sm font-normal leading-none text-slate-400 transition-transform group-open:rotate-45">+</span>
                 </summary>
-                <ul className="mt-2.5 space-y-1.5 pl-3 text-xs leading-relaxed text-slate-500">
+                <ul className="mt-2.5 space-y-1.5 pl-3 text-xs leading-relaxed text-slate-400">
                   {story.dataNotes.map((note) => (
                     <li key={note} className="relative before:absolute before:-left-3 before:top-2 before:h-0.5 before:w-1 before:bg-slate-700">{note}</li>
                   ))}
+                  <li className="relative before:absolute before:-left-3 before:top-2 before:h-0.5 before:w-1 before:bg-slate-700">
+                    History and market panels refresh independently every 5 minutes; the recent-posts feed refreshes every 30 seconds.
+                  </li>
                 </ul>
               </details>
             )}
@@ -251,7 +240,7 @@ const Dashboard = () => {
           <PanicBreakdown panic={panicScore} showLink={false} />
 
           <aside className="radar-panel p-5 sm:p-6 lg:sticky lg:top-24">
-            <div className="text-xs font-medium text-slate-500">Reading the score</div>
+            <div className="text-xs font-medium text-slate-400">Reading the score</div>
             <h2 className="font-display mt-2 text-xl font-semibold text-slate-50">
               Inputs, not independent votes
             </h2>
@@ -261,7 +250,7 @@ const Dashboard = () => {
 
             <dl className="mt-5 divide-y divide-slate-800/70 border-y border-slate-800/70 text-sm">
               <div className="flex items-baseline justify-between gap-4 py-2.5">
-                <dt className="text-slate-500">Largest input</dt>
+                <dt className="text-slate-400">Largest input</dt>
                 <dd className="text-right text-slate-200">
                   {story.topDriver
                     ? `${story.topDriver.label} · ${story.topDriver.points}/${story.topDriver.max_points}`
@@ -269,17 +258,17 @@ const Dashboard = () => {
                 </dd>
               </div>
               <div className="flex items-baseline justify-between gap-4 py-2.5">
-                <dt className="text-slate-500">24h sample</dt>
+                <dt className="text-slate-400">24h sample</dt>
                 <dd className="text-right text-slate-200">
                   {panicHasData ? `${panicScore.total_posts} posts · ${panicScore.bearish_posts} bearish` : '—'}
                 </dd>
               </div>
               <div className="flex items-baseline justify-between gap-4 py-2.5">
-                <dt className="text-slate-500">Mean vs baseline</dt>
+                <dt className="text-slate-400">Mean vs baseline</dt>
                 <dd className="radar-tabular text-right text-xs text-slate-300">{baselineText}</dd>
               </div>
               <div className="flex items-baseline justify-between gap-4 py-2.5">
-                <dt className="text-slate-500">F&amp;G observed</dt>
+                <dt className="text-slate-400">F&amp;G observed</dt>
                 <dd className="radar-tabular text-right text-xs text-slate-300">
                   {panicHasData && panicScore.fear_greed_index !== null
                     ? `${panicScore.fear_greed_index}/100${fgAsOf ? ` · ${fgAsOf}` : ''}`
@@ -298,8 +287,9 @@ const Dashboard = () => {
         </section>
 
         <section className="radar-reveal space-y-5 border-t border-slate-800/60 pt-8" style={{ animationDelay: '150ms' }}>
-          <DashboardSectionHeader
-            label="History"
+          <SectionHeader
+            variant="editorial"
+            kicker="History"
             title="Crowd and price over time"
             description="Sentiment and price are plotted on separate panels. Hover either chart to compare dates; one moving first does not prove that it caused the other."
           />
@@ -309,8 +299,9 @@ const Dashboard = () => {
         </section>
 
         <section className="radar-reveal space-y-5 border-t border-slate-800/60 pt-8" style={{ animationDelay: '180ms' }}>
-          <DashboardSectionHeader
-            label="Recent posts"
+          <SectionHeader
+            variant="editorial"
+            kicker="Recent posts"
             title="Recent posts, scored where available"
             description="A live collection feed separate from the 24-hour Panic Score sample. Scores appear as processing completes; a few vivid posts are not a trend."
           />
@@ -318,8 +309,9 @@ const Dashboard = () => {
         </section>
 
         <section className="radar-reveal space-y-5 border-t border-slate-800/60 pt-8" style={{ animationDelay: '210ms' }}>
-          <DashboardSectionHeader
-            label="Source evidence"
+          <SectionHeader
+            variant="editorial"
+            kicker="Source evidence"
             title="What the model has observed"
             description="Historical source accuracy, literal phrase triggers, and realized volatility. Read the sample counts and caveats with each panel."
           />
@@ -358,7 +350,7 @@ const Dashboard = () => {
               <h2 className="text-sm font-medium text-slate-300">
                 {affiliates.context === 'high_volatility' ? 'Tools for an active market' : 'Partner resources'}
               </h2>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-slate-400">
                 Partner links are clearly separated and do not affect scores or rankings.
               </p>
             </div>

@@ -7,9 +7,9 @@ import { fillCalendarWindow } from '../utils/chartWindows';
 const MAX_COINS = 10;
 const MIN_COINS = 6;
 const SPARK_DAYS = 14;
-// Includes enough extra calendar days to cover today's partial bucket and any
-// cutoff boundary returned by the daily history endpoint.
-const SPARK_FETCH_DAYS = 20;
+// Match the price card's history request so both panels can share its cached
+// response, and cover today's partial bucket plus cutoff boundaries.
+const SPARK_FETCH_DAYS = 40;
 const FALLBACK_COINS = ['BTC', 'ETH', 'SOL', 'BNB', 'XRP', 'ADA'];
 
 const sparkTrend = (points) => {
@@ -17,8 +17,8 @@ const sparkTrend = (points) => {
   if (values.length < 2) return { text: 'insufficient observations', stroke: '#94a3b8' };
   const first = values[0];
   const last = values[values.length - 1];
-  if (last > first) return { text: 'higher over the window', stroke: '#34d399' };
-  if (last < first) return { text: 'lower over the window', stroke: '#fb7185' };
+  if (last > first) return { text: 'higher over the window', stroke: '#4ade80' };
+  if (last < first) return { text: 'lower over the window', stroke: '#f87171' };
   return { text: 'flat over the window', stroke: '#94a3b8' };
 };
 
@@ -86,7 +86,7 @@ const CoinCell = ({ coin }) => {
   const trend = sparkTrend(coin.spark);
   const hasSpark = hasSparkData(coin.spark);
   return (
-    <div className="flex min-w-0 flex-col bg-[#07111f] p-4">
+    <div className="flex min-w-0 flex-col bg-[var(--radar-surface-0)] p-4">
       <div className="flex items-baseline justify-between gap-2">
         <span className="font-display text-sm font-semibold tracking-wide text-slate-300">{coin.symbol}</span>
         {typeof coin.change24h === 'number' ? (
@@ -115,10 +115,14 @@ const CoinCell = ({ coin }) => {
 const MultiCoinStrip = () => {
   const [coins, setCoins] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [partialRefresh, setPartialRefresh] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
-    const load = async () => {
+    let sequence = 0;
+    const load = async (showLoading = false) => {
+      const requestId = ++sequence;
+      if (showLoading) setLoading(true);
       try {
         const list = await fetchCoinsList();
         const symbols = (list?.coins?.length ? list.coins : []).slice(0, MAX_COINS);
@@ -133,35 +137,53 @@ const MultiCoinStrip = () => {
 
         const results = await Promise.all(
           symbols.map(async (symbol) => {
-            try {
-              const [price, history] = await Promise.all([
-                fetchCoinPrice(symbol),
-                fetchCoinHistory(symbol, SPARK_FETCH_DAYS),
-              ]);
-              const window = fillCalendarWindow(history?.data, SPARK_DAYS);
-              return {
-                symbol,
-                price: price?.price,
-                change24h: price?.change_24h,
-                spark: window.map((day) => (day.hasData && Number.isFinite(day.price) ? day.price : null)),
-              };
-            } catch {
-              return { symbol, spark: [] };
-            }
+            const [priceResult, historyResult] = await Promise.allSettled([
+              fetchCoinPrice(symbol),
+              fetchCoinHistory(symbol, SPARK_FETCH_DAYS),
+            ]);
+            const quote = priceResult.status === 'fulfilled' ? priceResult.value : null;
+            const history = historyResult.status === 'fulfilled' ? historyResult.value : null;
+            const window = fillCalendarWindow(history?.data, SPARK_DAYS);
+            return {
+              symbol,
+              quoteOk: priceResult.status === 'fulfilled',
+              historyOk: historyResult.status === 'fulfilled',
+              price: quote?.price,
+              change24h: quote?.change_24h,
+              spark: window.map((day) => (day.hasData && Number.isFinite(day.price) ? day.price : null)),
+            };
           }),
         );
 
-        if (!cancelled) {
-          setCoins(results);
-          setLoading(false);
+        if (cancelled || requestId !== sequence) return;
+        setCoins((previous) =>
+          results.map((result) => {
+            const prior = previous.find((coin) => coin.symbol === result.symbol);
+            return {
+              symbol: result.symbol,
+              price: result.quoteOk ? result.price : prior?.price,
+              change24h: result.quoteOk ? result.change24h : prior?.change24h,
+              spark: result.historyOk ? result.spark : (prior?.spark ?? []),
+            };
+          }),
+        );
+        setPartialRefresh(results.some((result) => !result.quoteOk || !result.historyOk));
+      } catch (err) {
+        if (!cancelled && requestId === sequence) {
+          console.error('Failed to load market strip:', err);
+          // Previously loaded coins remain visible; flag that they are stale.
+          setPartialRefresh(true);
         }
-      } catch {
-        if (!cancelled) setLoading(false);
+      } finally {
+        if (!cancelled && requestId === sequence) setLoading(false);
       }
     };
-    load();
+    load(true);
+    const interval = setInterval(() => load(false), 5 * 60 * 1000);
     return () => {
       cancelled = true;
+      sequence += 1;
+      clearInterval(interval);
     };
   }, []);
 
@@ -169,7 +191,7 @@ const MultiCoinStrip = () => {
     return (
       <div className="grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-slate-800/80 bg-slate-800/70 sm:grid-cols-3 lg:grid-cols-6">
         {Array.from({ length: MIN_COINS }).map((_, index) => (
-          <div key={index} className="h-[124px] animate-pulse bg-[#07111f]" />
+          <div key={index} className="h-[124px] animate-pulse bg-[var(--radar-surface-0)]" />
         ))}
       </div>
     );
@@ -183,7 +205,10 @@ const MultiCoinStrip = () => {
     <div>
       <div className="mb-2.5 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-0.5">
         <h3 className="text-xs font-medium text-slate-400">Other tracked markets</h3>
-        <span className="text-[0.68rem] text-slate-400">24h change · sparklines cover 14 UTC calendar days</span>
+        <span className="text-[0.68rem] text-slate-400">
+          24h change · sparklines cover 14 UTC calendar days · refreshes every 5 min
+          {partialRefresh ? ' · some values kept from the last successful refresh' : ''}
+        </span>
       </div>
       <div className={`grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-slate-800/80 bg-slate-800/70 sm:grid-cols-3 ${desktopColumns}`}>
         {coins.slice(0, 12).map((coin) => (
