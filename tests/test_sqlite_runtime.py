@@ -118,9 +118,36 @@ def test_user_score_writes_commit_through_safe_transactions(tmp_path: Path) -> N
         segments_scored=1,
     )
 
+    post_score.scoring_model = "all-MiniLM-L6-v2"
     score_id = scorer.save_post_score(post_score)
     assert score_id > 0
     assert scorer.save_post_score(post_score) == -1
+
+    # Re-scoring records producing model without rewriting the row's creation time.
+    connection = connect_sqlite(db_path)
+    try:
+        connection.execute(
+            "UPDATE user_sentiment_scores SET created_at = '2026-07-24 00:00:00' WHERE id = ?",
+            (score_id,),
+        )
+        connection.commit()
+    finally:
+        connection.close()
+    post_score.final_score = 0.4
+    post_score.scoring_model = "qwen/qwen3-embedding-8b"
+    assert scorer.save_post_score(post_score, update_existing=True) == score_id
+    connection = connect_sqlite(db_path)
+    try:
+        rescored = connection.execute(
+            "SELECT final_score, created_at, scoring_model FROM user_sentiment_scores WHERE id = ?",
+            (score_id,),
+        ).fetchone()
+    finally:
+        connection.close()
+    assert rescored[0] == 0.4
+    assert rescored[1] == "2026-07-24 00:00:00"
+    assert rescored[2] == "qwen/qwen3-embedding-8b"
+
     user_id = scorer.get_or_create_user(
         post_score.username,
         post_score.source,
@@ -137,7 +164,36 @@ def test_user_score_writes_commit_through_safe_transactions(tmp_path: Path) -> N
     finally:
         connection.close()
 
-    assert row == (1, 0.3)
+    assert row == (1, 0.4)
+
+
+@pytest.mark.asyncio
+async def test_scoring_model_migration_is_idempotent(tmp_path: Path) -> None:
+    db_path = tmp_path / "migration.db"
+    connection = connect_sqlite(db_path)
+    try:
+        connection.executescript(SCHEMA)
+        # Simulate a database created before scoring_model existed.
+        connection.execute("ALTER TABLE user_sentiment_scores DROP COLUMN scoring_model")
+        connection.execute(
+            "INSERT INTO user_sentiment_scores (timestamp, final_score) VALUES (?, ?)",
+            ("2026-07-20T12:00:00+00:00", 0.2),
+        )
+        connection.commit()
+    finally:
+        connection.close()
+
+    for _ in range(2):
+        database = Database(db_path)
+        await database.connect()
+        try:
+            cursor = await database.conn.execute("PRAGMA table_info(user_sentiment_scores)")
+            columns = {row["name"] for row in await cursor.fetchall()}
+            assert "scoring_model" in columns
+            cursor = await database.conn.execute("SELECT COUNT(*) FROM user_sentiment_scores")
+            assert (await cursor.fetchone())[0] == 1
+        finally:
+            await database.close()
 
 
 @pytest.mark.asyncio

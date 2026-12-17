@@ -44,6 +44,12 @@ class TestGetProvider:
             assert isinstance(p, OpenRouterEmbeddingProvider)
             assert p.api_key == "sk-test-123"
 
+    def test_model_ids_for_provenance(self) -> None:
+        assert get_provider("local").model_id == "all-MiniLM-L6-v2"
+        with patch.dict(os.environ, {}, clear=True):
+            p = get_provider("openrouter", api_key="sk-test-123")
+            assert p.model_id == "qwen/qwen3-embedding-8b"
+
 
 # ── LocalSentenceTransformerProvider ───────────────────────────────────────
 

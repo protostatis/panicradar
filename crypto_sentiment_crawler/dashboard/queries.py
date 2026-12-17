@@ -7,6 +7,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Optional
 
+from ..model_provenance import CURRENT_SENTIMENT_MODEL, PREVIOUS_SENTIMENT_MODEL
 from ..sqlite_utils import connect_sqlite, iso_cutoff_sql
 
 # SQLite date modifiers for iso_cutoff_sql(). Kept as named constants so the
@@ -16,6 +17,35 @@ _MOD_DAYS = "'-' || ? || ' days'"
 _MOD_24H = "'-24 hours'"
 _MOD_30D = "'-30 days'"
 _MOD_8D = "'-8 days'"
+
+# Frozen empirical calibration for the 2026-07-25 cutover from local MiniLM
+# scores to the Qwen3-Embedding-8B pipeline. These are display-alignment
+# coefficients, not a validated correction of true sentiment.
+_MODEL_CUTOVER_DB = "2026-07-25 14:49:03"
+_MODEL_CUTOVER_ISO = "2026-07-25T14:49:03Z"
+_MODEL_CUTOVER_METADATA = {
+    "method": "affine_mean_std",
+    "experimental": True,
+    "cutover_at": _MODEL_CUTOVER_ISO,
+    "previous_model": PREVIOUS_SENTIMENT_MODEL,
+    "current_model": CURRENT_SENTIMENT_MODEL,
+    "slope": 0.54302,
+    "intercept": 0.04702,
+    "calibration_start": "2026-01-01",
+    "calibration_end": "2026-12-17",
+    "legacy_calibration_posts": 22648,
+    "current_calibration_posts": 10562,
+    "calibration_note": (
+        "Frozen empirical calibration over 2026-01-01 to 2026-12-17; "
+        "coefficients are not automatically re-fit as new posts accumulate."
+    ),
+    "description": (
+        "Experimental affine alignment of pre-cutover MiniLM scores to the "
+        "post-cutover Qwen3-Embedding-8B score distribution. Aligns different "
+        "time periods and may remove real sentiment differences; raw scores "
+        "remain available and unchanged."
+    ),
+}
 
 
 def get_db_connection(db_path: str = "data/sentiment.db") -> sqlite3.Connection:
@@ -385,12 +415,64 @@ def get_history_explorer(conn: sqlite3.Connection, days: int = 365) -> dict:
     end_bound = end_exclusive.isoformat()
     bounds = (start_bound, end_bound)
 
+    slope = _MODEL_CUTOVER_METADATA["slope"]
+    intercept = _MODEL_CUTOVER_METADATA["intercept"]
+    previous_model = _MODEL_CUTOVER_METADATA["previous_model"]
+
+    # Prefer explicit scorer provenance when available. Older rows predating the
+    # scoring_model column fall back to normalized write time, then post time.
+    # SQLite datetime() parses both SQL and ISO forms and converts numeric UTC
+    # offsets to UTC, so timestamps with offsets compare against the naive UTC
+    # cutover value correctly.
+    columns = {
+        row["name"] if isinstance(row, sqlite3.Row) else row[1]
+        for row in conn.execute("PRAGMA table_info(user_sentiment_scores)").fetchall()
+    }
+    has_scoring_model = "scoring_model" in columns
+    if has_scoring_model:
+        legacy_expr = (
+            "(COALESCE(scoring_model = ?, 0) OR (scoring_model IS NULL AND ("
+            "(created_at IS NOT NULL AND datetime(created_at) < datetime(?)) OR "
+            "(created_at IS NULL AND datetime(timestamp) < datetime(?)))))"
+        )
+        current_expr = (
+            "(COALESCE(scoring_model = ?, 0) OR (scoring_model IS NULL AND ("
+            "(created_at IS NOT NULL AND datetime(created_at) >= datetime(?)) OR "
+            "(created_at IS NULL AND datetime(timestamp) >= datetime(?)))))"
+        )
+        legacy_params = (previous_model, _MODEL_CUTOVER_DB, _MODEL_CUTOVER_DB)
+        current_params = (
+            _MODEL_CUTOVER_METADATA["current_model"],
+            _MODEL_CUTOVER_DB,
+            _MODEL_CUTOVER_DB,
+        )
+    else:
+        legacy_expr = (
+            "((created_at IS NOT NULL AND datetime(created_at) < datetime(?)) OR "
+            "(created_at IS NULL AND datetime(timestamp) < datetime(?)))"
+        )
+        current_expr = (
+            "((created_at IS NOT NULL AND datetime(created_at) >= datetime(?)) OR "
+            "(created_at IS NULL AND datetime(timestamp) >= datetime(?)))"
+        )
+        legacy_params = (_MODEL_CUTOVER_DB, _MODEL_CUTOVER_DB)
+        current_params = (_MODEL_CUTOVER_DB, _MODEL_CUTOVER_DB)
+
     sentiment_cursor = conn.execute(
-        """
+        f"""
         SELECT
             date(timestamp) as date,
             AVG(final_score) as sentiment_score,
-            COUNT(*) as sample_count
+            AVG(
+                CASE
+                    WHEN {legacy_expr}
+                    THEN MIN(1.0, MAX(-1.0, ? * final_score + ?))
+                    ELSE final_score
+                END
+            ) as adjusted_sentiment_score,
+            COUNT(*) as sample_count,
+            SUM(CASE WHEN {legacy_expr} THEN 1 ELSE 0 END) as legacy_sample_count,
+            SUM(CASE WHEN {current_expr} THEN 1 ELSE 0 END) as current_sample_count
         FROM user_sentiment_scores
         WHERE timestamp >= ?
           AND timestamp < ?
@@ -398,9 +480,28 @@ def get_history_explorer(conn: sqlite3.Connection, days: int = 365) -> dict:
         GROUP BY date(timestamp)
         ORDER BY date ASC
         """,
-        bounds,
+        (
+            *legacy_params,
+            slope,
+            intercept,
+            *legacy_params,
+            *current_params,
+            *bounds,
+        ),
     )
     sentiment_by_date = {row["date"]: row for row in sentiment_cursor.fetchall()}
+
+    # Live current-model post count for frozen-calibration drift disclosure.
+    live_current_cursor = conn.execute(
+        f"""
+        SELECT COUNT(*) as count
+        FROM user_sentiment_scores
+        WHERE final_score IS NOT NULL
+          AND COALESCE(({current_expr}), 0)
+        """,
+        current_params,
+    )
+    live_current_posts = int(live_current_cursor.fetchone()["count"] or 0)
 
     price_cursor = conn.execute(
         """
@@ -450,6 +551,22 @@ def get_history_explorer(conn: sqlite3.Connection, days: int = 365) -> dict:
                     if sentiment_row and sentiment_row["sentiment_score"] is not None
                     else None
                 ),
+                "adjusted_sentiment_score": (
+                    round(sentiment_row["adjusted_sentiment_score"], 4)
+                    if sentiment_row
+                    and sentiment_row["adjusted_sentiment_score"] is not None
+                    else None
+                ),
+                "legacy_sample_count": (
+                    int(sentiment_row["legacy_sample_count"] or 0)
+                    if sentiment_row
+                    else 0
+                ),
+                "current_sample_count": (
+                    int(sentiment_row["current_sample_count"] or 0)
+                    if sentiment_row
+                    else 0
+                ),
                 "btc_price": (
                     round(price_row["btc_price"], 2)
                     if price_row and price_row["btc_price"] is not None
@@ -468,6 +585,10 @@ def get_history_explorer(conn: sqlite3.Connection, days: int = 365) -> dict:
         "days": days,
         "start_date": start.isoformat(),
         "end_date": today.isoformat(),
+        "model_adjustment": {
+            **_MODEL_CUTOVER_METADATA,
+            "calibration_live_current_posts": live_current_posts,
+        },
         "data": data,
     }
 

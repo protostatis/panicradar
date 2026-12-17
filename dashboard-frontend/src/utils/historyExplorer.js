@@ -104,12 +104,15 @@ export const formatAxisDate = (dateStr, rangeDays = 365) => {
 
 export const buildHistoryCsv = (rows = []) => {
   const header =
-    'date_utc,sentiment_score,posts_scored,btc_daily_average_usd,fear_greed_index';
+    'date_utc,sentiment_score_raw,sentiment_score_adjusted,posts_scored,legacy_model_posts,current_model_posts,btc_daily_average_usd,fear_greed_index';
   const lines = (Array.isArray(rows) ? rows : []).map((row) =>
     [
       row?.date ?? '',
       isFiniteNumber(row?.sentiment_score) ? row.sentiment_score : '',
+      isFiniteNumber(row?.adjusted_sentiment_score) ? row.adjusted_sentiment_score : '',
       isFiniteNumber(row?.sample_count) ? row.sample_count : '',
+      isFiniteNumber(row?.legacy_sample_count) ? row.legacy_sample_count : '',
+      isFiniteNumber(row?.current_sample_count) ? row.current_sample_count : '',
       isFiniteNumber(row?.btc_price) ? row.btc_price : '',
       isFiniteNumber(row?.fear_greed_index) ? row.fear_greed_index : '',
     ].join(','),

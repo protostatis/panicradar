@@ -84,6 +84,7 @@ CREATE TABLE IF NOT EXISTS user_sentiment_scores (
     segment_scores TEXT,
     final_score REAL,
     aggregation_method TEXT DEFAULT 'title_weighted',
+    scoring_model TEXT,
     pos_count INTEGER DEFAULT 0,
     neg_count INTEGER DEFAULT 0,
     neu_count INTEGER DEFAULT 0,
@@ -194,6 +195,7 @@ MIGRATIONS = [
     "ALTER TABLE sentiment_raw ADD COLUMN content_hash VARCHAR(64);",
     "CREATE UNIQUE INDEX IF NOT EXISTS idx_sentiment_raw_hash ON sentiment_raw(content_hash);",
     "ALTER TABLE source_weights ADD COLUMN belief_version INTEGER;",
+    "ALTER TABLE user_sentiment_scores ADD COLUMN scoring_model TEXT;",
     """
     CREATE TABLE IF NOT EXISTS pipeline_heartbeats (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
