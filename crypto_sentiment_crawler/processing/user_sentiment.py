@@ -584,7 +584,8 @@ class UserSentimentScorer:
                        title_score = ?, body_score = ?, segment_scores = ?,
                        final_score = ?, pos_count = ?, neg_count = ?, neu_count = ?,
                        activity_level = ?, fear_index = ?, euphoria_index = ?,
-                       segments_filtered = ?, segments_scored = ?
+                       segments_filtered = ?, segments_scored = ?,
+                       created_at = CURRENT_TIMESTAMP
                        WHERE id = ?""",
                     (
                         post_score.title_score,

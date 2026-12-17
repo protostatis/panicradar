@@ -82,15 +82,21 @@ test('formatters keep missing values explicit and range labels scale with window
   assert.equal(formatAxisDate('2026-12-17', 730), "Dec '26");
 });
 
-test('CSV export preserves gaps as empty cells', () => {
-  const csv = buildHistoryCsv(rows.slice(0, 3));
+test('CSV export preserves gaps and includes raw plus adjusted sentiment', () => {
+  const csvRows = rows.slice(0, 3).map((row) => ({
+    ...row,
+    adjusted_sentiment_score: row.sentiment_score,
+    legacy_sample_count: 0,
+    current_sample_count: row.sample_count,
+  }));
+  const csv = buildHistoryCsv(csvRows);
   const lines = csv.split('\n');
   assert.equal(lines.length, 4);
   assert.equal(
     lines[0],
-    'date_utc,sentiment_score,posts_scored,btc_daily_average_usd,fear_greed_index',
+    'date_utc,sentiment_score_raw,sentiment_score_adjusted,posts_scored,legacy_model_posts,current_model_posts,btc_daily_average_usd,fear_greed_index',
   );
-  assert.equal(lines[1], '2026-12-14,-0.2,10,90000,40');
-  assert.equal(lines[2], '2026-12-15,,0,95000,45');
-  assert.equal(lines[3], '2026-12-16,0.1,2,,');
+  assert.equal(lines[1], '2026-12-14,-0.2,-0.2,10,0,10,90000,40');
+  assert.equal(lines[2], '2026-12-15,,,0,0,0,95000,45');
+  assert.equal(lines[3], '2026-12-16,0.1,0.1,2,0,2,,');
 });

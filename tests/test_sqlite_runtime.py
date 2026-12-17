@@ -121,6 +121,30 @@ def test_user_score_writes_commit_through_safe_transactions(tmp_path: Path) -> N
     score_id = scorer.save_post_score(post_score)
     assert score_id > 0
     assert scorer.save_post_score(post_score) == -1
+
+    # Re-scoring must refresh the write timestamp used for model provenance.
+    connection = connect_sqlite(db_path)
+    try:
+        connection.execute(
+            "UPDATE user_sentiment_scores SET created_at = '2026-07-24 00:00:00' WHERE id = ?",
+            (score_id,),
+        )
+        connection.commit()
+    finally:
+        connection.close()
+    post_score.final_score = 0.4
+    assert scorer.save_post_score(post_score, update_existing=True) == score_id
+    connection = connect_sqlite(db_path)
+    try:
+        rescored = connection.execute(
+            "SELECT final_score, created_at FROM user_sentiment_scores WHERE id = ?",
+            (score_id,),
+        ).fetchone()
+    finally:
+        connection.close()
+    assert rescored[0] == 0.4
+    assert rescored[1] > "2026-07-24 00:00:00"
+
     user_id = scorer.get_or_create_user(
         post_score.username,
         post_score.source,
@@ -137,7 +161,7 @@ def test_user_score_writes_commit_through_safe_transactions(tmp_path: Path) -> N
     finally:
         connection.close()
 
-    assert row == (1, 0.3)
+    assert row == (1, 0.4)
 
 
 @pytest.mark.asyncio

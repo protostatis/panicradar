@@ -15,6 +15,7 @@ export const GA_EVENTS = {
   SIGNAL_SHARE_CLICK: 'signal_share_click',
   HISTORY_RANGE_CHANGE: 'history_range_change',
   HISTORY_EXPORT: 'history_export',
+  HISTORY_ALIGNMENT_TOGGLE: 'history_alignment_toggle',
 };
 
 export function trackEvent(eventName, params = {}) {

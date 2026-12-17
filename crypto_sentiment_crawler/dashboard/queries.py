@@ -17,6 +17,31 @@ _MOD_24H = "'-24 hours'"
 _MOD_30D = "'-30 days'"
 _MOD_8D = "'-8 days'"
 
+# Frozen empirical calibration for the 2026-07-25 cutover from local MiniLM
+# scores to the Qwen3-Embedding-8B pipeline. These are display-alignment
+# coefficients, not a validated correction of true sentiment.
+_MODEL_CUTOVER_DB = "2026-07-25 14:49:03"
+_MODEL_CUTOVER_ISO = "2026-07-25T14:49:03Z"
+_MODEL_CUTOVER_METADATA = {
+    "method": "affine_mean_std",
+    "experimental": True,
+    "cutover_at": _MODEL_CUTOVER_ISO,
+    "previous_model": "all-MiniLM-L6-v2",
+    "current_model": "qwen/qwen3-embedding-8b",
+    "slope": 0.54302,
+    "intercept": 0.04702,
+    "calibration_start": "2026-01-01",
+    "calibration_end": "2026-12-17",
+    "legacy_calibration_posts": 22648,
+    "current_calibration_posts": 10562,
+    "description": (
+        "Experimental affine alignment of pre-cutover MiniLM scores to the "
+        "post-cutover Qwen3-Embedding-8B score distribution. Aligns different "
+        "time periods and may remove real sentiment differences; raw scores "
+        "remain available and unchanged."
+    ),
+}
+
 
 def get_db_connection(db_path: str = "data/sentiment.db") -> sqlite3.Connection:
     """Get a database connection with row factory."""
@@ -385,12 +410,31 @@ def get_history_explorer(conn: sqlite3.Connection, days: int = 365) -> dict:
     end_bound = end_exclusive.isoformat()
     bounds = (start_bound, end_bound)
 
+    slope = _MODEL_CUTOVER_METADATA["slope"]
+    intercept = _MODEL_CUTOVER_METADATA["intercept"]
     sentiment_cursor = conn.execute(
         """
         SELECT
             date(timestamp) as date,
             AVG(final_score) as sentiment_score,
-            COUNT(*) as sample_count
+            AVG(
+                CASE
+                    WHEN created_at IS NOT NULL AND created_at < ?
+                    THEN MIN(1.0, MAX(-1.0, ? * final_score + ?))
+                    ELSE final_score
+                END
+            ) as adjusted_sentiment_score,
+            COUNT(*) as sample_count,
+            SUM(
+                CASE
+                    WHEN created_at IS NOT NULL AND created_at < ? THEN 1 ELSE 0
+                END
+            ) as legacy_sample_count,
+            SUM(
+                CASE
+                    WHEN created_at IS NULL OR created_at >= ? THEN 1 ELSE 0
+                END
+            ) as current_sample_count
         FROM user_sentiment_scores
         WHERE timestamp >= ?
           AND timestamp < ?
@@ -398,7 +442,14 @@ def get_history_explorer(conn: sqlite3.Connection, days: int = 365) -> dict:
         GROUP BY date(timestamp)
         ORDER BY date ASC
         """,
-        bounds,
+        (
+            _MODEL_CUTOVER_DB,
+            slope,
+            intercept,
+            _MODEL_CUTOVER_DB,
+            _MODEL_CUTOVER_DB,
+            *bounds,
+        ),
     )
     sentiment_by_date = {row["date"]: row for row in sentiment_cursor.fetchall()}
 
@@ -450,6 +501,22 @@ def get_history_explorer(conn: sqlite3.Connection, days: int = 365) -> dict:
                     if sentiment_row and sentiment_row["sentiment_score"] is not None
                     else None
                 ),
+                "adjusted_sentiment_score": (
+                    round(sentiment_row["adjusted_sentiment_score"], 4)
+                    if sentiment_row
+                    and sentiment_row["adjusted_sentiment_score"] is not None
+                    else None
+                ),
+                "legacy_sample_count": (
+                    int(sentiment_row["legacy_sample_count"] or 0)
+                    if sentiment_row
+                    else 0
+                ),
+                "current_sample_count": (
+                    int(sentiment_row["current_sample_count"] or 0)
+                    if sentiment_row
+                    else 0
+                ),
                 "btc_price": (
                     round(price_row["btc_price"], 2)
                     if price_row and price_row["btc_price"] is not None
@@ -468,6 +535,7 @@ def get_history_explorer(conn: sqlite3.Connection, days: int = 365) -> dict:
         "days": days,
         "start_date": start.isoformat(),
         "end_date": today.isoformat(),
+        "model_adjustment": _MODEL_CUTOVER_METADATA,
         "data": data,
     }
 

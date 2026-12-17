@@ -57,7 +57,7 @@ const renderIsolatedDot = (props, rows, key, color) => {
   );
 };
 
-const ExplorerTooltip = ({ active, label, rowsByDate }) => {
+const ExplorerTooltip = ({ active, label, rowsByDate, useAdjusted }) => {
   if (!active || !label) return null;
   const row = rowsByDate.get(label);
   if (!row) return null;
@@ -75,14 +75,28 @@ const ExplorerTooltip = ({ active, label, rowsByDate }) => {
             <p className="flex justify-between gap-6">
               <span className="inline-flex items-center gap-1.5 text-slate-300">
                 <span aria-hidden="true" className="h-2 w-2 rounded-full bg-cyan-400" />
-                Sentiment
+                {useAdjusted ? 'Sentiment aligned (exp.)' : 'Sentiment'}
               </span>
               <span className="radar-tabular text-cyan-200">{formatSignedScore(row.sentiment_score)}</span>
             </p>
           )}
+          {hasSentiment &&
+            useAdjusted &&
+            typeof row.raw_sentiment_score === 'number' &&
+            row.raw_sentiment_score !== row.sentiment_score && (
+              <p className="flex justify-between gap-6 pl-3.5 text-[0.68rem] text-slate-400">
+                <span>Raw score mean</span>
+                <span className="radar-tabular">{formatSignedScore(row.raw_sentiment_score)}</span>
+              </p>
+            )}
           {hasSentiment && row.sample_count > 0 && (
             <p className="flex justify-between gap-6 text-slate-400">
-              <span>Posts scored</span>
+              <span>
+                Posts scored
+                {row.legacy_sample_count > 0 && row.current_sample_count > 0
+                  ? ` (${row.legacy_sample_count} legacy / ${row.current_sample_count} current)`
+                  : ''}
+              </span>
               <span className="radar-tabular">{row.sample_count.toLocaleString()}</span>
             </p>
           )}
@@ -116,6 +130,7 @@ const HistoricalExplorer = () => {
   const [retryToken, setRetryToken] = useState(0);
   const [showSentiment, setShowSentiment] = useState(true);
   const [showPrice, setShowPrice] = useState(true);
+  const [useAdjusted, setUseAdjusted] = useState(false);
   const [showTable, setShowTable] = useState(false);
   const [containerWidth, setContainerWidth] = useState(0);
   const resizeObserverRef = useRef(null);
@@ -170,10 +185,31 @@ const HistoricalExplorer = () => {
   }, [rangeDays, retryToken]);
 
   const rows = useMemo(() => response?.data || [], [response]);
-  const summary = useMemo(() => summarizeHistory(rows), [rows]);
+  const modelAdjustment = response?.model_adjustment || null;
+  const cutoverDate = modelAdjustment?.cutover_at?.slice(0, 10) || null;
+  const alignmentAvailable = useMemo(
+    () =>
+      Boolean(modelAdjustment?.experimental) &&
+      rows.some((row) => typeof row.adjusted_sentiment_score === 'number'),
+    [modelAdjustment, rows],
+  );
+  const alignmentActive = useAdjusted && alignmentAvailable;
+  const displayRows = useMemo(
+    () =>
+      rows.map((row) => ({
+        ...row,
+        raw_sentiment_score: row.sentiment_score,
+        sentiment_score:
+          alignmentActive && typeof row.adjusted_sentiment_score === 'number'
+            ? row.adjusted_sentiment_score
+            : row.sentiment_score,
+      })),
+    [rows, alignmentActive],
+  );
+  const summary = useMemo(() => summarizeHistory(displayRows), [displayRows]);
   const rowsByDate = useMemo(
-    () => new Map(rows.map((row) => [row.date, row])),
-    [rows],
+    () => new Map(displayRows.map((row) => [row.date, row])),
+    [displayRows],
   );
 
   const sentimentAvailable = summary.sentimentDays > 0;
@@ -182,6 +218,7 @@ const HistoricalExplorer = () => {
   const priceVisible = showPrice && priceAvailable;
   const hasAnySeries = sentimentAvailable || priceAvailable;
   const hasAnyData = hasAnySeries || summary.hasFearGreed;
+  const cutoverInRange = Boolean(cutoverDate && rows.some((row) => row.date === cutoverDate));
 
   const sentimentDomain = useMemo(() => {
     if (!summary.sentimentRange) return [-0.5, 0.5];
@@ -230,8 +267,8 @@ const HistoricalExplorer = () => {
   };
 
   const meanSentimentTone =
-    summary.avgSentiment === null
-      ? 'text-slate-200'
+    alignmentActive || summary.avgSentiment === null
+      ? 'text-slate-100'
       : summary.avgSentiment > 0.1
         ? 'text-green-300'
         : summary.avgSentiment < -0.1
@@ -323,8 +360,57 @@ const HistoricalExplorer = () => {
               BTC daily avg
             </button>
           </div>
+
+          <button
+            type="button"
+            role="switch"
+            aria-checked={alignmentActive}
+            disabled={!alignmentAvailable}
+            onClick={() => {
+              const next = !alignmentActive;
+              setUseAdjusted(next);
+              trackEvent(GA_EVENTS.HISTORY_ALIGNMENT_TOGGLE, { enabled: next, days: rangeDays });
+            }}
+            title="Experimental affine alignment of pre-cutover scores to the current model scale"
+            className={`inline-flex items-center gap-2 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
+              alignmentActive
+                ? 'border-amber-300/35 bg-amber-300/10 text-slate-100'
+                : 'border-slate-800 text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            <span
+              aria-hidden="true"
+              className={`relative inline-flex h-3.5 w-6 shrink-0 rounded-full transition-colors ${
+                alignmentActive ? 'bg-amber-300/70' : 'bg-slate-700'
+              }`}
+            >
+              <span
+                className={`absolute top-0.5 h-2.5 w-2.5 rounded-full bg-slate-950 transition-transform ${
+                  alignmentActive ? 'translate-x-3' : 'translate-x-0.5'
+                }`}
+              />
+            </span>
+            Cutover alignment
+            <span className="rounded-full border border-amber-300/30 px-1.5 py-0.5 text-[0.58rem] font-semibold uppercase tracking-[0.1em] text-amber-200">
+              Experimental
+            </span>
+          </button>
         </div>
       </div>
+
+      {alignmentActive && modelAdjustment && (
+        <div className="mt-4 rounded-xl border border-amber-400/25 bg-amber-400/[0.04] p-3 text-xs leading-relaxed text-amber-100/90" role="note">
+          <strong className="font-semibold text-amber-200">Experimental model-scale alignment.</strong>{' '}
+          Pre-cutover {modelAdjustment.previous_model} scores are mapped to the current{' '}
+          {modelAdjustment.current_model} scale with{' '}
+          <span className="radar-tabular">{modelAdjustment.slope} × score + {modelAdjustment.intercept}</span>{' '}
+          (clipped to −1 to +1), calibrated from{' '}
+          {modelAdjustment.legacy_calibration_posts.toLocaleString()} pre-cutover and{' '}
+          {modelAdjustment.current_calibration_posts.toLocaleString()} post-cutover scored posts. This aligns
+          different time periods and may remove real sentiment differences; raw values remain in the tooltip,
+          table, and CSV.
+        </div>
+      )}
 
       {response && (refreshWarning || error) && (
         <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-400/30 bg-amber-400/[0.06] px-3 py-2 text-xs text-amber-200" role="status">
@@ -376,7 +462,9 @@ const HistoricalExplorer = () => {
               </dd>
             </div>
             <div>
-              <dt className="text-xs text-slate-400">Mean daily sentiment</dt>
+              <dt className="text-xs text-slate-400">
+                {alignmentActive ? 'Mean aligned sentiment (exp.)' : 'Mean daily sentiment'}
+              </dt>
               <dd className={`radar-tabular mt-1.5 text-lg font-semibold ${meanSentimentTone}`}>
                 {formatSignedScore(summary.avgSentiment)}
               </dd>
@@ -398,6 +486,7 @@ const HistoricalExplorer = () => {
             <span>
               {formatRangeSpan(response.start_date, response.end_date)}
               {' · '}refreshes every 5 min
+              {alignmentActive ? ' · aligned (experimental)' : ' · raw scores'}
             </span>
             <span>Independent scales · Left: sentiment · Right: BTC daily avg (USD)</span>
           </div>
@@ -412,7 +501,7 @@ const HistoricalExplorer = () => {
             >
               {containerWidth > 0 && (
                 <ComposedChart
-                  data={rows}
+                  data={displayRows}
                   width={containerWidth}
                   height={330}
                   margin={{ top: 8, right: 0, left: 0, bottom: 0 }}
@@ -456,7 +545,7 @@ const HistoricalExplorer = () => {
                       axisLine={false}
                     />
                   )}
-                  <Tooltip content={<ExplorerTooltip rowsByDate={rowsByDate} />} cursor={{ stroke: '#334155', strokeWidth: 1 }} />
+                  <Tooltip content={<ExplorerTooltip rowsByDate={rowsByDate} useAdjusted={alignmentActive} />} cursor={{ stroke: '#334155', strokeWidth: 1 }} />
                   {sentimentVisible && (
                     <ReferenceLine
                       y={0}
@@ -464,6 +553,22 @@ const HistoricalExplorer = () => {
                       stroke="#475569"
                       strokeWidth={1}
                       strokeDasharray="4 4"
+                    />
+                  )}
+                  {cutoverInRange && (
+                    <ReferenceLine
+                      x={cutoverDate}
+                      yAxisId={priceVisible ? 'price' : 'sentiment'}
+                      stroke="#fbbf24"
+                      strokeOpacity={0.55}
+                      strokeWidth={1}
+                      strokeDasharray="3 4"
+                      label={{
+                        value: 'Model cutover',
+                        position: 'insideTopRight',
+                        fill: '#fbbf24',
+                        fontSize: 10,
+                      }}
                     />
                   )}
                   {priceVisible && (
@@ -488,7 +593,7 @@ const HistoricalExplorer = () => {
                       connectNulls={false}
                       stroke="#22d3ee"
                       strokeWidth={2}
-                      dot={(props) => renderIsolatedDot(props, rows, 'sentiment_score', '#22d3ee')}
+                      dot={(props) => renderIsolatedDot(props, displayRows, 'sentiment_score', '#22d3ee')}
                       activeDot={{ r: 3, fill: '#22d3ee', stroke: '#020617', strokeWidth: 2 }}
                       isAnimationActive={false}
                     />
@@ -511,6 +616,13 @@ const HistoricalExplorer = () => {
             <p>
               Axes scale independently; crossing lines do not indicate equal values. Coverage counts days with at least one observation, not complete intraday coverage, and summary statistics equally weight observed days. Shared dates describe co-movement, not causation; today is partial.
             </p>
+            {modelAdjustment && (
+              <p>
+                {alignmentActive
+                  ? 'Chart and summary use the experimental cutover alignment above; raw and adjusted values remain in the table and CSV.'
+                  : `Scores before ${formatFullUtcDate(cutoverDate)} used ${modelAdjustment.previous_model}; later scores use ${modelAdjustment.current_model}. Raw scores contain a model-scale break; enable experimental cutover alignment to compare across it.`}
+              </p>
+            )}
           </div>
 
           <div className="mt-4 flex flex-wrap items-center gap-3 border-t border-slate-800/80 pt-3 text-xs">
@@ -542,14 +654,15 @@ const HistoricalExplorer = () => {
               role="region"
               aria-label="Scrollable daily historical data table"
             >
-              <table className="w-full min-w-[600px] text-left text-xs">
+              <table className="w-full min-w-[760px] text-left text-xs">
                 <caption className="sr-only">
-                  Daily sentiment score, scored-post count, BTC daily average price, and Fear &amp; Greed for the selected historical window
+                  Daily raw and experimentally aligned sentiment score, scored-post count, BTC daily average price, and Fear &amp; Greed for the selected historical window
                 </caption>
                 <thead className="sticky top-0 bg-slate-900 text-slate-400">
                   <tr>
                     <th scope="col" className="px-3 py-2 font-medium">Date (UTC)</th>
-                    <th scope="col" className="px-3 py-2 text-right font-medium">Sentiment</th>
+                    <th scope="col" className="px-3 py-2 text-right font-medium">Sentiment raw</th>
+                    <th scope="col" className="px-3 py-2 text-right font-medium">Aligned (exp.)</th>
                     <th scope="col" className="px-3 py-2 text-right font-medium">Posts scored</th>
                     <th scope="col" className="px-3 py-2 text-right font-medium">BTC daily avg</th>
                     <th scope="col" className="px-3 py-2 text-right font-medium">Fear &amp; Greed avg</th>
@@ -560,6 +673,7 @@ const HistoricalExplorer = () => {
                     <tr key={row.date}>
                       <th scope="row" className="px-3 py-2 font-normal text-slate-200">{formatFullUtcDate(row.date)}</th>
                       <td className="radar-tabular px-3 py-2 text-right text-slate-300">{formatSignedScore(row.sentiment_score)}</td>
+                      <td className="radar-tabular px-3 py-2 text-right text-amber-200/85">{formatSignedScore(row.adjusted_sentiment_score)}</td>
                       <td className="radar-tabular px-3 py-2 text-right text-slate-300">
                         {row.sample_count > 0 ? row.sample_count.toLocaleString() : '—'}
                       </td>

@@ -78,9 +78,29 @@ class HistoryExplorerPoint(BaseModel):
 
     date: str
     sentiment_score: Optional[float] = None
+    adjusted_sentiment_score: Optional[float] = None
     btc_price: Optional[float] = None
     fear_greed_index: Optional[int] = None
     sample_count: int = 0
+    legacy_sample_count: int = 0
+    current_sample_count: int = 0
+
+
+class SentimentModelAdjustment(BaseModel):
+    """Frozen, experimental calibration metadata for the model cutover."""
+
+    method: str
+    experimental: bool = True
+    cutover_at: str
+    previous_model: str
+    current_model: str
+    slope: float
+    intercept: float
+    calibration_start: str
+    calibration_end: str
+    legacy_calibration_posts: int
+    current_calibration_posts: int
+    description: str
 
 
 class HistoryExplorerResponse(BaseModel):
@@ -89,6 +109,7 @@ class HistoryExplorerResponse(BaseModel):
     days: int
     start_date: str
     end_date: str
+    model_adjustment: SentimentModelAdjustment
     data: list[HistoryExplorerPoint]
 
 
