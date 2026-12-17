@@ -1,10 +1,14 @@
 import { Link } from 'react-router-dom';
+import { levelToTone, tone } from './ui/tones';
 
 const statusLabel = (component) => {
   if (component.available !== false) return null;
   if (component.key === 'relative_shift') return 'Fallback';
   return 'Unavailable';
 };
+
+const pointsTone = (component) =>
+  component.key === 'market_fear' ? 'bg-amber-400/80' : 'bg-cyan-400/85';
 
 /**
  * Render the authoritative component breakdown returned by
@@ -13,17 +17,17 @@ const statusLabel = (component) => {
 const PanicBreakdown = ({ panic, loading = false, showLink = true, className = '' }) => {
   if (loading) {
     return (
-      <div className={`radar-panel p-6 ${className}`.trim()}>
+      <div className={`radar-panel p-5 sm:p-6 lg:p-7 ${className}`.trim()}>
         <h2 className="font-display text-xl font-semibold text-slate-100">What’s inside the Panic Score</h2>
-        <p className="mt-2 text-sm text-slate-400">Loading the latest 24-hour breakdown…</p>
+        <p className="mt-2 text-sm text-slate-500">Loading the latest 24-hour breakdown…</p>
       </div>
     );
   }
 
   if (!panic) {
     return (
-      <div className={`radar-panel p-6 ${className}`.trim()}>
-        <div className="radar-kicker">24-hour score</div>
+      <div className={`radar-panel p-5 sm:p-6 lg:p-7 ${className}`.trim()}>
+        <div className="text-xs font-medium text-slate-500">24-hour score</div>
         <h2 className="font-display mt-2 text-xl font-semibold text-slate-100">Live breakdown unavailable</h2>
         <p className="mt-2 max-w-2xl text-sm leading-relaxed text-slate-400">
           The panic-score feed could not be loaded. No missing value has been replaced with zero.
@@ -37,8 +41,8 @@ const PanicBreakdown = ({ panic, loading = false, showLink = true, className = '
 
   if (!panic.components?.length) {
     return (
-      <div className={`radar-panel p-6 ${className}`.trim()}>
-        <div className="radar-kicker">24-hour score</div>
+      <div className={`radar-panel p-5 sm:p-6 lg:p-7 ${className}`.trim()}>
+        <div className="text-xs font-medium text-slate-500">24-hour score</div>
         <h2 className="font-display mt-2 text-xl font-semibold text-slate-100">No scored Reddit posts in the current window</h2>
         <p className="mt-2 max-w-2xl text-sm leading-relaxed text-slate-400">
           There is no headline score to explain yet. Missing posts are not treated as calm sentiment.
@@ -50,26 +54,30 @@ const PanicBreakdown = ({ panic, loading = false, showLink = true, className = '
     );
   }
 
+  const scoreTone = tone(levelToTone(panic.panic_score));
+
   return (
-    <section className={`radar-panel p-5 sm:p-6 ${className}`.trim()} aria-labelledby="panic-breakdown-title">
-      <div className="flex flex-col gap-4 border-b border-slate-800 pb-5">
-        <div>
-          <div className="radar-kicker radar-kicker--tick">24-hour score</div>
-          <h2 id="panic-breakdown-title" className="font-display mt-2 text-xl font-semibold leading-snug tracking-tight text-slate-50 sm:text-2xl">
-            What’s inside the Panic Score
-          </h2>
-          <p className="mt-1.5 text-sm text-slate-400">
-            {panic.bearish_posts} bearish · {panic.bullish_posts} bullish · {panic.total_posts} scored Reddit posts
-          </p>
-        </div>
-        <div className="flex items-baseline gap-2">
-          <span className="radar-tabular text-4xl font-semibold leading-none text-slate-50">
-            {panic.panic_score}
-          </span>
-          <span className="text-sm text-slate-500">/ 100</span>
-          <span className="ml-1 rounded-full border border-slate-700 bg-slate-900/70 px-2.5 py-1 text-xs font-medium text-slate-300">
-            {panic.sentiment_label}
-          </span>
+    <section className={`radar-panel p-5 sm:p-6 lg:p-7 ${className}`.trim()} aria-labelledby="panic-breakdown-title">
+      <div className="border-b border-slate-800/80 pb-5">
+        <div className="text-xs font-medium text-slate-500">24-hour score</div>
+        <div className="mt-2 flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
+          <div>
+            <h2 id="panic-breakdown-title" className="font-display text-xl font-semibold leading-snug tracking-tight text-slate-50 sm:text-2xl">
+              What’s inside the Panic Score
+            </h2>
+            <p className="mt-1.5 text-sm text-slate-400">
+              {panic.bearish_posts} bearish · {panic.bullish_posts} bullish · {panic.total_posts} scored Reddit posts
+            </p>
+          </div>
+          <div className="flex items-baseline gap-2.5">
+            <span className={`radar-tabular font-display text-4xl font-semibold leading-none ${scoreTone.text}`}>
+              {panic.panic_score}
+            </span>
+            <span className="text-sm text-slate-500">/ 100</span>
+            <span className={`ml-1 rounded-full border px-2.5 py-1 text-xs font-medium ${scoreTone.border} ${scoreTone.chipBg} ${scoreTone.text}`}>
+              {panic.sentiment_label}
+            </span>
+          </div>
         </div>
       </div>
 
@@ -87,23 +95,25 @@ const PanicBreakdown = ({ panic, loading = false, showLink = true, className = '
                       <span className={`rounded-full border px-2 py-0.5 text-[0.64rem] font-medium uppercase tracking-wide ${
                         status === 'Fallback'
                           ? 'border-amber-400/30 text-amber-300'
-                          : 'border-slate-600 text-slate-400'
+                          : 'border-slate-700 text-slate-400'
                       }`}>
                         {status}
                       </span>
                     )}
                   </div>
-                  <p className="mt-1 text-xs leading-relaxed text-slate-500">{component.detail}</p>
+                  <p className="mt-0.5 text-xs leading-relaxed text-slate-500">{component.detail}</p>
                 </div>
-                <span className="radar-tabular shrink-0 text-sm font-semibold text-slate-200">
+                <span className="radar-tabular shrink-0 text-sm font-medium text-slate-200">
                   {component.points.toFixed(1)}
                   <span className="font-normal text-slate-500"> / {component.max_points}</span>
                 </span>
               </div>
-              <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-800/90" aria-hidden="true">
+              <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-800/80" aria-hidden="true">
                 <div
                   className={`h-full rounded-full ${
-                    component.available === false ? 'bg-slate-500' : 'bg-cyan-400'
+                    component.available === false
+                      ? 'bg-slate-500'
+                      : pointsTone(component)
                   }`}
                   style={{ width: `${width}%` }}
                 />
@@ -113,7 +123,7 @@ const PanicBreakdown = ({ panic, loading = false, showLink = true, className = '
         })}
       </ol>
 
-      <div className="mt-5 flex flex-col gap-2 border-t border-slate-800 pt-4 text-xs leading-relaxed text-slate-500 sm:flex-row sm:items-center sm:justify-between">
+      <div className="mt-5 flex flex-col gap-2 border-t border-slate-800/80 pt-4 text-xs leading-relaxed text-slate-500 sm:flex-row sm:items-center sm:justify-between">
         <span>
           Components add to the headline score. Fear &amp; Greed is an input, not an independent check.
         </span>

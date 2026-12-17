@@ -1,4 +1,3 @@
-import Panel from './ui/Panel';
 import { tone } from './ui/tones';
 import { formatRatePercent } from '../utils/format';
 
@@ -39,19 +38,18 @@ const GaugeBar = ({ label, value, toneKey, glyph, tooltip }) => {
           {label}
         </span>
         <span className={`radar-tabular text-sm font-medium ${hasValue ? 'text-slate-200' : 'text-slate-500'}`}>
-          {hasValue ? formatRatePercent(fraction) : 'Unavailable'}
+          {hasValue
+            ? formatRatePercent(fraction, fraction > 0 && fraction < 0.001 ? 2 : 1)
+            : 'Unavailable'}
         </span>
       </div>
-      <div className="relative h-2.5 overflow-hidden rounded-full bg-slate-800">
-        <span className="absolute left-1/4 top-0 h-full w-px bg-slate-700/70" aria-hidden="true" />
-        <span className="absolute left-1/2 top-0 h-full w-px bg-slate-700/70" aria-hidden="true" />
-        <span className="absolute left-3/4 top-0 h-full w-px bg-slate-700/70" aria-hidden="true" />
+      <div className="relative h-1.5 overflow-hidden rounded-full bg-slate-800/80">
         {hasValue && (
           <div
             className={`h-full rounded-full ${t.dot} transition-[width] duration-500`}
             style={{ width: `${pct}%` }}
             role="progressbar"
-            aria-valuenow={Number(pct.toFixed(1))}
+            aria-valuenow={Number(pct.toFixed(2))}
             aria-valuemin={0}
             aria-valuemax={100}
             aria-label={label}
@@ -76,52 +74,56 @@ const CrowdGauges = ({
 
   if (numeric.length === 0) {
     return (
-      <Panel pad="md">
-        <h3 className="text-base font-semibold text-slate-100">Explicit phrase triggers</h3>
-        <p className="mt-2 text-sm leading-relaxed text-slate-400">
+      <div>
+        <h3 className="font-display text-lg font-semibold text-slate-100">Explicit phrase triggers</h3>
+        <p className="mt-2 text-sm leading-relaxed text-slate-500">
           Unavailable — phrase-rate data could not be loaded. No missing rate has been replaced with zero.
         </p>
-      </Panel>
+      </div>
     );
   }
 
   const hasAllValues = numeric.length === values.length;
   const [fear, euphoria, warning] = values.map((item) => item.value);
+  const noTriggers = hasAllValues && numeric.every((value) => value === 0);
   const dominant = !hasAllValues
     ? 'Partial data'
-    : fear === euphoria && euphoria === warning
-      ? 'Balanced'
-      : fear >= euphoria && fear >= warning
-        ? 'Fear'
-        : euphoria >= fear && euphoria >= warning
-          ? 'Euphoria'
-          : 'Warning';
+    : noTriggers
+      ? 'No triggers'
+      : fear === euphoria && euphoria === warning
+        ? 'Balanced'
+        : fear >= euphoria && fear >= warning
+          ? 'Fear'
+          : euphoria >= fear && euphoria >= warning
+            ? 'Euphoria'
+            : 'Warning';
   const dominantTone = {
     Fear: 'bear',
     Euphoria: 'bull',
     Warning: 'accent',
     Balanced: 'neutral',
+    'No triggers': 'neutral',
     'Partial data': 'warn',
   }[dominant];
 
   return (
-    <Panel pad="md">
-      <div className="mb-2 flex items-center justify-between gap-3">
-        <h3 className="text-base font-semibold text-slate-100">Explicit phrase triggers</h3>
+    <div>
+      <div className="flex items-baseline justify-between gap-3">
+        <h3 className="font-display text-lg font-semibold text-slate-100">Explicit phrase triggers</h3>
         <span className={`text-sm font-medium ${tone(dominantTone).text}`}>{dominant}</span>
       </div>
-      <p className="mb-5 text-xs leading-relaxed text-slate-500">
+      <p className="mt-1.5 text-xs leading-relaxed text-slate-500">
         Share of analyzed posts matching literal trigger phrases. Most posts match none, so a low value does not mean calm.
       </p>
-      <div className="space-y-4">
-        {values.map((g) => (
-          <GaugeBar key={g.key} label={g.label} value={g.value} toneKey={g.toneKey} glyph={g.glyph} tooltip={g.tooltip} />
+      <div className="mt-5 space-y-4">
+        {values.map((gauge) => (
+          <GaugeBar key={gauge.key} label={gauge.label} value={gauge.value} toneKey={gauge.toneKey} glyph={gauge.glyph} tooltip={gauge.tooltip} />
         ))}
       </div>
-      <p className="mt-5 border-t border-slate-800 pt-3 text-xs leading-relaxed text-slate-500">
-        These are literal phrase detectors, not psychological measurements. They miss sarcasm and implicit sentiment.
+      <p className="mt-5 border-t border-slate-800/80 pt-3 text-xs leading-relaxed text-slate-500">
+        Literal phrase detectors, not psychological measurements. They miss sarcasm and implicit sentiment.
       </p>
-    </Panel>
+    </div>
   );
 };
 

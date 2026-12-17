@@ -1,68 +1,84 @@
 import { Link } from 'react-router-dom';
 import Panel from './ui/Panel';
-import ToneBadge from './ui/ToneBadge';
 import { prettySourceName } from '../utils/format';
+
+const SourceRow = ({ belief }) => (
+  <li className="flex items-baseline justify-between gap-4 py-2.5">
+    <span className="truncate text-sm text-slate-200">{prettySourceName(belief.source)}</span>
+    <span className="flex shrink-0 items-baseline gap-2">
+      <span className="text-xs text-slate-500">{belief.total_crawls?.toLocaleString()} posts</span>
+      <span className="radar-tabular text-sm font-medium text-slate-100">
+        {belief.accuracy !== null ? `${(belief.accuracy * 100).toFixed(1)}%` : '—'}
+      </span>
+    </span>
+  </li>
+);
 
 const BeliefsSummary = ({ beliefs, lastUpdate }) => {
   if (!beliefs || beliefs.length === 0) return null;
-  const withEvidence = beliefs.filter((b) => b.total_crawls >= 20);
+  const withEvidence = beliefs.filter((belief) => belief.total_crawls >= 20);
   const higher = withEvidence
-    .filter((b) => b.type_label === 'Momentum')
+    .filter((belief) => belief.type_label === 'Momentum')
     .sort((a, b) => (b.accuracy || 0) - (a.accuracy || 0))
     .slice(0, 3);
   const lower = withEvidence
-    .filter((b) => b.type_label === 'Contrarian')
+    .filter((belief) => belief.type_label === 'Contrarian')
     .sort((a, b) => (a.accuracy || 1) - (b.accuracy || 1))
     .slice(0, 3);
 
-  const SourceRow = ({ belief }) => (
-    <div className="flex items-center justify-between gap-3 rounded-lg border border-slate-700/50 bg-slate-900/50 px-3 py-2">
-      <span className="truncate text-sm font-medium text-slate-200">{prettySourceName(belief.source)}</span>
-      <span className="flex shrink-0 items-baseline gap-2">
-        <span className="text-[0.68rem] text-slate-500">{belief.total_crawls?.toLocaleString()} posts</span>
-        <span className="radar-tabular text-sm font-semibold text-slate-200">
-          {belief.accuracy !== null ? `${(belief.accuracy * 100).toFixed(1)}%` : 'N/A'}
-        </span>
-      </span>
-    </div>
-  );
-
   return (
     <Panel pad="md">
-      <div className="mb-2 flex items-center justify-between gap-3">
-        <h3 className="text-base font-semibold text-slate-100">Observed source accuracy</h3>
-        <Link to="/beliefs" className="text-sm text-cyan-300 transition-colors hover:text-cyan-200">
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <h3 className="font-display text-lg font-semibold text-slate-100">Observed source accuracy</h3>
+          <p className="mt-1.5 max-w-2xl text-xs leading-relaxed text-slate-500">
+            Historical alignment between a source’s sentiment and later price movement. Accuracy percentages are descriptive and can be noisy.
+          </p>
+        </div>
+        <Link to="/beliefs" className="shrink-0 text-sm font-medium text-cyan-300 transition-colors hover:text-cyan-200">
           View all →
         </Link>
       </div>
-      <p className="mb-4 text-xs leading-relaxed text-slate-500">
-        Historical alignment between a source’s sentiment and later price movement. Accuracy percentages are descriptive and can be noisy.
-      </p>
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+
+      <div className={`mt-5 grid gap-8 ${lower.length > 0 ? 'md:grid-cols-2' : ''}`}>
         <div>
-          <div className="mb-2"><ToneBadge toneKey="bull" label="Higher observed accuracy" glyph={false} /></div>
-          <div className="space-y-2">
-            {higher.length > 0 ? higher.map((b) => <SourceRow key={b.source} belief={b} />) : (
-              <p className="text-sm text-slate-500">No source currently meets the criteria.</p>
-            )}
+          <div className="flex items-center justify-between border-b border-slate-800/80 pb-2">
+            <span className="text-xs font-medium text-slate-500">Higher observed accuracy</span>
+            <span className="text-[0.65rem] text-slate-600">Top 3 with ≥20 posts</span>
           </div>
+          {higher.length > 0 ? (
+            <ul className="divide-y divide-slate-800/60">
+              {higher.map((belief) => <SourceRow key={belief.source} belief={belief} />)}
+            </ul>
+          ) : (
+            <p className="py-4 text-sm text-slate-500">No source currently meets the criteria.</p>
+          )}
         </div>
-        <div>
-          <div className="mb-2"><ToneBadge toneKey="bear" label="Lower observed accuracy" glyph={false} /></div>
-          <div className="space-y-2">
-            {lower.length > 0 ? lower.map((b) => <SourceRow key={b.source} belief={b} />) : (
-              <p className="text-sm text-slate-500">No source currently meets the contrarian criteria.</p>
-            )}
+
+        {lower.length > 0 && (
+          <div>
+            <div className="flex items-center justify-between border-b border-slate-800/80 pb-2">
+              <span className="text-xs font-medium text-slate-500">Lower observed accuracy</span>
+              <span className="text-[0.65rem] text-slate-600">Top 3 with ≥20 posts</span>
+            </div>
+            <ul className="divide-y divide-slate-800/60">
+              {lower.map((belief) => <SourceRow key={belief.source} belief={belief} />)}
+            </ul>
           </div>
-        </div>
+        )}
       </div>
-      <div className="mt-4 flex flex-wrap gap-x-4 gap-y-1 border-t border-slate-800 pt-4 text-xs text-slate-500">
+
+      <div className="mt-5 flex flex-wrap gap-x-5 gap-y-1 border-t border-slate-800/80 pt-3 text-xs text-slate-500">
         <span><span className="text-slate-300">{withEvidence.length}</span> sources with at least 20 posts</span>
-        <span><span className="text-green-300">{beliefs.filter((b) => b.type_label === 'Momentum').length}</span> labeled momentum</span>
-        <span><span className="text-red-300">{beliefs.filter((b) => b.type_label === 'Contrarian').length}</span> labeled contrarian</span>
-        {lastUpdate && <span className="sm:ml-auto">Updated: <span className="radar-tabular text-slate-400">{new Date(lastUpdate).toLocaleDateString()}</span></span>}
+        <span><span className="text-green-300">{beliefs.filter((belief) => belief.type_label === 'Momentum').length}</span> labeled momentum</span>
+        <span><span className="text-red-300">{beliefs.filter((belief) => belief.type_label === 'Contrarian').length}</span> labeled contrarian</span>
+        {lastUpdate && (
+          <span className="sm:ml-auto">
+            Updated <span className="radar-tabular text-slate-400">{new Date(lastUpdate).toLocaleDateString()}</span>
+          </span>
+        )}
       </div>
-      <p className="mt-3 text-xs leading-relaxed text-slate-500">
+      <p className="mt-2.5 text-xs leading-relaxed text-slate-500">
         Labels are provisional while evidence accumulates. See the source table for sample counts and current weight status.
       </p>
     </Panel>

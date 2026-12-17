@@ -4,43 +4,39 @@ import {
   Area,
   XAxis,
   YAxis,
+  CartesianGrid,
   Tooltip,
   ReferenceLine,
 } from 'recharts';
 import { fetchCoinsList, fetchCoinPrice, fetchCoinHistory } from '../api/client';
 import { useChartSync } from '../context/ChartSyncContext';
+import { formatPrice, formatSignedPercent } from '../utils/format';
 
-const formatDate = (dateStr) => {
-  // Parse as local date to avoid timezone shift
+const formatAxisDate = (dateStr) => {
   const [year, month, day] = dateStr.split('-').map(Number);
-  const date = new Date(year, month - 1, day);
-  return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  return new Date(Date.UTC(year, month - 1, day)).toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    timeZone: 'UTC',
+  });
 };
 
-const formatPrice = (price) => {
-  if (!price) return 'N/A';
-  if (price < 1) return `$${price.toFixed(4)}`;
-  if (price < 100) return `$${price.toFixed(2)}`;
-  return `$${price.toLocaleString(undefined, { maximumFractionDigits: 0 })}`;
+const changeColor = (value) => {
+  if (typeof value !== 'number') return 'text-slate-500';
+  if (value > 0) return 'text-green-300';
+  if (value < 0) return 'text-red-300';
+  return 'text-slate-300';
 };
 
-const formatChange = (change) => {
-  if (change === null || change === undefined) return '-';
-  const sign = change >= 0 ? '+' : '';
-  return `${sign}${change.toFixed(1)}%`;
-};
-
-const CustomTooltip = ({ active, payload, label }) => {
-  if (active && payload && payload.length) {
-    const price = payload[0]?.value;
-    return (
-      <div className="bg-slate-800 border border-slate-600 rounded-lg p-2 shadow-xl">
-        <p className="text-slate-400 text-xs mb-1">{formatDate(label)}</p>
-        <p className="text-slate-100 font-medium">{formatPrice(price)}</p>
-      </div>
-    );
-  }
-  return null;
+const PriceTooltip = ({ active, payload, label }) => {
+  if (!active || !payload?.length) return null;
+  const price = payload[0]?.value;
+  return (
+    <div className="rounded-lg border border-slate-700 bg-slate-950/95 p-2.5 text-xs shadow-xl">
+      <p className="mb-1 text-slate-500">{formatAxisDate(label)}</p>
+      <p className="radar-tabular font-medium text-slate-100">{formatPrice(price) ?? '—'}</p>
+    </div>
+  );
 };
 
 const CoinPriceCard = () => {
@@ -48,17 +44,15 @@ const CoinPriceCard = () => {
   const [selectedCoin, setSelectedCoin] = useState('BTC');
   const [coinPrice, setCoinPrice] = useState(null);
   const [coinHistory, setCoinHistory] = useState(null);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [containerWidth, setContainerWidth] = useState(0);
   const { activeDate, handleMouseMove, handleMouseLeave } = useChartSync();
   const resizeObserverRef = useRef(null);
 
-  // Callback ref to set up ResizeObserver when element mounts
   const containerRef = useCallback((node) => {
     if (resizeObserverRef.current) {
       resizeObserverRef.current.disconnect();
     }
-
     if (node) {
       resizeObserverRef.current = new ResizeObserver((entries) => {
         for (const entry of entries) {
@@ -69,12 +63,12 @@ const CoinPriceCard = () => {
     }
   }, []);
 
-  // Fetch available coins on mount
   useEffect(() => {
+    let cancelled = false;
     const loadCoins = async () => {
       try {
         const data = await fetchCoinsList();
-        if (data.coins && data.coins.length > 0) {
+        if (!cancelled && data.coins?.length) {
           setCoins(data.coins);
         }
       } catch (err) {
@@ -82,10 +76,13 @@ const CoinPriceCard = () => {
       }
     };
     loadCoins();
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
-  // Fetch coin price and history when selected coin changes
   useEffect(() => {
+    let cancelled = false;
     const loadCoinData = async () => {
       setLoading(true);
       try {
@@ -93,140 +90,145 @@ const CoinPriceCard = () => {
           fetchCoinPrice(selectedCoin),
           fetchCoinHistory(selectedCoin, 30),
         ]);
-        setCoinPrice(priceData);
-        setCoinHistory(historyData);
+        if (!cancelled) {
+          setCoinPrice(priceData);
+          setCoinHistory(historyData);
+        }
       } catch (err) {
         console.error('Failed to load coin data:', err);
-        setCoinPrice(null);
-        setCoinHistory(null);
+        if (!cancelled) {
+          setCoinPrice(null);
+          setCoinHistory(null);
+        }
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
     };
     loadCoinData();
+    return () => {
+      cancelled = true;
+    };
   }, [selectedCoin]);
 
-  // Extract price data for chart
-  const chartData = useMemo(() => {
-    if (!coinHistory?.data) return [];
-    return coinHistory.data.map((d) => ({
-      date: d.date,
-      price: d.price,
-    }));
-  }, [coinHistory]);
+  const chartData = useMemo(
+    () => (coinHistory?.data || []).map((item) => ({ date: item.date, price: item.price })),
+    [coinHistory],
+  );
 
-  // Calculate price change for gradient color
-  const priceChange = coinPrice?.change_30d ?? 0;
-  const isPositive = priceChange >= 0;
-  const gradientColor = isPositive ? '#22c55e' : '#ef4444';
+  const change30d = coinPrice?.change_30d;
+  const lineColor =
+    typeof change30d !== 'number' ? '#94a3b8' : change30d >= 0 ? '#34d399' : '#fb7185';
 
-  // Calculate domain with padding
-  const { minPrice, maxPrice, padding } = useMemo(() => {
-    if (chartData.length === 0) return { minPrice: 0, maxPrice: 100, padding: 10 };
-    const prices = chartData.map((d) => d.price);
+  const domain = useMemo(() => {
+    if (!chartData.length) return [0, 100];
+    const prices = chartData.map((item) => item.price).filter(Number.isFinite);
+    if (!prices.length) return [0, 100];
     const min = Math.min(...prices);
     const max = Math.max(...prices);
-    const pad = (max - min) * 0.1;
-    return { minPrice: min, maxPrice: max, padding: pad };
+    const padding = Math.max((max - min) * 0.12, max * 0.005);
+    return [min - padding, max + padding];
   }, [chartData]);
 
+  const periods = [
+    { key: '24h', label: '24h', value: coinPrice?.change_24h },
+    { key: '7d', label: '7d', value: coinPrice?.change_7d },
+    { key: '30d', label: '30d', value: coinPrice?.change_30d },
+  ];
+
   return (
-    <div className="bg-slate-800/50 rounded-xl border border-slate-700 p-4">
-      <div className="flex flex-wrap items-center justify-between gap-4 mb-2">
-        <div className="flex items-center gap-3">
-          {/* Coin Selector */}
-          <select
-            value={selectedCoin}
-            onChange={(e) => setSelectedCoin(e.target.value)}
-            className="bg-slate-700 border border-slate-600 text-slate-200 text-sm rounded-lg px-3 py-1.5 focus:ring-blue-500 focus:border-blue-500"
-          >
-            {coins.map((coin) => (
-              <option key={coin} value={coin}>
-                {coin}
-              </option>
-            ))}
-          </select>
-          <div>
-            <div className="text-2xl font-bold text-slate-100">
-              {loading ? '...' : formatPrice(coinPrice?.price)}
+    <div className="radar-panel p-5 sm:p-6">
+      <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
+        <div>
+          <div className="flex items-center gap-3">
+            <div className="relative">
+              <label htmlFor="coin-price-select" className="sr-only">Select coin</label>
+              <select
+                id="coin-price-select"
+                value={selectedCoin}
+                onChange={(event) => setSelectedCoin(event.target.value)}
+                className="appearance-none rounded-lg border border-slate-700/80 bg-slate-900/60 py-1.5 pl-3 pr-8 text-sm font-medium text-slate-200 transition-colors hover:border-slate-600 focus:border-cyan-400/60"
+              >
+                {coins.map((coin) => (
+                  <option key={coin} value={coin}>{coin}</option>
+                ))}
+              </select>
+              <span aria-hidden="true" className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-slate-500">▾</span>
             </div>
+            <span className="text-xs text-slate-500">30-day price history</span>
+          </div>
+          <div className="mt-3 flex items-baseline gap-2">
+            <span className="radar-tabular font-display text-3xl font-semibold leading-none tracking-tight text-slate-50">
+              {loading ? '—' : (formatPrice(coinPrice?.price) ?? '—')}
+            </span>
+            <span className="text-xs text-slate-500">USD</span>
           </div>
         </div>
-        <div className="flex gap-4">
-          <div className="text-center">
-            <span className="text-slate-400 text-xs block">24h</span>
-            <div
-              className={`text-sm font-semibold ${
-                (coinPrice?.change_24h || 0) >= 0 ? 'text-green-400' : 'text-red-400'
-              }`}
-            >
-              {formatChange(coinPrice?.change_24h)}
+
+        <dl className="flex items-start gap-7 sm:pt-1">
+          {periods.map((period) => (
+            <div key={period.key}>
+              <dt className="text-xs text-slate-500">{period.label}</dt>
+              <dd className={`radar-tabular mt-1 text-sm font-medium ${changeColor(period.value)}`}>
+                {loading ? '—' : (formatSignedPercent(period.value) ?? '—')}
+              </dd>
             </div>
-          </div>
-          <div className="text-center">
-            <span className="text-slate-400 text-xs block">7d</span>
-            <div
-              className={`text-sm font-semibold ${
-                (coinPrice?.change_7d || 0) >= 0 ? 'text-green-400' : 'text-red-400'
-              }`}
-            >
-              {formatChange(coinPrice?.change_7d)}
-            </div>
-          </div>
-          <div className="text-center">
-            <span className="text-slate-400 text-xs block">30d</span>
-            <div
-              className={`text-sm font-semibold ${
-                (coinPrice?.change_30d || 0) >= 0 ? 'text-green-400' : 'text-red-400'
-              }`}
-            >
-              {formatChange(coinPrice?.change_30d)}
-            </div>
-          </div>
-        </div>
+          ))}
+        </dl>
       </div>
 
-      {/* Price Chart */}
       {loading ? (
-        <div className="h-24 flex items-center justify-center">
-          <p className="text-slate-500 text-sm">Loading...</p>
-        </div>
-      ) : chartData.length > 0 ? (
-        <div ref={containerRef} style={{ width: '100%', height: 96, minWidth: 0 }}>
+        <div className="mt-5 h-[168px] animate-pulse rounded-xl bg-slate-900/40" />
+      ) : chartData.length ? (
+        <div
+          ref={containerRef}
+          className="mt-5 w-full"
+          style={{ height: 168, minWidth: 0 }}
+          role="img"
+          aria-label={`${selectedCoin} price history over 30 days`}
+        >
           {containerWidth > 0 && (
             <AreaChart
               data={chartData}
               width={containerWidth}
-              height={96}
-              margin={{ top: 5, right: 5, left: 5, bottom: 0 }}
+              height={168}
+              margin={{ top: 4, right: 4, left: 0, bottom: 0 }}
               onMouseMove={handleMouseMove}
               onMouseLeave={handleMouseLeave}
             >
               <defs>
                 <linearGradient id={`priceGradient-${selectedCoin}`} x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor={gradientColor} stopOpacity={0.3} />
-                  <stop offset="95%" stopColor={gradientColor} stopOpacity={0} />
+                  <stop offset="0%" stopColor={lineColor} stopOpacity={0.2} />
+                  <stop offset="100%" stopColor={lineColor} stopOpacity={0} />
                 </linearGradient>
               </defs>
-              <XAxis dataKey="date" hide />
-              <YAxis domain={[minPrice - padding, maxPrice + padding]} hide />
-              <Tooltip content={<CustomTooltip />} />
-              {activeDate && chartData.some((d) => d.date === activeDate) && (
-                <ReferenceLine x={activeDate} stroke="#8b5cf6" strokeWidth={1} strokeDasharray="3 3" />
+              <CartesianGrid vertical={false} stroke="#1e293b" strokeDasharray="3 3" />
+              <XAxis
+                dataKey="date"
+                tickFormatter={formatAxisDate}
+                tick={{ fill: '#64748b', fontSize: 10 }}
+                tickLine={false}
+                axisLine={{ stroke: '#1e293b' }}
+                minTickGap={48}
+              />
+              <YAxis hide domain={domain} />
+              <Tooltip content={<PriceTooltip />} cursor={{ stroke: '#334155', strokeWidth: 1 }} />
+              {activeDate && chartData.some((item) => item.date === activeDate) && (
+                <ReferenceLine x={activeDate} stroke="#22d3ee" strokeWidth={1} strokeDasharray="3 3" />
               )}
               <Area
                 type="monotone"
                 dataKey="price"
-                stroke={gradientColor}
-                strokeWidth={2}
+                stroke={lineColor}
+                strokeWidth={1.8}
                 fill={`url(#priceGradient-${selectedCoin})`}
+                activeDot={{ r: 3, fill: lineColor, stroke: '#020617', strokeWidth: 2 }}
               />
             </AreaChart>
           )}
         </div>
       ) : (
-        <div className="h-24 flex items-center justify-center">
-          <p className="text-slate-500 text-sm">No price data available</p>
+        <div className="mt-5 flex h-[168px] items-center justify-center rounded-xl border border-dashed border-slate-800/80 text-sm text-slate-500">
+          No price history available
         </div>
       )}
     </div>
