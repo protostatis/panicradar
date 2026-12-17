@@ -24,6 +24,7 @@ const NAV_ITEMS = [
   { path: '/learn', label: 'Learn' },
   { path: '/sources', label: 'Sources' },
   { path: '/blog', label: 'Research' },
+  { path: '/game/', label: 'Game', standalone: true },
   { path: '/about', label: 'About' },
 ];
 
@@ -48,16 +49,21 @@ const Header = () => {
           <nav className="hidden items-center gap-0.5 md:flex lg:gap-1" aria-label="Primary">
             {NAV_ITEMS.map((item) => {
               const active = isActive(item.path);
-              return (
+              const navClass = `rounded-lg px-2.5 py-2 text-sm font-medium transition-colors lg:px-3.5 ${
+                active
+                  ? 'bg-cyan-400/10 text-cyan-100 ring-1 ring-cyan-300/25'
+                  : 'text-slate-400 hover:bg-slate-800/70 hover:text-slate-100'
+              }`;
+              return item.standalone ? (
+                <a key={item.path} href={item.path} className={navClass}>
+                  {item.label}
+                </a>
+              ) : (
                 <Link
                   key={item.path}
                   to={item.path}
                   aria-current={active ? 'page' : undefined}
-                  className={`rounded-lg px-2.5 py-2 text-sm font-medium transition-colors lg:px-3.5 ${
-                    active
-                      ? 'bg-cyan-400/10 text-cyan-100 ring-1 ring-cyan-300/25'
-                      : 'text-slate-400 hover:bg-slate-800/70 hover:text-slate-100'
-                  }`}
+                  className={navClass}
                 >
                   {item.label}
                 </Link>
@@ -91,17 +97,27 @@ const Header = () => {
           <div className="space-y-1 px-4 py-3">
             {NAV_ITEMS.map((item) => {
               const active = isActive(item.path);
-              return (
+              const mobileClass = `block rounded-lg px-4 py-3 text-sm font-medium transition-colors ${
+                active
+                  ? 'bg-cyan-400/10 text-cyan-100 ring-1 ring-cyan-300/25'
+                  : 'text-slate-400 hover:bg-slate-800 hover:text-slate-200'
+              }`;
+              return item.standalone ? (
+                <a
+                  key={item.path}
+                  href={item.path}
+                  onClick={() => setMobileMenuOpen(false)}
+                  className={mobileClass}
+                >
+                  {item.label}
+                </a>
+              ) : (
                 <Link
                   key={item.path}
                   to={item.path}
                   onClick={() => setMobileMenuOpen(false)}
                   aria-current={active ? 'page' : undefined}
-                  className={`block rounded-lg px-4 py-3 text-sm font-medium transition-colors ${
-                    active
-                      ? 'bg-cyan-400/10 text-cyan-100 ring-1 ring-cyan-300/25'
-                      : 'text-slate-400 hover:bg-slate-800 hover:text-slate-200'
-                  }`}
+                  className={mobileClass}
                 >
                   {item.label}
                 </Link>
