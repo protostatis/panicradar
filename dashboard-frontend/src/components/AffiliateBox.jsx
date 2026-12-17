@@ -1,55 +1,36 @@
-const AffiliateBox = ({ context, recommendations }) => {
-  const getContextTitle = () => {
-    switch (context) {
-      case 'high_volatility':
-        return '💡 High Volatility? Consider:';
-      default:
-        return '💡 Useful Tools:';
-    }
-  };
+const CATEGORY_LABELS = {
+  exchange: 'Exchange',
+  wallet: 'Custody',
+  tools: 'Analytics',
+  tax: 'Tax',
+};
 
-  const getCategoryIcon = (category) => {
-    switch (category) {
-      case 'exchange':
-        return '📈';
-      case 'wallet':
-        return '🔐';
-      case 'tools':
-        return '📊';
-      case 'tax':
-        return '📋';
-      default:
-        return '🔗';
-    }
-  };
-
-  if (!recommendations || recommendations.length === 0) {
-    return null;
-  }
+const AffiliateBox = ({ recommendations }) => {
+  if (!recommendations?.length) return null;
 
   return (
-    <div className="radar-panel p-6">
-      <h3 className="text-lg font-semibold text-slate-200 mb-4">
-        {getContextTitle()}
-      </h3>
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-        {recommendations.map((affiliate, index) => (
+    <div>
+      <div className="grid gap-px overflow-hidden rounded-2xl border border-slate-800/80 bg-slate-800/70 sm:grid-cols-2">
+        {recommendations.map((affiliate) => (
           <a
-            key={index}
+            key={affiliate.name}
             href={affiliate.url}
             target="_blank"
             rel="noopener noreferrer"
-            className="radar-card flex items-start gap-3 p-3 transition-colors hover:border-cyan-400/40"
+            className="group flex flex-col bg-[#07111f] p-4 transition-colors hover:bg-slate-900/70"
           >
-            <span className="text-xl">{getCategoryIcon(affiliate.category)}</span>
-            <div>
-              <div className="text-slate-200 font-medium">{affiliate.name}</div>
-              <div className="text-slate-400 text-sm">{affiliate.description}</div>
+            <div className="flex items-center justify-between gap-3">
+              <span className="text-[0.68rem] font-medium uppercase tracking-[0.14em] text-slate-500">
+                {CATEGORY_LABELS[affiliate.category] || 'Partner'}
+              </span>
+              <span aria-hidden="true" className="text-xs text-slate-600 transition-colors group-hover:text-cyan-300">↗</span>
             </div>
+            <div className="mt-2 text-sm font-medium text-slate-100">{affiliate.name}</div>
+            <div className="mt-1 text-sm leading-relaxed text-slate-400">{affiliate.description}</div>
           </a>
         ))}
       </div>
-      <p className="text-xs text-slate-500 mt-4">
+      <p className="mt-3 text-xs text-slate-600">
         Partner links. We may earn a commission at no extra cost to you.
       </p>
     </div>

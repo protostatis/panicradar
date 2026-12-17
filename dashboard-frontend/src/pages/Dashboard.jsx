@@ -13,10 +13,9 @@ import LoadingSpinner from '../components/LoadingSpinner';
 import ErrorMessage from '../components/ErrorMessage';
 import PanicBreakdown from '../components/PanicBreakdown';
 import { ChartSyncProvider } from '../context/ChartSyncContext';
-import SectionHeader from '../components/ui/SectionHeader';
 import FreshnessChip from '../components/ui/FreshnessChip';
 import ContrarianLens, { lensFromBelief } from '../components/ui/ContrarianLens';
-import { prettySourceName } from '../utils/format';
+import { formatUtcDateTime, prettySourceName } from '../utils/format';
 import { buildMarketStory } from '../utils/marketStory';
 import useRouteSEO from '../hooks/useRouteSEO';
 import {
@@ -32,6 +31,7 @@ const getFearGreedCardType = (label) => {
   if (label.includes('Greed')) return 'greed';
   return 'neutral';
 };
+
 const getVolatilityCardType = (state) => {
   switch (state) {
     case 'High':
@@ -45,6 +45,26 @@ const getVolatilityCardType = (state) => {
       return 'default';
   }
 };
+
+const formatSignedDecimal = (value, digits = 3) => {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return '—';
+  return `${value > 0 ? '+' : ''}${value.toFixed(digits)}`;
+};
+
+const DashboardSectionHeader = ({ label, title, description }) => (
+  <div className="max-w-3xl">
+    <div className="flex items-center gap-2.5 text-xs font-medium text-slate-500">
+      <span className="h-px w-5 bg-cyan-400/60" aria-hidden="true" />
+      {label}
+    </div>
+    <h2 className="font-display mt-2.5 text-2xl font-semibold tracking-tight text-slate-50 sm:text-[1.75rem]">
+      {title}
+    </h2>
+    {description && (
+      <p className="mt-2 max-w-2xl text-sm leading-relaxed text-slate-400">{description}</p>
+    )}
+  </div>
+);
 
 const Dashboard = () => {
   useRouteSEO('/dashboard');
@@ -94,9 +114,9 @@ const Dashboard = () => {
   );
 
   const lowerAccuracyExample = useMemo(() => {
-    const active = beliefs?.beliefs?.filter((b) => b.total_crawls >= 20) || [];
+    const active = beliefs?.beliefs?.filter((belief) => belief.total_crawls >= 20) || [];
     const contrarian = active
-      .filter((b) => b.type_label === 'Contrarian')
+      .filter((belief) => belief.type_label === 'Contrarian')
       .sort((a, b) => (a.accuracy ?? 1) - (b.accuracy ?? 1));
     return contrarian[0] || null;
   }, [beliefs]);
@@ -106,167 +126,206 @@ const Dashboard = () => {
     return <ErrorMessage message={error} onRetry={() => loadData()} />;
   }
 
+  const panicHasData =
+    typeof panicScore?.panic_score === 'number' && (panicScore?.total_posts ?? 0) > 0;
+  const baselineAvailable =
+    typeof panicScore?.baseline_sentiment === 'number' &&
+    typeof panicScore?.avg_sentiment === 'number';
+  const baselineText = panicScore
+    ? baselineAvailable
+      ? `${formatSignedDecimal(panicScore.avg_sentiment)} now vs ${formatSignedDecimal(panicScore.baseline_sentiment)} 7d`
+      : 'Fallback used · no 7d baseline'
+    : '—';
+  const fgAsOf = formatUtcDateTime(panicScore?.fear_greed_as_of);
+
   return (
     <ChartSyncProvider>
       <div className="space-y-10">
-        <header className="radar-reveal">
-          <SectionHeader
-            as="h1"
-            kicker="Live crowd-risk console"
-            kickerTick
-            title="Crypto market, in context"
-            description="Current crowd readings, timestamps, and the inputs behind the headline numbers. The model describes conditions; it does not predict price direction."
-            actions={
-              <FreshnessChip
-                updatedAt={summary?.as_of || panicScore?.as_of}
-                staleAfterMs={90 * 60 * 1000}
-                label="Snapshot as of"
-              />
-            }
+        <header className="radar-reveal flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+          <div className="max-w-3xl">
+            <div className="text-xs font-medium text-slate-500">Live dashboard</div>
+            <h1 className="font-display mt-2 text-3xl font-semibold tracking-tight text-slate-50 sm:text-[2.6rem] sm:leading-none">
+              Crypto market, in context
+            </h1>
+            <p className="mt-3 max-w-2xl text-sm leading-relaxed text-slate-400">
+              Current crowd readings, timestamps, and the inputs behind the numbers. Descriptive data, not a price-direction forecast.
+            </p>
+          </div>
+          <FreshnessChip
+            updatedAt={summary?.as_of || panicScore?.as_of}
+            staleAfterMs={90 * 60 * 1000}
+            label="Updated"
+            className="self-start sm:self-auto"
           />
         </header>
 
-        {/* READ — headline, interpretation, and current-state cards first */}
-        <section className="radar-reveal space-y-5" style={{ animationDelay: '60ms' }} aria-labelledby="market-read-heading">
-          <div className="grid gap-5 lg:grid-cols-[1.25fr_0.75fr]">
-            <div className="radar-panel radar-panel--accent p-6 sm:p-8">
-              <div className="radar-kicker radar-kicker--tick">The 60-second read</div>
-              <h2 id="market-read-heading" className="font-display mt-3 text-2xl font-semibold leading-snug tracking-tight text-slate-50 sm:text-3xl">
-                {story.headline}
-              </h2>
-              <p className="mt-4 max-w-3xl text-sm leading-relaxed text-slate-300 sm:text-base">
-                {story.deck}
-              </p>
-              <Link to="/learn/reading-crypto-sentiment" className="mt-4 inline-block text-sm font-medium text-cyan-300 hover:text-cyan-200">
-                How to read these readings →
-              </Link>
-            </div>
-            <div className="radar-card p-5 sm:p-6">
-              <div className="text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">
-                Data notes
-              </div>
-              <p className="mt-3 text-sm font-medium leading-relaxed text-slate-200">
-                {story.divergenceCaveat}
-              </p>
-              {story.feedTimes.length > 0 && (
-                <dl className="mt-3 space-y-1.5 border-t border-slate-800 pt-3">
-                  {story.feedTimes.map((feed) => (
-                    <div key={feed.label} className="flex items-start justify-between gap-3 text-xs">
-                      <dt className="text-slate-500">{feed.label}</dt>
-                      <dd className="text-right text-slate-400">{feed.formatted}</dd>
-                    </div>
-                  ))}
-                </dl>
-              )}
-              <div className="mt-4 space-y-2 border-t border-slate-800 pt-3">
-                {story.dataNotes.map((note) => (
-                  <p key={note} className="flex gap-2 text-xs leading-relaxed text-slate-500">
-                    <span aria-hidden="true" className="text-cyan-400">•</span>
-                    <span>{note}</span>
-                  </p>
-                ))}
-              </div>
-            </div>
-          </div>
-
-          <div>
-            <h2 className="sr-only">Current state</h2>
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-              <MetricCard
-                title="Panic Score"
-                value={
-                  typeof panicScore?.panic_score === 'number' && panicScore.total_posts > 0
-                    ? panicScore.panic_score
-                    : 'Unavailable'
-                }
-                subtitle={
-                  typeof panicScore?.panic_score === 'number' && panicScore.total_posts > 0
-                    ? panicScore.sentiment_label
-                    : 'No current score'
-                }
-                score={
-                  typeof panicScore?.panic_score === 'number' && panicScore.total_posts > 0
-                    ? panicScore.panic_score
-                    : undefined
-                }
-                info="24-hour Reddit sample plus market fear context, including Fear & Greed."
-                href="/learn/panic-score"
-              />
-              <MetricCard
-                title="Fear & Greed"
-                value={summary?.fear_greed_index ?? 'Unavailable'}
-                subtitle={summary?.fear_greed_label || 'No current value'}
-                type={getFearGreedCardType(summary?.fear_greed_label)}
-                info="External index from Alternative.me. It supplies up to 25 points of the Panic Score."
-                href="https://alternative.me/crypto/fear-and-greed-index/"
-              />
-              <MetricCard
-                title="Volatility (24h)"
-                value={typeof summary?.volatility_24h === 'number' ? `${summary.volatility_24h.toFixed(1)}%` : 'Unavailable'}
-                subtitle={summary?.volatility_state || 'No current value'}
-                type={getVolatilityCardType(summary?.volatility_state)}
-                info="Realized size of recent price moves, not their direction."
-                href="https://www.coinglass.com/volatility"
-              />
-            </div>
-          </div>
-        </section>
-
-        {/* EXPLAIN THE SCORE */}
-        <section className="radar-reveal grid gap-5 lg:grid-cols-[1.35fr_0.65fr]" style={{ animationDelay: '90ms' }}>
-          <PanicBreakdown panic={panicScore} showLink />
-          <div className="radar-card p-5 sm:p-6">
-            <div className="radar-kicker">Reading the breakdown</div>
-            <h2 className="font-display mt-2 text-xl font-semibold text-slate-100">
-              Where the score gets its points
+        <section
+          className="radar-reveal grid gap-7 border-y border-slate-800/70 py-7 lg:grid-cols-[1.3fr_0.7fr] lg:gap-0"
+          style={{ animationDelay: '60ms' }}
+          aria-labelledby="market-read-heading"
+        >
+          <div className="lg:pr-10">
+            <div className="text-xs font-medium text-slate-500">Today’s read</div>
+            <h2
+              id="market-read-heading"
+              className="font-display mt-3 max-w-3xl text-[1.85rem] font-semibold leading-[1.15] tracking-tight text-slate-50 sm:text-[2.2rem]"
+            >
+              {story.headline}
             </h2>
-            <div className="mt-4 space-y-4">
-              {story.whyPoints.map((point) => (
-                <div key={point.title}>
-                  <h3 className="text-sm font-semibold text-slate-200">{point.title}</h3>
-                  <p className="mt-1 text-xs leading-relaxed text-slate-500">{point.text}</p>
-                </div>
-              ))}
-            </div>
+            <p className="mt-4 max-w-3xl text-sm leading-7 text-slate-300 sm:text-[15px]">
+              {story.deck}
+            </p>
+            <Link
+              to="/learn/reading-crypto-sentiment"
+              className="mt-4 inline-flex items-center gap-1.5 text-sm font-medium text-cyan-300 transition-colors hover:text-cyan-200"
+            >
+              How to read these readings <span aria-hidden="true">→</span>
+            </Link>
+          </div>
+
+          <aside className="border-t border-slate-800/70 pt-6 lg:border-l lg:border-t-0 lg:pl-8 lg:pt-0">
+            <h3 className="text-xs font-medium text-slate-500">Observation times</h3>
+            {story.feedTimes.length > 0 ? (
+              <dl className="mt-4 space-y-2.5">
+                {story.feedTimes.map((feed) => (
+                  <div key={feed.label} className="flex items-start justify-between gap-4 text-xs">
+                    <dt className="text-slate-500">{feed.label}</dt>
+                    <dd className="radar-tabular text-right text-slate-300">{feed.formatted}</dd>
+                  </div>
+                ))}
+              </dl>
+            ) : (
+              <p className="mt-3 text-xs text-slate-500">No observation timestamps available.</p>
+            )}
+
+            <p className="mt-5 border-t border-slate-800/70 pt-4 text-xs leading-relaxed text-slate-500">
+              {story.divergenceCaveat}
+            </p>
+
+            {story.dataNotes.length > 0 && (
+              <details className="group mt-3">
+                <summary className="inline-flex cursor-pointer list-none items-center gap-1.5 text-xs font-medium text-slate-500 transition-colors hover:text-slate-300 [&::-webkit-details-marker]:hidden">
+                  About this snapshot
+                  <span aria-hidden="true" className="text-sm font-normal leading-none text-slate-600 transition-transform group-open:rotate-45">+</span>
+                </summary>
+                <ul className="mt-2.5 space-y-1.5 pl-3 text-xs leading-relaxed text-slate-500">
+                  {story.dataNotes.map((note) => (
+                    <li key={note} className="relative before:absolute before:-left-3 before:top-2 before:h-0.5 before:w-1 before:bg-slate-700">{note}</li>
+                  ))}
+                </ul>
+              </details>
+            )}
+          </aside>
+        </section>
+
+        <section className="radar-reveal" aria-label="Current state" style={{ animationDelay: '90ms' }}>
+          <div className="grid divide-y divide-slate-800/80 overflow-hidden rounded-2xl border border-slate-800/80 bg-slate-900/20 sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+            <MetricCard
+              title="Panic Score"
+              value={panicHasData ? panicScore.panic_score : 'Unavailable'}
+              subtitle={panicHasData ? panicScore.sentiment_label : 'No current score'}
+              score={panicHasData ? panicScore.panic_score : undefined}
+              info="24h Reddit sample plus market fear context."
+              href="/learn/panic-score"
+            />
+            <MetricCard
+              title="Fear & Greed"
+              value={summary?.fear_greed_index ?? 'Unavailable'}
+              subtitle={summary?.fear_greed_label || 'No current value'}
+              type={getFearGreedCardType(summary?.fear_greed_label)}
+              info="External index; also supplies up to 25 Panic Score points."
+              href="https://alternative.me/crypto/fear-and-greed-index/"
+            />
+            <MetricCard
+              title="Volatility (24h)"
+              value={typeof summary?.volatility_24h === 'number' ? `${summary.volatility_24h.toFixed(1)}%` : 'Unavailable'}
+              subtitle={summary?.volatility_state || 'No current value'}
+              type={getVolatilityCardType(summary?.volatility_state)}
+              info="Realized size of recent price moves, not direction."
+              href="https://www.coinglass.com/volatility"
+            />
           </div>
         </section>
 
-        {/* DYNAMICS */}
-        <section className="radar-reveal space-y-4" style={{ animationDelay: '120ms' }}>
-          <SectionHeader
-            as="h2"
-            kicker="History"
-            kickerTick
+        <section className="radar-reveal grid gap-6 lg:grid-cols-[1.35fr_0.65fr] lg:items-start" style={{ animationDelay: '120ms' }}>
+          <PanicBreakdown panic={panicScore} showLink={false} />
+
+          <aside className="radar-panel p-5 sm:p-6 lg:sticky lg:top-24">
+            <div className="text-xs font-medium text-slate-500">Reading the score</div>
+            <h2 className="font-display mt-2 text-xl font-semibold text-slate-50">
+              Inputs, not independent votes
+            </h2>
+            <p className="mt-2 text-sm leading-relaxed text-slate-400">
+              Fear &amp; Greed can contribute up to 25 of the 100 points. Because it is already inside the Panic Score, agreement between the two is partly by design.
+            </p>
+
+            <dl className="mt-5 divide-y divide-slate-800/70 border-y border-slate-800/70 text-sm">
+              <div className="flex items-baseline justify-between gap-4 py-2.5">
+                <dt className="text-slate-500">Largest input</dt>
+                <dd className="text-right text-slate-200">
+                  {story.topDriver
+                    ? `${story.topDriver.label} · ${story.topDriver.points}/${story.topDriver.max_points}`
+                    : '—'}
+                </dd>
+              </div>
+              <div className="flex items-baseline justify-between gap-4 py-2.5">
+                <dt className="text-slate-500">24h sample</dt>
+                <dd className="text-right text-slate-200">
+                  {panicHasData ? `${panicScore.total_posts} posts · ${panicScore.bearish_posts} bearish` : '—'}
+                </dd>
+              </div>
+              <div className="flex items-baseline justify-between gap-4 py-2.5">
+                <dt className="text-slate-500">Mean vs baseline</dt>
+                <dd className="radar-tabular text-right text-xs text-slate-300">{baselineText}</dd>
+              </div>
+              <div className="flex items-baseline justify-between gap-4 py-2.5">
+                <dt className="text-slate-500">F&amp;G observed</dt>
+                <dd className="radar-tabular whitespace-nowrap text-right text-xs text-slate-300">
+                  {panicHasData && panicScore.fear_greed_index !== null
+                    ? `${panicScore.fear_greed_index}/100${fgAsOf ? ` · ${fgAsOf}` : ''}`
+                    : '—'}
+                </dd>
+              </div>
+            </dl>
+
+            <Link
+              to="/learn/panic-score"
+              className="mt-4 inline-flex items-center gap-1.5 text-sm font-medium text-cyan-300 transition-colors hover:text-cyan-200"
+            >
+              Panic Score methodology <span aria-hidden="true">→</span>
+            </Link>
+          </aside>
+        </section>
+
+        <section className="radar-reveal space-y-5 border-t border-slate-800/60 pt-8" style={{ animationDelay: '150ms' }}>
+          <DashboardSectionHeader
+            label="History"
             title="Crowd and price over time"
-            description="Sentiment and price are plotted on separate panels. Hover to compare dates; one moving first does not prove that it caused the other."
+            description="Sentiment and price are plotted on separate panels. Hover either chart to compare dates; one moving first does not prove that it caused the other."
           />
           <BullBearChart />
           <CoinPriceCard />
           <MultiCoinStrip />
         </section>
 
-        {/* LIVE POSTS */}
-        <section className="radar-reveal space-y-4" style={{ animationDelay: '150ms' }}>
-          <SectionHeader
-            as="h2"
-            kicker="Examples"
-            kickerTick
-            title="What the sample looks like"
+        <section className="radar-reveal space-y-5 border-t border-slate-800/60 pt-8" style={{ animationDelay: '180ms' }}>
+          <DashboardSectionHeader
+            label="The sample"
+            title="What the score is built from"
             description="Individual scored posts behind the aggregate. A few vivid posts are not a trend; use the score and sample size for the overview."
           />
           <RecentPostsFeed />
         </section>
 
-        {/* EVIDENCE */}
-        <section className="radar-reveal space-y-4" style={{ animationDelay: '180ms' }}>
-          <SectionHeader
-            as="h2"
-            kicker="Evidence"
-            kickerTick
+        <section className="radar-reveal space-y-5 border-t border-slate-800/60 pt-8" style={{ animationDelay: '210ms' }}>
+          <DashboardSectionHeader
+            label="Source evidence"
             title="What the model has observed"
             description="Historical source accuracy, literal phrase triggers, and realized volatility. Read the sample counts and caveats with each panel."
           />
+
           {beliefs && <BeliefsSummary beliefs={beliefs.beliefs} lastUpdate={beliefs.last_belief_update} />}
+
           {lowerAccuracyExample && (
             <ContrarianLens
               source={prettySourceName(lowerAccuracyExample.source)}
@@ -278,24 +337,34 @@ const Dashboard = () => {
               footnote={`${lowerAccuracyExample.total_crawls?.toLocaleString() || 0} analyzed posts · observed accuracy ${((lowerAccuracyExample.accuracy ?? 0) * 100).toFixed(1)}%`}
             />
           )}
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            <CrowdGauges
-              explicitFearPhraseRate={summary?.explicit_fear_phrase_rate}
-              explicitEuphoriaPhraseRate={summary?.explicit_euphoria_phrase_rate}
-              warningScamPhraseRate={summary?.warning_scam_phrase_rate}
-            />
-            <VolatilityOutlook volatilityState={summary?.volatility_state} sentimentState={summary?.sentiment_state} />
+
+          <div className="radar-panel grid gap-6 p-5 sm:p-6 md:grid-cols-2 md:gap-0">
+            <div className="md:pr-7">
+              <CrowdGauges
+                explicitFearPhraseRate={summary?.explicit_fear_phrase_rate}
+                explicitEuphoriaPhraseRate={summary?.explicit_euphoria_phrase_rate}
+                warningScamPhraseRate={summary?.warning_scam_phrase_rate}
+              />
+            </div>
+            <div className="border-t border-slate-800/70 pt-6 md:border-l md:border-t-0 md:pl-7 md:pt-0">
+              <VolatilityOutlook volatilityState={summary?.volatility_state} sentimentState={summary?.sentiment_state} />
+            </div>
           </div>
         </section>
 
-        {/* RESOURCES */}
         {affiliates && (
-          <section className="radar-reveal space-y-3" style={{ animationDelay: '240ms' }}>
-            <div className="flex items-center gap-2">
-              <span className="radar-kicker">Resources</span>
-              <span className="text-xs text-slate-600">— partner links, clearly separated</span>
+          <section className="radar-reveal border-t border-slate-800/60 pt-6" style={{ animationDelay: '240ms' }}>
+            <div className="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between">
+              <h2 className="text-sm font-medium text-slate-300">
+                {affiliates.context === 'high_volatility' ? 'Tools for an active market' : 'Partner resources'}
+              </h2>
+              <p className="text-xs text-slate-500">
+                Partner links are clearly separated and do not affect scores or rankings.
+              </p>
             </div>
-            <AffiliateBox context={affiliates.context} recommendations={affiliates.recommendations} />
+            <div className="mt-4">
+              <AffiliateBox context={affiliates.context} recommendations={affiliates.recommendations} />
+            </div>
           </section>
         )}
 
