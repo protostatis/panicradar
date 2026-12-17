@@ -1,16 +1,20 @@
-@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Sans+Condensed:wght@500;600;700&display=swap');
 @import "tailwindcss";
 @plugin "@tailwindcss/typography";
 
 /* ============================================================================
    PanicRadar — Design System v2
    Dark instrumentation theme. Cyan accent, green/red sentiment with glyph
-   redundancy (colourblind-safe). IBM Plex Sans Condensed for display.
+   redundancy (colourblind-safe). Native system typography: SF Pro on Apple
+   platforms, with platform-native fallbacks and no external font requests.
    ========================================================================== */
 
 :root {
-  font-family: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
-  line-height: 1.55;
+  --radar-font-text: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --radar-font-display: "SF Pro Display", -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --radar-font-mono: "SF Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+
+  font-family: var(--radar-font-text);
+  line-height: 1.5;
   font-weight: 400;
   color-scheme: dark;
   font-synthesis: none;
@@ -43,14 +47,17 @@ body {
 }
 
 .font-display {
-  font-family: "IBM Plex Sans Condensed", "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
-  font-weight: 600; letter-spacing: -0.01em;
+  font-family: var(--radar-font-display);
+  font-optical-sizing: auto;
+  font-weight: 600;
+  letter-spacing: -0.022em;
 }
-code, pre, .font-mono, .radar-tabular {
-  font-family: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+code, pre, .font-mono {
+  font-family: var(--radar-font-mono);
 }
 .radar-tabular {
-  font-variant-numeric: tabular-nums; font-feature-settings: "tnum" 1;
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
 }
 
 /* Ambient */
@@ -123,9 +130,8 @@ code, pre, .font-mono, .radar-tabular {
 
 /* Kicker */
 .radar-kicker {
-  color: var(--radar-accent-bright); font-size: 0.7rem; font-weight: 700; letter-spacing: 0.2em;
+  color: var(--radar-accent-bright); font-size: 0.68rem; font-weight: 600; letter-spacing: 0.13em;
   text-transform: uppercase; display: inline-flex; align-items: center; gap: 0.5rem;
-  text-shadow: 0 0 18px rgba(6,182,212,0.35);
 }
 .radar-kicker--tick::before {
   content: ""; width: 0.45rem; height: 0.45rem; border-radius: 999px;
