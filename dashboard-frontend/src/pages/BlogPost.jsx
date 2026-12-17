@@ -1,6 +1,7 @@
-import { useEffect, lazy, Suspense } from 'react';
+import { lazy, Suspense } from 'react';
 import { useParams, Link } from 'react-router-dom';
-import useSEO from '../hooks/useSEO';
+import useRouteSEO from '../hooks/useRouteSEO';
+import NotFound from './NotFound';
 
 // Custom component-based blog posts (for rich visualizations)
 const customPosts = {
@@ -546,79 +547,29 @@ Full technical documentation available in our [GitHub repo](https://github.com/p
 
 const BlogPost = () => {
   const { slug } = useParams();
-  const post = posts[slug];
+  const post = Object.prototype.hasOwnProperty.call(posts, slug) ? posts[slug] : null;
 
-  useSEO({
-    title: post ? post.title : 'Post Not Found',
-    description: post?.description || '',
-    url: post ? `https://panicradar.ai/blog/${slug}` : undefined,
-    type: 'article',
+  useRouteSEO(`/blog/${slug || 'not-found'}`, {
+    title: post ? undefined : 'Post not found',
+    description: post?.description,
+    noindex: !post,
   });
 
-  // Inject JSON-LD structured data for search engines
-  useEffect(() => {
-    if (!post) return;
-
-    const jsonLd = {
-      '@context': 'https://schema.org',
-      '@type': 'Article',
-      headline: post.title,
-      description: post.description,
-      datePublished: post.date,
-      dateModified: post.date,
-      author: {
-        '@type': 'Organization',
-        name: 'PanicRadar',
-        url: 'https://panicradar.ai',
-      },
-      publisher: {
-        '@type': 'Organization',
-        name: 'PanicRadar',
-        url: 'https://panicradar.ai',
-      },
-      mainEntityOfPage: {
-        '@type': 'WebPage',
-        '@id': `https://panicradar.ai/blog/${slug}`,
-      },
-      keywords: post.keywords,
-    };
-
-    const script = document.createElement('script');
-    script.type = 'application/ld+json';
-    script.textContent = JSON.stringify(jsonLd);
-    script.id = 'blog-post-jsonld';
-    document.head.appendChild(script);
-
-    return () => {
-      const existing = document.getElementById('blog-post-jsonld');
-      if (existing) existing.remove();
-    };
-  }, [slug, post]);
-
-  if (!post) {
-    return (
-      <div className="text-center py-12">
-        <h1 className="text-2xl font-bold text-slate-100 mb-4">Post Not Found</h1>
-        <Link to="/blog" className="text-purple-400 hover:text-purple-300">
-          &larr; Back to Blog
-        </Link>
-      </div>
-    );
-  }
+  if (!post) return <NotFound />;
 
   // Estimate reading time from word count
   const wordCount = post.content.trim().split(/\s+/).length;
   const readingTime = Math.max(1, Math.round(wordCount / 230));
 
   return (
-    <div className="max-w-3xl mx-auto">
-      <Link to="/blog" className="text-purple-400 hover:text-purple-300 text-sm mb-6 inline-block">
-        &larr; Back to Blog
+    <div className="mx-auto max-w-3xl">
+      <Link to="/blog" className="mb-6 inline-block text-sm text-slate-400 transition-colors hover:text-cyan-300">
+        &larr; Research log
       </Link>
 
-      <article className="bg-slate-800/50 rounded-xl p-8 border border-slate-700">
-        <div className="flex items-center gap-3 mb-4">
-          <span className="px-2 py-1 text-xs font-medium bg-purple-500/20 text-purple-300 rounded">
+      <article className="radar-panel p-6 sm:p-10">
+        <div className="mb-4 flex flex-wrap items-center gap-3">
+          <span className="rounded-full border border-cyan-400/30 bg-cyan-400/10 px-3 py-1 text-xs font-semibold uppercase tracking-[0.14em] text-cyan-300">
             {post.category}
           </span>
           <time dateTime={post.date} className="text-sm text-slate-500">
@@ -627,9 +578,19 @@ const BlogPost = () => {
           <span className="text-sm text-slate-500">{readingTime} min read</span>
         </div>
 
-        <h1 className="text-3xl font-bold text-slate-100 mb-8">
+        <h1 className="font-display mb-6 text-3xl font-semibold tracking-tight text-slate-50 sm:text-4xl">
           {post.title}
         </h1>
+
+        {slug !== 'measuring-ourselves' && (
+          <aside className="mb-8 rounded-2xl border border-amber-400/25 bg-amber-400/[0.05] p-4 text-sm leading-relaxed text-slate-300">
+            <strong className="font-semibold text-amber-300">Historical research note:</strong> this post predates our July 2026 pipeline audit. Some early framing about predictive accuracy changed in response to that review.{' '}
+            <Link to="/blog/measuring-ourselves" className="text-cyan-300 underline decoration-cyan-400/40 underline-offset-2 hover:text-cyan-200">
+              Read what we found
+            </Link>
+            .
+          </aside>
+        )}
 
         {post.custom && customPosts[slug] ? (
           <Suspense fallback={<div className="text-slate-500">Loading...</div>}>
@@ -641,42 +602,35 @@ const BlogPost = () => {
             prose-h2:text-2xl prose-h2:mt-8 prose-h2:mb-4
             prose-h3:text-xl prose-h3:mt-6 prose-h3:mb-3
             prose-p:text-slate-300 prose-p:leading-relaxed prose-p:mb-4
-            prose-a:text-purple-400 prose-a:no-underline hover:prose-a:text-purple-300
+            prose-a:text-cyan-300 prose-a:no-underline hover:prose-a:text-cyan-200
             prose-strong:text-slate-200 prose-strong:font-semibold
             prose-ul:text-slate-300 prose-li:mb-2
             prose-table:border-collapse prose-table:w-full
             prose-th:bg-slate-700/50 prose-th:text-slate-200 prose-th:p-3 prose-th:text-left prose-th:border prose-th:border-slate-600
             prose-td:p-3 prose-td:border prose-td:border-slate-600 prose-td:text-slate-300
-            prose-code:text-purple-300 prose-code:bg-slate-700/50 prose-code:px-1 prose-code:rounded
+            prose-code:text-cyan-300 prose-code:bg-slate-700/50 prose-code:px-1 prose-code:rounded
             prose-hr:border-slate-700 prose-hr:my-8
-            prose-blockquote:border-l-purple-500 prose-blockquote:text-slate-400"
+            prose-blockquote:border-l-cyan-500 prose-blockquote:text-slate-400"
           >
             <div dangerouslySetInnerHTML={{ __html: renderMarkdown(post.content) }} />
           </div>
         )}
 
         {/* CTA section */}
-        <div className="mt-10 pt-8 border-t border-slate-700">
-          <div className="bg-slate-900/50 rounded-xl p-6 text-center">
-            <p className="text-slate-200 font-semibold mb-2">
-              See the panic before the crowd.
+        <div className="mt-10 border-t border-slate-800 pt-8">
+          <div className="radar-card p-6 text-center">
+            <p className="font-display text-xl font-semibold text-slate-100">
+              See the current data—and its limits.
             </p>
-            <p className="text-slate-400 text-sm mb-4">
-              Free dashboard with live sentiment data from 30+ crypto
-              communities.
+            <p className="mt-1.5 text-sm text-slate-400">
+              Explore live crowd readings with timestamps, inputs, and sample counts.
             </p>
-            <div className="flex items-center justify-center gap-3">
-              <Link
-                to="/dashboard"
-                className="px-5 py-2 bg-green-500 hover:bg-green-400 text-slate-900 font-medium rounded-lg transition-colors text-sm"
-              >
-                View Dashboard
+            <div className="mt-4 flex flex-wrap items-center justify-center gap-3">
+              <Link to="/dashboard" className="radar-button-primary px-5 py-2.5 text-sm">
+                Open live dashboard
               </Link>
-              <Link
-                to="/blog"
-                className="px-5 py-2 bg-slate-700 hover:bg-slate-600 text-slate-200 font-medium rounded-lg transition-colors text-sm"
-              >
-                More Articles
+              <Link to="/learn" className="radar-button-ghost px-5 py-2.5 text-sm">
+                Read the guides
               </Link>
             </div>
           </div>

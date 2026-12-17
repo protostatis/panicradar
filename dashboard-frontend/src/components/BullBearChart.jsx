@@ -182,9 +182,14 @@ const BullBearChart = () => {
         {/* Chart */}
         <div className="flex-1 min-w-0">
           <div className="flex items-center justify-between mb-4 flex-wrap gap-3">
-            <h3 className="text-lg font-semibold text-slate-200">
-              Bull vs Bear (30 days)
-            </h3>
+            <div>
+              <h3 className="text-lg font-semibold text-slate-200">
+                Bull vs bear phrase triggers (30 days)
+              </h3>
+              <p className="mt-1 text-xs text-slate-500">
+                Daily counts of posts with literal euphoria or fear phrases — not all positive or negative sentiment.
+              </p>
+            </div>
             {stats && (
               <span
                 className={`px-3 py-1 rounded-full text-sm font-medium ${
@@ -195,7 +200,7 @@ const BullBearChart = () => {
                     : 'bg-slate-700 text-slate-300'
                 }`}
               >
-                {stats.sentiment}
+                Recent tilt: {stats.sentiment}
               </span>
             )}
           </div>
@@ -295,9 +300,9 @@ const BullBearChart = () => {
               </div>
             </div>
 
-            {/* Rolling 24h Counts */}
+            {/* Two latest calendar-day buckets (the API is daily, not hourly). */}
             <div className="bg-slate-700/50 rounded-lg p-4">
-              <div className="text-xs text-slate-500 mb-3">Last 24h</div>
+              <div className="text-xs text-slate-500 mb-3">Latest 2 calendar days</div>
               <div className="space-y-2">
                 <div className="flex justify-between items-center">
                   <span className="text-slate-400 text-sm">Bull</span>
@@ -344,6 +349,9 @@ const BullBearChart = () => {
           </div>
         )}
       </div>
+      <p className="mt-4 border-t border-slate-700/60 pt-3 text-xs leading-relaxed text-slate-500">
+        Daily buckets are calendar days in the database. The headline Panic Score uses its own precise rolling 24-hour window and final-score thresholds.
+      </p>
     </div>
   );
 };

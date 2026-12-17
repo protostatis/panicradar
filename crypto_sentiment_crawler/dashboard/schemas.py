@@ -1,6 +1,5 @@
 """Pydantic schemas for dashboard API responses."""
 
-from datetime import datetime
 from typing import Optional
 
 from pydantic import BaseModel
@@ -19,7 +18,13 @@ class CoinPrice(BaseModel):
 class DashboardSummary(BaseModel):
     """Current dashboard summary metrics."""
 
+    # Server response time. Kept for API compatibility; use as_of / *_as_of for
+    # the observation times of the underlying inputs.
     timestamp: str
+    as_of: Optional[str] = None
+    sentiment_as_of: Optional[str] = None
+    market_as_of: Optional[str] = None
+    price_as_of: Optional[str] = None
     # Core metrics
     sentiment_score: float
     sentiment_state: str  # "Bullish", "Bearish", "Neutral"
@@ -77,6 +82,34 @@ class SourceRanking(BaseModel):
     is_contrarian: bool = False
     sample_size: int = 0
     type_label: str = "Neutral"  # "Momentum", "Contrarian", "Neutral"
+
+
+class PanicScoreComponent(BaseModel):
+    """One additive component of the 24-hour Reddit panic score."""
+
+    key: str
+    label: str
+    points: float
+    max_points: int
+    available: bool = True
+    detail: str
+
+
+class PanicScoreResponse(BaseModel):
+    """24-hour Reddit panic score with its contributing inputs."""
+
+    panic_score: float
+    total_posts: int
+    bearish_posts: int
+    bullish_posts: int
+    avg_sentiment: float
+    sentiment_label: str
+    window_hours: int = 24
+    as_of: Optional[str] = None
+    baseline_sentiment: Optional[float] = None
+    fear_greed_index: Optional[int] = None
+    fear_greed_as_of: Optional[str] = None
+    components: list[PanicScoreComponent] = []
 
 
 class SourceRankings(BaseModel):

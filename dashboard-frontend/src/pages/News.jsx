@@ -12,28 +12,11 @@ import BriefingSectionNav from '../components/news/BriefingSectionNav';
 import { LoadingState, ErrorState } from '../components/ui/StateViews';
 import FreshnessChip from '../components/ui/FreshnessChip';
 import Reveal from '../components/ui/Reveal';
-import useSEO from '../hooks/useSEO';
+import useRouteSEO from '../hooks/useRouteSEO';
+import { formatCalendarDate } from '../utils/format';
 
 const TELEGRAM_URL = 'https://t.me/PanicRadarAlerts';
 const NEWSLETTER_URL = 'https://panicradar.substack.com';
-
-const formatCalendarDate = (dateStr) => {
-  if (!dateStr) return null;
-  // The backend `date` field is a calendar date only (e.g. "2026-07-24"),
-  // not an instant. `new Date("2026-07-24")` parses it as UTC midnight, and
-  // toLocaleDateString then shifts it into the viewer's timezone — which rolls
-  // the calendar day back by one in any timezone west of UTC (e.g. US Central).
-  // Format in UTC so the displayed calendar day always matches the stored date.
-  const isDateOnly = /^\d{4}-\d{2}-\d{2}$/.test(dateStr);
-  const date = new Date(isDateOnly ? `${dateStr}T00:00:00Z` : dateStr);
-  if (Number.isNaN(date.getTime())) return null;
-  return date.toLocaleDateString('en-US', {
-    weekday: 'long',
-    month: 'long',
-    day: 'numeric',
-    timeZone: 'UTC',
-  });
-};
 
 const BriefingHero = ({ data, calendarLabel }) => {
   const leadHook = data.top_3_hooks?.[0];
@@ -148,10 +131,7 @@ const News = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
-  useSEO({
-    title: 'Intelligence Briefing | PanicRadar.ai',
-    description: 'Daily crypto intelligence: trending signals, contrarian analysis, and market context from 30+ sources. See what the crowd missed.',
-  });
+  useRouteSEO('/news');
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -207,12 +187,12 @@ const News = () => {
       {/* Remaining top hooks — the #1 lead is already featured in the hero */}
       {data.top_3_hooks?.length > 1 && (
         <Reveal>
-          <HeroSignals hooks={data.top_3_hooks.slice(1)} />
+          <HeroSignals hooks={data.top_3_hooks.slice(1)} briefingDate={data.date} />
         </Reveal>
       )}
 
       {/* Signal cards — with filtering + search */}
-      {data.signals?.length > 0 && <SignalsSection signals={data.signals} />}
+      {data.signals?.length > 0 && <SignalsSection signals={data.signals} briefingDate={data.date} />}
 
       {/* Trending Coins + Top Losers */}
       <Reveal>
@@ -229,12 +209,41 @@ const News = () => {
         <MarketContextPanel context={data.market_context} />
       </Reveal>
 
+      <Reveal>
+        <section className="radar-panel p-6 sm:p-8" aria-labelledby="read-briefing-title">
+          <div className="radar-kicker radar-kicker--tick">How to read this briefing</div>
+          <h2 id="read-briefing-title" className="font-display mt-2 text-2xl font-semibold text-slate-50">
+            Facts, context, and interpretation are separate
+          </h2>
+          <div className="mt-5 grid gap-5 md:grid-cols-3">
+            <div>
+              <h3 className="text-sm font-semibold text-slate-100">Headlines link to the original source</h3>
+              <p className="mt-1.5 text-sm leading-relaxed text-slate-400">
+                Each signal includes its publisher and a source link. The briefing summarizes what was reported; it does not reproduce the full article.
+              </p>
+            </div>
+            <div>
+              <h3 className="text-sm font-semibold text-slate-100">“Why it matters” is interpretation</h3>
+              <p className="mt-1.5 text-sm leading-relaxed text-slate-400">
+                Impact levels and context are editorial judgments about salience, not price forecasts. Check the timestamp and source before treating a story as current.
+              </p>
+            </div>
+            <div>
+              <h3 className="text-sm font-semibold text-slate-100">The briefing is separate from the score</h3>
+              <p className="mt-1.5 text-sm leading-relaxed text-slate-400">
+                News signals do not feed the 24-hour Reddit Panic Score. Use the <Link to="/learn/panic-score" className="text-cyan-300 hover:text-cyan-200">score guide</Link> to understand the market-fear number.
+              </p>
+            </div>
+          </div>
+        </section>
+      </Reveal>
+
       {/* CTA */}
       <Reveal>
         <section className="radar-panel p-6 text-center sm:p-8">
-          <h2 className="text-2xl font-bold text-slate-50">Turn the briefing into alerts.</h2>
+          <h2 className="text-2xl font-bold text-slate-50">Go deeper than the headline</h2>
           <p className="mx-auto mt-2 mb-5 max-w-xl text-sm leading-relaxed text-slate-400">
-            The daily report shows what moved. Telegram alerts are for when crowd-risk changes while the market is still moving.
+            Compare the briefing with live crowd readings and timestamps, or follow new briefings through Telegram and email.
           </p>
           <div className="flex flex-col items-center justify-center gap-4 sm:flex-row">
             <Link
@@ -242,7 +251,7 @@ const News = () => {
               onClick={() => trackEvent(GA_EVENTS.NEWS_CTA_CLICK, { label: 'news_bottom_dashboard' })}
               className="radar-button-primary px-8 py-3 active:scale-[0.97]"
             >
-              View Live Dashboard
+              Open Live Dashboard
             </Link>
             <a
               href={TELEGRAM_URL}

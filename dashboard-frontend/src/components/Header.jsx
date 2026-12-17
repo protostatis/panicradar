@@ -1,19 +1,13 @@
 import { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 
-const RadarIcon = ({ className = "w-10 h-10" }) => (
-  <svg className={className} viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-    {/* Outer ring */}
+const RadarIcon = ({ className = 'h-10 w-10' }) => (
+  <svg className={className} viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
     <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="1.5" className="text-cyan-400/60" />
-    {/* Middle ring */}
     <circle cx="12" cy="12" r="6.5" stroke="currentColor" strokeWidth="1" className="text-cyan-400/45" />
-    {/* Inner ring */}
     <circle cx="12" cy="12" r="3" stroke="currentColor" strokeWidth="1" className="text-cyan-400/30" />
-    {/* Center dot */}
     <circle cx="12" cy="12" r="1.5" fill="currentColor" className="text-cyan-300" />
-    {/* Sweep line */}
     <line x1="12" y1="12" x2="12" y2="2" stroke="url(#sweepGradient)" strokeWidth="2" strokeLinecap="round" />
-    {/* Blip */}
     <circle cx="15" cy="7" r="1.5" fill="currentColor" className="text-rose-400 animate-pulse" />
     <defs>
       <linearGradient id="sweepGradient" x1="12" y1="12" x2="12" y2="2" gradientUnits="userSpaceOnUse">
@@ -24,65 +18,67 @@ const RadarIcon = ({ className = "w-10 h-10" }) => (
   </svg>
 );
 
+const NAV_ITEMS = [
+  { path: '/news', label: 'Briefing' },
+  { path: '/dashboard', label: 'Dashboard' },
+  { path: '/learn', label: 'Learn' },
+  { path: '/sources', label: 'Sources' },
+  { path: '/blog', label: 'Research' },
+  { path: '/about', label: 'About' },
+];
+
 const Header = () => {
   const location = useLocation();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const currentPath = location.pathname.replace(/\/+$/, '') || '/';
 
-  const navItems = [
-    { path: '/game/', label: 'Game', standalone: true },
-    { path: '/news', label: 'News' },
-    { path: '/dashboard', label: 'Dashboard' },
-    { path: '/beliefs', label: 'Beliefs' },
-    { path: '/sources', label: 'Sources' },
-    { path: '/blog', label: 'Blog' },
-    { path: '/about', label: 'About' },
-  ];
+  const isActive = (path) => currentPath === path || currentPath.startsWith(`${path}/`);
 
   return (
     <header className="radar-header sticky top-0 z-50">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex justify-between items-center h-16">
-          <Link to="/" className="flex items-center gap-2">
-            <RadarIcon className="w-10 h-10" />
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+        <div className="flex h-16 items-center justify-between">
+          <Link to="/" className="flex items-center gap-2" aria-label="PanicRadar home">
+            <RadarIcon className="h-10 w-10" />
             <span className="font-display text-xl font-semibold tracking-tight text-slate-100">
               PanicRadar<span className="text-cyan-400">.ai</span>
             </span>
           </Link>
 
-          {/* Desktop nav */}
-          <nav className="hidden md:flex gap-0.5 lg:gap-1">
-            {navItems.map((item) => {
-              const className = `px-2.5 lg:px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
-                location.pathname === item.path
-                  ? 'bg-cyan-400/10 text-cyan-100 ring-1 ring-cyan-300/25'
-                  : 'text-slate-400 hover:text-slate-100 hover:bg-slate-800/70'
-              }`;
-
-              return item.standalone ? (
-                <a key={item.path} href={item.path} className={className}>
-                  {item.label}
-                </a>
-              ) : (
-                <Link key={item.path} to={item.path} className={className}>
+          <nav className="hidden items-center gap-0.5 md:flex lg:gap-1" aria-label="Primary">
+            {NAV_ITEMS.map((item) => {
+              const active = isActive(item.path);
+              return (
+                <Link
+                  key={item.path}
+                  to={item.path}
+                  aria-current={active ? 'page' : undefined}
+                  className={`rounded-lg px-2.5 py-2 text-sm font-medium transition-colors lg:px-3.5 ${
+                    active
+                      ? 'bg-cyan-400/10 text-cyan-100 ring-1 ring-cyan-300/25'
+                      : 'text-slate-400 hover:bg-slate-800/70 hover:text-slate-100'
+                  }`}
+                >
                   {item.label}
                 </Link>
               );
             })}
           </nav>
 
-          {/* Mobile hamburger button */}
           <button
-            className="md:hidden p-2 rounded-lg text-slate-400 hover:text-slate-200 hover:bg-slate-800 transition-colors"
+            type="button"
+            className="rounded-lg p-2 text-slate-400 transition-colors hover:bg-slate-800 hover:text-slate-200 md:hidden"
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
             aria-label="Toggle menu"
             aria-expanded={mobileMenuOpen}
+            aria-controls="mobile-navigation"
           >
             {mobileMenuOpen ? (
-              <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+              <svg className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden="true">
                 <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
               </svg>
             ) : (
-              <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+              <svg className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden="true">
                 <path strokeLinecap="round" strokeLinejoin="round" d="M4 6h16M4 12h16M4 18h16" />
               </svg>
             )}
@@ -90,27 +86,22 @@ const Header = () => {
         </div>
       </div>
 
-      {/* Mobile menu */}
       {mobileMenuOpen && (
-        <nav className="md:hidden border-t border-slate-800 bg-slate-950/95 backdrop-blur-sm">
-          <div className="px-4 py-3 space-y-1">
-            {navItems.map((item) => {
-              const className = `block px-4 py-3 rounded-lg text-sm font-medium transition-colors ${
-                location.pathname === item.path
-                  ? 'bg-cyan-400/10 text-cyan-100 ring-1 ring-cyan-300/25'
-                  : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800'
-              }`;
-
-              return item.standalone ? (
-                <a key={item.path} href={item.path} className={className}>
-                  {item.label}
-                </a>
-              ) : (
+        <nav id="mobile-navigation" className="border-t border-slate-800 bg-slate-950/95 backdrop-blur-sm md:hidden" aria-label="Mobile">
+          <div className="space-y-1 px-4 py-3">
+            {NAV_ITEMS.map((item) => {
+              const active = isActive(item.path);
+              return (
                 <Link
                   key={item.path}
                   to={item.path}
                   onClick={() => setMobileMenuOpen(false)}
-                  className={className}
+                  aria-current={active ? 'page' : undefined}
+                  className={`block rounded-lg px-4 py-3 text-sm font-medium transition-colors ${
+                    active
+                      ? 'bg-cyan-400/10 text-cyan-100 ring-1 ring-cyan-300/25'
+                      : 'text-slate-400 hover:bg-slate-800 hover:text-slate-200'
+                  }`}
                 >
                   {item.label}
                 </Link>

@@ -10,6 +10,9 @@ export const GA_EVENTS = {
   NEWS_CTA_CLICK: 'news_cta_click',
   NEWS_SHARE_CLICK: 'news_share_click',
   GAME_PROMO_CLICK: 'game_promo_click',
+  LEARN_VIEW: 'learn_view',
+  LEARN_ARTICLE_CLICK: 'learn_article_click',
+  SIGNAL_SHARE_CLICK: 'signal_share_click',
 };
 
 export function trackEvent(eventName, params = {}) {

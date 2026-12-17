@@ -6,6 +6,7 @@ import SourceSimilarityMap from '../components/SourceSimilarityMap';
 import LoadingSpinner from '../components/LoadingSpinner';
 import ErrorMessage from '../components/ErrorMessage';
 import SectionHeader from '../components/ui/SectionHeader';
+import useRouteSEO from '../hooks/useRouteSEO';
 import {
   fetchBayesianBeliefs,
   fetchSourceHistory,
@@ -14,6 +15,7 @@ import {
 } from '../api/client';
 
 const Beliefs = () => {
+  useRouteSEO('/beliefs');
   const [beliefs, setBeliefs] = useState(null);
   const [allSourcesHistory, setAllSourcesHistory] = useState(null);
   const [similarity, setSimilarity] = useState(null);
@@ -81,7 +83,13 @@ const Beliefs = () => {
 
   return (
     <div className="space-y-6">
-      <SectionHeader kicker="Bayesian source model" kickerTick title="Bayesian Model Beliefs" description="Our model learns which sources are predictive using Bayesian inference. Click on a source to see its sentiment history." />
+      <SectionHeader
+        as="h1"
+        kicker="Bayesian source model"
+        kickerTick
+        title="Source beliefs and sentiment history"
+        description="Explore each source's Beta belief parameters, historical sentiment, and observed accuracy. Click a source to view its history. Labels summarize past data and do not guarantee future alignment."
+      />
 
       {/* Summary Stats */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
@@ -107,7 +115,7 @@ const Beliefs = () => {
           <div className="text-2xl font-bold text-slate-300">
             {beliefs?.total_crawls?.toLocaleString() || 0}
           </div>
-          <div className="text-sm text-slate-400">Total Samples</div>
+          <div className="text-sm text-slate-400">Posts recorded</div>
         </div>
       </div>
 
@@ -166,9 +174,10 @@ const Beliefs = () => {
           <div>
             <h4 className="text-slate-200 font-medium mb-1">Beta Distribution</h4>
             <p>
-              Each source has a Beta(α, β) belief distribution. α represents
-              successful predictions, β represents failures. The belief mean
-              (α / (α + β)) shows our confidence in the source.
+              Each source has a Beta(α, β) belief distribution over observed
+              outcomes. α reflects aligned outcomes and β reflects opposite
+              outcomes. The mean is α / (α + β); wider distributions mean less
+              evidence, not a stronger signal.
             </p>
           </div>
           <div>
@@ -180,11 +189,12 @@ const Beliefs = () => {
             </p>
           </div>
           <div>
-            <h4 className="text-slate-200 font-medium mb-1">Contrarian Detection</h4>
+            <h4 className="text-slate-200 font-medium mb-1">Contrarian labeling</h4>
             <p>
-              Sources with accuracy below 45% are marked as contrarian. Their
-              sentiment is inverted during inference because the crowd is
-              consistently wrong.
+              Sources with observed accuracy below 45% are labeled contrarian
+              for display. Small or clustered samples can produce misleading
+              labels, so read the sample count and treat weighting as
+              provisional until validated out of sample.
             </p>
           </div>
           <div>

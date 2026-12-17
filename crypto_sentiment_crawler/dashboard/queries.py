@@ -112,7 +112,8 @@ def get_latest_sentiment(conn: sqlite3.Connection) -> dict:
         "fear_index": 0.0,
         "euphoria_index": 0.0,
         "activity_level": 0.0,
-        "timestamp": datetime.now(timezone.utc).isoformat(),
+        # No observations means no observation time; never substitute request time.
+        "timestamp": None,
         "sample_count": 0,
     }
 
@@ -126,6 +127,7 @@ def get_latest_confounders(conn: sqlite3.Connection) -> dict:
             volatility_24h,
             timestamp
         FROM confounders
+        WHERE fear_greed_index IS NOT NULL OR volatility_24h IS NOT NULL
         ORDER BY timestamp DESC
         LIMIT 1
         """
@@ -196,7 +198,7 @@ def get_price_change(
         SELECT price_usd
         FROM price_data
         WHERE coin = ?
-          AND timestamp <= datetime(?, '-' || ? || ' hours')
+          AND datetime(timestamp) <= datetime(?, '-' || ? || ' hours')
         ORDER BY timestamp DESC
         LIMIT 1
         """,
@@ -567,7 +569,8 @@ def get_reddit_panic_score(conn: sqlite3.Connection) -> dict:
             SUM(CASE WHEN uss.fear_index > 0 THEN 1 ELSE 0 END) as explicit_fear_posts,
             AVG(uss.final_score) as avg_sentiment,
             AVG(CASE WHEN uss.final_score < 0 THEN uss.final_score ELSE NULL END) as avg_negative_sentiment,
-            MIN(uss.final_score) as most_negative
+            MIN(uss.final_score) as most_negative,
+            MAX(uss.timestamp) as latest_timestamp
         FROM user_sentiment_scores uss
         JOIN sentiment_raw sr ON uss.raw_id = sr.id
         WHERE uss.timestamp >= {iso_cutoff_sql(_MOD_24H)}
@@ -584,7 +587,13 @@ def get_reddit_panic_score(conn: sqlite3.Connection) -> dict:
             "bearish_posts": 0,
             "bullish_posts": 0,
             "avg_sentiment": 0,
-            "sentiment_label": "No Data"
+            "sentiment_label": "No Data",
+            "window_hours": 24,
+            "as_of": None,
+            "baseline_sentiment": None,
+            "fear_greed_index": None,
+            "fear_greed_as_of": None,
+            "components": [],
         }
 
     total = row["total_posts"]
@@ -611,7 +620,7 @@ def get_reddit_panic_score(conn: sqlite3.Connection) -> dict:
     # 3. Get latest Fear & Greed Index from confounders
     fgi_row = conn.execute(
         """
-        SELECT fear_greed_index
+        SELECT fear_greed_index, timestamp
         FROM confounders
         WHERE fear_greed_index IS NOT NULL AND fear_greed_index > 0
         ORDER BY timestamp DESC
@@ -619,6 +628,7 @@ def get_reddit_panic_score(conn: sqlite3.Connection) -> dict:
         """
     ).fetchone()
     fear_greed_index = fgi_row["fear_greed_index"] if fgi_row else None
+    fear_greed_as_of = fgi_row["timestamp"] if fgi_row else None
 
     # Calculate panic score (0-100) using 5 components
     bearish_pct = bearish_posts / total if total > 0 else 0
@@ -665,13 +675,78 @@ def get_reddit_panic_score(conn: sqlite3.Connection) -> dict:
     else:
         label = "Calm"
 
+    # Return the inputs behind the headline score from this same calculation.
+    # The caller can explain the number without re-deriving a second version.
+    components = [
+        {
+            "key": "bearish_share",
+            "label": "Bearish post share",
+            "points": round(base_panic, 1),
+            "max_points": 25,
+            "available": True,
+            "detail": f"{bearish_posts} of {total} posts scored below -0.10",
+        },
+        {
+            "key": "relative_shift",
+            "label": "Shift vs 7-day baseline",
+            "points": round(relative_panic, 1),
+            "max_points": 25,
+            "available": baseline_sentiment is not None,
+            "detail": (
+                f"24h mean {avg_sentiment:+.3f} vs 7d baseline {baseline_sentiment:+.3f}"
+                if baseline_sentiment is not None
+                else f"No prior 7-day baseline; fallback used 24h mean {avg_sentiment:+.3f}"
+            ),
+        },
+        {
+            "key": "negative_intensity",
+            "label": "Negative post intensity",
+            "points": round(intensity_panic, 1),
+            "max_points": 20,
+            "available": True,
+            "detail": (
+                f"Average negative-post score {avg_negative:+.3f}; -0.30 reaches the cap"
+                if avg_negative is not None and avg_negative != 0
+                else "No negative posts in the 24-hour window"
+            ),
+        },
+        {
+            "key": "market_fear",
+            "label": "Market fear context",
+            "points": round(fgi_panic, 1),
+            "max_points": 25,
+            "available": fear_greed_index is not None,
+            "detail": (
+                f"Fear & Greed at {fear_greed_index}/100; lower readings add more points"
+                if fear_greed_index is not None
+                else "Fear & Greed unavailable; 0 of 25 points assigned"
+            ),
+        },
+        {
+            "key": "fear_language",
+            "label": "Explicit fear language",
+            "points": round(fear_bonus, 1),
+            "max_points": 5,
+            "available": True,
+            "detail": f"{explicit_fear} of {total} posts contain a literal fear phrase",
+        },
+    ]
+
     return {
         "panic_score": round(panic_score, 1),
         "total_posts": total,
         "bearish_posts": bearish_posts,
         "bullish_posts": bullish_posts,
         "avg_sentiment": round(avg_sentiment, 3) if avg_sentiment else 0,
-        "sentiment_label": label
+        "sentiment_label": label,
+        "window_hours": 24,
+        "as_of": row["latest_timestamp"],
+        "baseline_sentiment": (
+            round(baseline_sentiment, 3) if baseline_sentiment is not None else None
+        ),
+        "fear_greed_index": fear_greed_index,
+        "fear_greed_as_of": fear_greed_as_of,
+        "components": components,
     }
 
 
