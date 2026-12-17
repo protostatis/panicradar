@@ -82,8 +82,9 @@ const ExplorerTooltip = ({ active, label, rowsByDate, useAdjusted }) => {
           )}
           {hasSentiment &&
             useAdjusted &&
+            row.legacy_sample_count > 0 &&
             typeof row.raw_sentiment_score === 'number' &&
-            row.raw_sentiment_score !== row.sentiment_score && (
+            formatSignedScore(row.raw_sentiment_score) !== formatSignedScore(row.sentiment_score) && (
               <p className="flex justify-between gap-6 pl-3.5 text-[0.68rem] text-slate-400">
                 <span>Raw score mean</span>
                 <span className="radar-tabular">{formatSignedScore(row.raw_sentiment_score)}</span>
@@ -406,9 +407,10 @@ const HistoricalExplorer = () => {
           <span className="radar-tabular">{modelAdjustment.slope} × score + {modelAdjustment.intercept}</span>{' '}
           (clipped to −1 to +1), calibrated from{' '}
           {modelAdjustment.legacy_calibration_posts.toLocaleString()} pre-cutover and{' '}
-          {modelAdjustment.current_calibration_posts.toLocaleString()} post-cutover scored posts. This aligns
-          different time periods and may remove real sentiment differences; raw values remain in the tooltip,
-          table, and CSV.
+          {modelAdjustment.current_calibration_posts.toLocaleString()} post-cutover scored posts across{' '}
+          {modelAdjustment.calibration_start} to {modelAdjustment.calibration_end}.{' '}
+          {modelAdjustment.calibration_note} This aligns different time periods and may remove real sentiment
+          differences; raw values remain in the tooltip, table, and CSV.
         </div>
       )}
 

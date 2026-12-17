@@ -179,6 +179,7 @@ class PostScore:
     segments_total: int = 0
     segments_filtered: int = 0
     segments_scored: int = 0
+    scoring_model: Optional[str] = None
 
 
 @dataclass
@@ -499,6 +500,7 @@ class UserSentimentScorer:
             segment_scores=segment_objs,
             final_score=final_score,
             aggregation_method=self.aggregation_method,
+            scoring_model=getattr(self.analyzer, "model_id", None),
             pos_count=pos_count,
             neg_count=neg_count,
             neu_count=neu_count,
@@ -585,7 +587,7 @@ class UserSentimentScorer:
                        final_score = ?, pos_count = ?, neg_count = ?, neu_count = ?,
                        activity_level = ?, fear_index = ?, euphoria_index = ?,
                        segments_filtered = ?, segments_scored = ?,
-                       created_at = CURRENT_TIMESTAMP
+                       scoring_model = ?
                        WHERE id = ?""",
                     (
                         post_score.title_score,
@@ -600,6 +602,7 @@ class UserSentimentScorer:
                         post_score.euphoria_index,
                         post_score.segments_filtered,
                         post_score.segments_scored,
+                        post_score.scoring_model,
                         score_id,
                     ),
                 )
@@ -608,11 +611,11 @@ class UserSentimentScorer:
             cursor.execute(
                 """INSERT INTO user_sentiment_scores
                    (user_id, raw_id, timestamp, coin, title_score, body_score,
-                    segment_scores, final_score, aggregation_method,
+                    segment_scores, final_score, aggregation_method, scoring_model,
                     pos_count, neg_count, neu_count,
                     activity_level, fear_index, euphoria_index,
                     segments_filtered, segments_scored)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                 (
                     user_id,
                     post_score.raw_id,
@@ -623,6 +626,7 @@ class UserSentimentScorer:
                     segment_json,
                     post_score.final_score,
                     post_score.aggregation_method,
+                    post_score.scoring_model,
                     post_score.pos_count,
                     post_score.neg_count,
                     post_score.neu_count,

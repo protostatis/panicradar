@@ -620,9 +620,15 @@ class SemanticSentimentAnalyzer:
                 self.provider = LocalSentenceTransformerProvider(model_name=cfg_model)
             else:
                 raise ValueError(f"Unknown embedding backend: {cfg_backend!r}")
+        self.model_id = getattr(self.provider, "model_id", None) or str(
+            getattr(self.provider, "model_name", None)
+            or getattr(self.provider, "model", None)
+            or type(self.provider).__name__
+        )
         logger.info(
-            "SemanticSentimentAnalyzer using provider=%s dim=%d",
+            "SemanticSentimentAnalyzer using provider=%s model=%s dim=%d",
             type(self.provider).__name__,
+            self.model_id,
             self.provider.dim,
         )
 

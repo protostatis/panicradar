@@ -100,6 +100,7 @@ class SentimentModelAdjustment(BaseModel):
     calibration_end: str
     legacy_calibration_posts: int
     current_calibration_posts: int
+    calibration_note: str
     description: str
 
 

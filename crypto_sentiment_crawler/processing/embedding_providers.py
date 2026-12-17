@@ -32,6 +32,15 @@ class EmbeddingProvider(ABC):
     def dim(self) -> int:
         """Output embedding dimensionality."""
 
+    @property
+    def model_id(self) -> str:
+        """Stable identifier of the embedding model used for provenance."""
+        return str(
+            getattr(self, "model_name", None)
+            or getattr(self, "model", None)
+            or type(self).__name__
+        )
+
     @abstractmethod
     def encode(self, texts: list[str] | str, normalize: bool = True) -> np.ndarray:
         """Embed one or more texts into a ``(n, dim)`` float32 array."""

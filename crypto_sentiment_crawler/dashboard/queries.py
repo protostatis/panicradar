@@ -34,6 +34,10 @@ _MODEL_CUTOVER_METADATA = {
     "calibration_end": "2026-12-17",
     "legacy_calibration_posts": 22648,
     "current_calibration_posts": 10562,
+    "calibration_note": (
+        "Frozen empirical calibration over 2026-01-01 to 2026-12-17; "
+        "coefficients are not automatically re-fit as new posts accumulate."
+    ),
     "description": (
         "Experimental affine alignment of pre-cutover MiniLM scores to the "
         "post-cutover Qwen3-Embedding-8B score distribution. Aligns different "
@@ -412,29 +416,44 @@ def get_history_explorer(conn: sqlite3.Connection, days: int = 365) -> dict:
 
     slope = _MODEL_CUTOVER_METADATA["slope"]
     intercept = _MODEL_CUTOVER_METADATA["intercept"]
+    previous_model = _MODEL_CUTOVER_METADATA["previous_model"]
+
+    # Prefer explicit scorer provenance when available. Older rows predating the
+    # scoring_model column fall back to normalized write time, then post time.
+    columns = {
+        row["name"] if isinstance(row, sqlite3.Row) else row[1]
+        for row in conn.execute("PRAGMA table_info(user_sentiment_scores)").fetchall()
+    }
+    has_scoring_model = "scoring_model" in columns
+    if has_scoring_model:
+        legacy_expr = (
+            "(COALESCE(scoring_model = ?, 0) OR (scoring_model IS NULL AND ("
+            "(created_at IS NOT NULL AND datetime(created_at) < datetime(?)) OR "
+            "(created_at IS NULL AND datetime(timestamp) < datetime(?)))))"
+        )
+        provenance_params = (previous_model, _MODEL_CUTOVER_DB, _MODEL_CUTOVER_DB)
+    else:
+        legacy_expr = (
+            "((created_at IS NOT NULL AND datetime(created_at) < datetime(?)) OR "
+            "(created_at IS NULL AND datetime(timestamp) < datetime(?)))"
+        )
+        provenance_params = (_MODEL_CUTOVER_DB, _MODEL_CUTOVER_DB)
+
     sentiment_cursor = conn.execute(
-        """
+        f"""
         SELECT
             date(timestamp) as date,
             AVG(final_score) as sentiment_score,
             AVG(
                 CASE
-                    WHEN created_at IS NOT NULL AND created_at < ?
+                    WHEN {legacy_expr}
                     THEN MIN(1.0, MAX(-1.0, ? * final_score + ?))
                     ELSE final_score
                 END
             ) as adjusted_sentiment_score,
             COUNT(*) as sample_count,
-            SUM(
-                CASE
-                    WHEN created_at IS NOT NULL AND created_at < ? THEN 1 ELSE 0
-                END
-            ) as legacy_sample_count,
-            SUM(
-                CASE
-                    WHEN created_at IS NULL OR created_at >= ? THEN 1 ELSE 0
-                END
-            ) as current_sample_count
+            SUM(CASE WHEN {legacy_expr} THEN 1 ELSE 0 END) as legacy_sample_count,
+            SUM(CASE WHEN NOT ({legacy_expr}) THEN 1 ELSE 0 END) as current_sample_count
         FROM user_sentiment_scores
         WHERE timestamp >= ?
           AND timestamp < ?
@@ -443,11 +462,11 @@ def get_history_explorer(conn: sqlite3.Connection, days: int = 365) -> dict:
         ORDER BY date ASC
         """,
         (
-            _MODEL_CUTOVER_DB,
+            *provenance_params,
             slope,
             intercept,
-            _MODEL_CUTOVER_DB,
-            _MODEL_CUTOVER_DB,
+            *provenance_params,
+            *provenance_params,
             *bounds,
         ),
     )
