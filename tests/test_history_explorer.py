@@ -1,0 +1,167 @@
+"""Tests for the longer-range daily historical explorer endpoint."""
+
+import sqlite3
+from datetime import datetime, timedelta, timezone
+
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+
+from crypto_sentiment_crawler.dashboard import routes
+
+app = FastAPI()
+app.include_router(routes.router)
+client = TestClient(app)
+
+SCHEMA = """
+CREATE TABLE user_sentiment_scores (
+    id INTEGER PRIMARY KEY,
+    timestamp TEXT,
+    final_score REAL
+);
+CREATE TABLE price_data (
+    timestamp TEXT,
+    coin TEXT,
+    price_usd REAL
+);
+CREATE TABLE confounders (
+    timestamp TEXT,
+    fear_greed_index INTEGER
+);
+"""
+
+
+def _db(tmp_path):
+    path = tmp_path / "history.db"
+    conn = sqlite3.connect(path)
+    conn.executescript(SCHEMA)
+    return conn
+
+
+def _day(conn, offset: int) -> str:
+    today = datetime.now(timezone.utc).date()
+    return (today - timedelta(days=offset)).isoformat()
+
+
+def _ts(day: str, hour: int = 12) -> str:
+    return f"{day}T{hour:02d}:00:00+00:00"
+
+
+def test_explorer_returns_exact_utc_window_and_daily_averages(tmp_path, monkeypatch):
+    conn = _db(tmp_path)
+    day0 = _day(conn, 0)
+    day1 = _day(conn, 1)
+    day2 = _day(conn, 2)
+    day3 = _day(conn, 3)
+    day_outside = _day(conn, 10)
+
+    # Two scored posts on day0 average to -0.05; one null score is ignored.
+    conn.execute(
+        "INSERT INTO user_sentiment_scores (timestamp, final_score) VALUES (?, ?)",
+        (_ts(day0, 0), -0.2),
+    )
+    conn.execute(
+        "INSERT INTO user_sentiment_scores (timestamp, final_score) VALUES (?, ?)",
+        (_ts(day0, 23), 0.1),
+    )
+    conn.execute(
+        "INSERT INTO user_sentiment_scores (timestamp, final_score) VALUES (?, NULL)",
+        (_ts(day0, 5),),
+    )
+    conn.execute(
+        "INSERT INTO user_sentiment_scores (timestamp, final_score) VALUES (?, ?)",
+        (_ts(day2), 0.3),
+    )
+    conn.execute(
+        "INSERT INTO user_sentiment_scores (timestamp, final_score) VALUES (?, ?)",
+        (_ts(day_outside), 0.9),
+    )
+
+    # BTC rows average; ETH rows are ignored.
+    conn.execute(
+        "INSERT INTO price_data (timestamp, coin, price_usd) VALUES (?, 'BTC', ?)",
+        (_ts(day0, 1), 100),
+    )
+    conn.execute(
+        "INSERT INTO price_data (timestamp, coin, price_usd) VALUES (?, 'BTC', ?)",
+        (_ts(day0, 2), 110),
+    )
+    conn.execute(
+        "INSERT INTO price_data (timestamp, coin, price_usd) VALUES (?, 'ETH', ?)",
+        (_ts(day0, 2), 9999),
+    )
+    conn.execute(
+        "INSERT INTO price_data (timestamp, coin, price_usd) VALUES (?, 'BTC', ?)",
+        (_ts(day3), 120),
+    )
+
+    conn.execute(
+        "INSERT INTO confounders (timestamp, fear_greed_index) VALUES (?, 20)",
+        (_ts(day0, 1),),
+    )
+    conn.execute(
+        "INSERT INTO confounders (timestamp, fear_greed_index) VALUES (?, 30)",
+        (_ts(day0, 2),),
+    )
+    conn.commit()
+    conn.close()
+    monkeypatch.setattr(routes, "DB_PATH", str(tmp_path / "history.db"))
+
+    response = client.get("/api/dashboard/history/explorer?days=4")
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["days"] == 4
+    assert body["start_date"] == day3
+    assert body["end_date"] == day0
+    assert [row["date"] for row in body["data"]] == [day3, day2, day1, day0]
+
+    by_day = {row["date"]: row for row in body["data"]}
+    # Missing interior day is explicit, not fabricated zeroes.
+    assert by_day[day1] == {
+        "date": day1,
+        "sentiment_score": None,
+        "btc_price": None,
+        "fear_greed_index": None,
+        "sample_count": 0,
+    }
+    assert by_day[day0]["sentiment_score"] == -0.05
+    assert by_day[day0]["btc_price"] == 105.0
+    assert by_day[day0]["fear_greed_index"] == 25
+    assert by_day[day0]["sample_count"] == 2
+    assert by_day[day2]["sentiment_score"] == 0.3
+    assert by_day[day2]["btc_price"] is None
+    assert by_day[day3]["btc_price"] == 120.0
+    # Out-of-window rows must not leak into the response.
+    assert all(row["sentiment_score"] != 0.9 for row in body["data"])
+
+
+def test_explorer_empty_database_returns_gap_rows(tmp_path, monkeypatch):
+    conn = _db(tmp_path)
+    conn.commit()
+    conn.close()
+    monkeypatch.setattr(routes, "DB_PATH", str(tmp_path / "history.db"))
+
+    response = client.get("/api/dashboard/history/explorer?days=3")
+
+    assert response.status_code == 200
+    data = response.json()["data"]
+    assert len(data) == 3
+    assert all(
+        row["sentiment_score"] is None
+        and row["btc_price"] is None
+        and row["fear_greed_index"] is None
+        and row["sample_count"] == 0
+        for row in data
+    )
+
+
+def test_explorer_range_validation(tmp_path, monkeypatch):
+    conn = _db(tmp_path)
+    conn.commit()
+    conn.close()
+    monkeypatch.setattr(routes, "DB_PATH", str(tmp_path / "history.db"))
+
+    assert client.get("/api/dashboard/history/explorer").json()["days"] == 365
+    assert client.get("/api/dashboard/history/explorer?days=730").status_code == 200
+    assert client.get("/api/dashboard/history/explorer?days=731").status_code == 422
+    assert client.get("/api/dashboard/history/explorer?days=0").status_code == 422

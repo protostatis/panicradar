@@ -47,6 +47,18 @@ export const fetchDashboardHistory = async (days = 30) => {
   return response.data;
 };
 
+export const fetchHistoryExplorer = (days = 365) =>
+  cachedRequest(
+    `dashboard:history-explorer:${days}`,
+    async () =>
+      (
+        await client.get('/api/dashboard/history/explorer', {
+          params: { days },
+        })
+      ).data,
+    60_000,
+  );
+
 export const fetchSourceRankings = async () => {
   const response = await client.get('/api/dashboard/sources');
   return response.data;
