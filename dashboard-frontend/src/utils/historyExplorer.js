@@ -33,10 +33,11 @@ export const summarizeHistory = (rows = []) => {
   const avgSentiment = sentimentValues.length
     ? sentimentValues.reduce((sum, value) => sum + value, 0) / sentimentValues.length
     : null;
-  const firstPrice = priceValues[0];
-  const lastPrice = priceValues[priceValues.length - 1];
+  const priceRows = list.filter((row) => isFiniteNumber(row?.btc_price));
+  const firstPrice = priceRows[0]?.btc_price;
+  const lastPrice = priceRows[priceRows.length - 1]?.btc_price;
   const priceChangePct =
-    priceValues.length >= 2 && firstPrice !== 0
+    priceRows.length >= 2 && firstPrice !== 0
       ? ((lastPrice - firstPrice) / firstPrice) * 100
       : null;
 
@@ -47,6 +48,9 @@ export const summarizeHistory = (rows = []) => {
     bothDays,
     avgSentiment,
     priceChangePct,
+    firstPriceDate: priceRows[0]?.date ?? null,
+    lastPriceDate: priceRows[priceRows.length - 1]?.date ?? null,
+    hasFearGreed: list.some((row) => isFiniteNumber(row?.fear_greed_index)),
     sentimentRange: sentimentValues.length
       ? { min: Math.min(...sentimentValues), max: Math.max(...sentimentValues) }
       : null,

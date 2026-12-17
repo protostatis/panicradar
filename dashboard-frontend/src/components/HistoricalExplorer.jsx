@@ -63,37 +63,44 @@ const ExplorerTooltip = ({ active, label, rowsByDate }) => {
   if (!row) return null;
   const hasSentiment = typeof row.sentiment_score === 'number';
   const hasPrice = typeof row.btc_price === 'number';
+  const hasFearGreed = typeof row.fear_greed_index === 'number';
   return (
     <div className="min-w-48 rounded-lg border border-slate-700 bg-slate-950/95 p-3 text-xs shadow-xl">
       <p className="mb-2 text-slate-400">{formatFullUtcDate(row.date)} (UTC)</p>
-      {!hasSentiment && !hasPrice ? (
+      {!hasSentiment && !hasPrice && !hasFearGreed ? (
         <p className="text-slate-400">No observations recorded for this day.</p>
       ) : (
         <div className="space-y-1.5">
-          <p className="flex justify-between gap-6">
-            <span className="inline-flex items-center gap-1.5 text-slate-300">
-              <span aria-hidden="true" className="h-2 w-2 rounded-full bg-cyan-400" />
-              Sentiment
-            </span>
-            <span className="radar-tabular text-cyan-200">{formatSignedScore(row.sentiment_score)}</span>
-          </p>
-          {row.sample_count > 0 && (
+          {hasSentiment && (
+            <p className="flex justify-between gap-6">
+              <span className="inline-flex items-center gap-1.5 text-slate-300">
+                <span aria-hidden="true" className="h-2 w-2 rounded-full bg-cyan-400" />
+                Sentiment
+              </span>
+              <span className="radar-tabular text-cyan-200">{formatSignedScore(row.sentiment_score)}</span>
+            </p>
+          )}
+          {hasSentiment && row.sample_count > 0 && (
             <p className="flex justify-between gap-6 text-slate-400">
               <span>Posts scored</span>
               <span className="radar-tabular">{row.sample_count.toLocaleString()}</span>
             </p>
           )}
-          <p className="flex justify-between gap-6">
-            <span className="inline-flex items-center gap-1.5 text-slate-300">
-              <span aria-hidden="true" className="h-2 w-2 rounded-full bg-amber-300" />
-              BTC daily avg
-            </span>
-            <span className="radar-tabular text-amber-200">{formatPrice(row.btc_price) ?? '—'}</span>
-          </p>
-          <p className="flex justify-between gap-6 border-t border-slate-800 pt-1.5 text-slate-400">
-            <span>Fear &amp; Greed</span>
-            <span className="radar-tabular">{formatInteger(row.fear_greed_index)}</span>
-          </p>
+          {hasPrice && (
+            <p className="flex justify-between gap-6">
+              <span className="inline-flex items-center gap-1.5 text-slate-300">
+                <span aria-hidden="true" className="h-2 w-2 rounded-full bg-amber-300" />
+                BTC daily avg
+              </span>
+              <span className="radar-tabular text-amber-200">{formatPrice(row.btc_price) ?? '—'}</span>
+            </p>
+          )}
+          {hasFearGreed && (
+            <p className={`flex justify-between gap-6 text-slate-400 ${hasSentiment || hasPrice ? 'border-t border-slate-800 pt-1.5' : ''}`}>
+              <span>Fear &amp; Greed avg</span>
+              <span className="radar-tabular">{formatInteger(row.fear_greed_index)}</span>
+            </p>
+          )}
         </div>
       )}
     </div>
@@ -174,6 +181,7 @@ const HistoricalExplorer = () => {
   const sentimentVisible = showSentiment && sentimentAvailable;
   const priceVisible = showPrice && priceAvailable;
   const hasAnySeries = sentimentAvailable || priceAvailable;
+  const hasAnyData = hasAnySeries || summary.hasFearGreed;
 
   const sentimentDomain = useMemo(() => {
     if (!summary.sentimentRange) return [-0.5, 0.5];
@@ -254,7 +262,7 @@ const HistoricalExplorer = () => {
           </h3>
           <p className="mt-1.5 text-xs leading-relaxed text-slate-400">
             Daily averages over explicit UTC calendar windows. Sentiment uses the left axis and BTC price
-            uses the right; missing days stay gaps rather than becoming zero.
+            uses the right; axes scale independently and missing days stay gaps rather than becoming zero.
           </p>
         </div>
 
@@ -336,9 +344,9 @@ const HistoricalExplorer = () => {
             Try again
           </button>
         </div>
-      ) : response && !hasAnySeries ? (
+      ) : response && !hasAnyData ? (
         <div className="mt-5 flex h-[260px] flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-slate-800/80 px-4 text-center">
-          <p className="text-sm text-slate-300">No sentiment or price observations in this window.</p>
+          <p className="text-sm text-slate-300">No sentiment, price, or Fear &amp; Greed observations in this window.</p>
           <p className="text-xs text-slate-400">Try a longer range or return later after data is collected.</p>
         </div>
       ) : response ? (
@@ -368,18 +376,21 @@ const HistoricalExplorer = () => {
               </dd>
             </div>
             <div>
-              <dt className="text-xs text-slate-400" title="Equal-weighted mean of daily average sentiment over days with observations">
-                Mean daily sentiment
-              </dt>
+              <dt className="text-xs text-slate-400">Mean daily sentiment</dt>
               <dd className={`radar-tabular mt-1.5 text-lg font-semibold ${meanSentimentTone}`}>
                 {formatSignedScore(summary.avgSentiment)}
               </dd>
             </div>
             <div>
-              <dt className="text-xs text-slate-400">BTC change over window</dt>
+              <dt className="text-xs text-slate-400">BTC change between observed days</dt>
               <dd className={`radar-tabular mt-1.5 text-lg font-semibold ${priceChangeTone}`}>
                 {formatSignedPercent(summary.priceChangePct, 1) ?? '—'}
               </dd>
+              {(summary.firstPriceDate || summary.lastPriceDate) && (
+                <span className="mt-0.5 block text-[0.65rem] text-slate-400">
+                  {formatFullUtcDate(summary.firstPriceDate)} → {formatFullUtcDate(summary.lastPriceDate)}
+                </span>
+              )}
             </div>
           </dl>
 
@@ -388,7 +399,7 @@ const HistoricalExplorer = () => {
               {formatRangeSpan(response.start_date, response.end_date)}
               {' · '}refreshes every 5 min
             </span>
-            <span>Left axis: sentiment · Right axis: BTC daily avg (USD)</span>
+            <span>Independent scales · Left: sentiment · Right: BTC daily avg (USD)</span>
           </div>
 
           {sentimentVisible || priceVisible ? (
@@ -486,14 +497,21 @@ const HistoricalExplorer = () => {
               )}
             </div>
           ) : (
-            <div className="mt-4 flex h-[240px] items-center justify-center rounded-xl border border-dashed border-slate-800/80 text-sm text-slate-400">
-              Select sentiment or price to display a series.
+            <div className="mt-4 flex h-[240px] items-center justify-center rounded-xl border border-dashed border-slate-800/80 px-4 text-center text-sm text-slate-400">
+              {hasAnySeries
+                ? 'Select sentiment or price to display a series.'
+                : 'No sentiment or price series in this window. Fear & Greed rows remain available in the table and CSV export.'}
             </div>
           )}
 
-          <p id="history-explorer-note" className="mt-3 text-xs leading-relaxed text-slate-400">
-            Sentiment is the mean score of posts scored on that UTC day; low-volume days can be noisy, so the tooltip shows the scored-post count. BTC price is the daily average. Fear &amp; Greed is shown in the tooltip and table when available. Today is partial, and shared dates describe co-movement rather than causation.
-          </p>
+          <div id="history-explorer-note" className="mt-3 space-y-1.5 text-xs leading-relaxed text-slate-400">
+            <p>
+              Sentiment is the mean of scored posts grouped by recorded post date (publication time, or crawl time when publication is unavailable); backfills or re-scoring can revise history. Low-volume days can be noisy, so the tooltip shows the scored-post count. BTC price is the daily average, and the change above compares the first and last observed daily averages. Fear &amp; Greed is a rounded daily average of available observations.
+            </p>
+            <p>
+              Axes scale independently; crossing lines do not indicate equal values. Coverage counts days with at least one observation, not complete intraday coverage, and summary statistics equally weight observed days. Shared dates describe co-movement, not causation; today is partial.
+            </p>
+          </div>
 
           <div className="mt-4 flex flex-wrap items-center gap-3 border-t border-slate-800/80 pt-3 text-xs">
             <button
@@ -518,7 +536,12 @@ const HistoricalExplorer = () => {
           </div>
 
           {showTable && (
-            <div className="mt-3 max-h-80 overflow-auto rounded-lg border border-slate-800/70">
+            <div
+              className="mt-3 max-h-80 overflow-auto rounded-lg border border-slate-800/70"
+              tabIndex={0}
+              role="region"
+              aria-label="Scrollable daily historical data table"
+            >
               <table className="w-full min-w-[600px] text-left text-xs">
                 <caption className="sr-only">
                   Daily sentiment score, scored-post count, BTC daily average price, and Fear &amp; Greed for the selected historical window
@@ -529,7 +552,7 @@ const HistoricalExplorer = () => {
                     <th scope="col" className="px-3 py-2 text-right font-medium">Sentiment</th>
                     <th scope="col" className="px-3 py-2 text-right font-medium">Posts scored</th>
                     <th scope="col" className="px-3 py-2 text-right font-medium">BTC daily avg</th>
-                    <th scope="col" className="px-3 py-2 text-right font-medium">Fear &amp; Greed</th>
+                    <th scope="col" className="px-3 py-2 text-right font-medium">Fear &amp; Greed avg</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-800/60">

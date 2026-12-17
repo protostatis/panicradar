@@ -135,6 +135,52 @@ def test_explorer_returns_exact_utc_window_and_daily_averages(tmp_path, monkeypa
     assert all(row["sentiment_score"] != 0.9 for row in body["data"])
 
 
+def test_explorer_includes_utc_boundaries_and_preserves_zero_values(tmp_path, monkeypatch):
+    conn = _db(tmp_path)
+    today = datetime.now(timezone.utc).date()
+    start = (today - timedelta(days=2)).isoformat()
+    end_exclusive = (today + timedelta(days=1)).isoformat()
+
+    conn.execute(
+        "INSERT INTO user_sentiment_scores (timestamp, final_score) VALUES (?, 0.0)",
+        (f"{start}T00:00:00+00:00",),
+    )
+    conn.execute(
+        "INSERT INTO user_sentiment_scores (timestamp, final_score) VALUES (?, -0.1)",
+        (f"{today.isoformat()}T23:59:59+00:00",),
+    )
+    # First instant after the exclusive upper bound must be excluded.
+    conn.execute(
+        "INSERT INTO user_sentiment_scores (timestamp, final_score) VALUES (?, 0.9)",
+        (f"{end_exclusive}T00:00:00+00:00",),
+    )
+    conn.execute(
+        "INSERT INTO price_data (timestamp, coin, price_usd) VALUES (?, 'BTC', 100)",
+        (f"{start}T00:00:00+00:00",),
+    )
+    conn.execute(
+        "INSERT INTO confounders (timestamp, fear_greed_index) VALUES (?, 0)",
+        (f"{start}T00:00:00+00:00",),
+    )
+    conn.commit()
+    conn.close()
+    monkeypatch.setattr(routes, "DB_PATH", str(tmp_path / "history.db"))
+
+    body = client.get("/api/dashboard/history/explorer?days=3").json()
+    first = body["data"][0]
+    today_row = body["data"][-1]
+
+    assert first["date"] == start
+    assert first["sentiment_score"] == 0.0
+    assert first["sample_count"] == 1
+    assert first["btc_price"] == 100.0
+    assert first["fear_greed_index"] == 0
+    assert today_row["date"] == today.isoformat()
+    assert today_row["sentiment_score"] == -0.1
+    assert today_row["sample_count"] == 1
+    assert all(row["sentiment_score"] != 0.9 for row in body["data"])
+
+
 def test_explorer_empty_database_returns_gap_rows(tmp_path, monkeypatch):
     conn = _db(tmp_path)
     conn.commit()

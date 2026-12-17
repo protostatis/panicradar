@@ -24,7 +24,10 @@ test('summary reports coverage and computes averages only from observations', ()
   assert.equal(summary.priceDays, 3);
   assert.equal(summary.bothDays, 2);
   assert.ok(Math.abs(summary.avgSentiment - 0.0666666667) < 1e-6);
-  assert.ok(Math.abs(summary.priceChangePct - 10) < 1e-9);
+  assert.equal(summary.priceChangePct, 10);
+  assert.equal(summary.firstPriceDate, '2026-12-14');
+  assert.equal(summary.lastPriceDate, '2026-12-17');
+  assert.equal(summary.hasFearGreed, true);
   assert.deepEqual(summary.sentimentRange, { min: -0.2, max: 0.3 });
   assert.deepEqual(summary.priceRange, { min: 90000, max: 99000 });
 });
@@ -34,9 +37,35 @@ test('summary handles empty and single-point windows without NaN', () => {
   assert.equal(empty.totalDays, 0);
   assert.equal(empty.avgSentiment, null);
   assert.equal(empty.priceChangePct, null);
+  assert.equal(empty.firstPriceDate, null);
+  assert.equal(empty.lastPriceDate, null);
+  assert.equal(empty.hasFearGreed, false);
   const one = summarizeHistory([rows[0]]);
   assert.equal(one.priceChangePct, null);
   assert.equal(one.avgSentiment, -0.2);
+});
+
+test('price change reports the dates actually compared when endpoints are missing', () => {
+  const sparse = [
+    { date: '2026-12-10', sentiment_score: null, btc_price: null, fear_greed_index: 20 },
+    { date: '2026-12-11', sentiment_score: null, btc_price: null, fear_greed_index: null },
+    { date: '2026-12-12', sentiment_score: null, btc_price: 100, fear_greed_index: null },
+    { date: '2026-12-13', sentiment_score: null, btc_price: 125, fear_greed_index: null },
+    { date: '2026-12-14', sentiment_score: null, btc_price: null, fear_greed_index: null },
+  ];
+  const summary = summarizeHistory(sparse);
+  assert.equal(summary.priceDays, 2);
+  assert.equal(summary.firstPriceDate, '2026-12-12');
+  assert.equal(summary.lastPriceDate, '2026-12-13');
+  assert.equal(summary.priceChangePct, 25);
+  assert.equal(summary.hasFearGreed, true);
+  assert.equal(summary.sentimentDays, 0);
+
+  const fgOnly = summarizeHistory([sparse[0]]);
+  assert.equal(fgOnly.hasFearGreed, true);
+  assert.equal(fgOnly.priceChangePct, null);
+  assert.equal(fgOnly.firstPriceDate, null);
+  assert.equal(fgOnly.lastPriceDate, null);
 });
 
 test('formatters keep missing values explicit and range labels scale with window', () => {
