@@ -10,6 +10,10 @@ import {
 } from 'recharts';
 import { fetchDailySentiment } from '../api/client';
 import { useChartSync } from '../context/ChartSyncContext';
+import { fillCalendarWindow, sumObserved } from '../utils/chartWindows';
+
+const WINDOW_DAYS = 14;
+const MIN_RECENT_TRIGGERS = 10;
 
 const formatDate = (dateStr) => {
   const [year, month, day] = dateStr.split('-').map(Number);
@@ -23,18 +27,22 @@ const CustomTooltip = ({ active, payload }) => {
   if (!data) return null;
   return (
     <div className="rounded-lg border border-slate-700 bg-slate-950/95 p-3 text-xs shadow-xl">
-      <p className="mb-2 text-slate-400">{formatDate(data.date)}</p>
-      <div className="space-y-1">
-        <p className="flex justify-between gap-5 text-emerald-300">
-          <span>Bull phrase</span><span className="radar-tabular">{data.bull_count}</span>
-        </p>
-        <p className="flex justify-between gap-5 text-rose-300">
-          <span>Bear phrase</span><span className="radar-tabular">{data.bear_count}</span>
-        </p>
-        <p className="flex justify-between gap-5 border-t border-slate-800 pt-1 text-slate-400">
-          <span>All scored posts</span><span className="radar-tabular">{data.total_count}</span>
-        </p>
-      </div>
+      <p className="mb-2 text-slate-400">{formatDate(data.date)} (UTC)</p>
+      {data.hasData ? (
+        <div className="space-y-1">
+          <p className="flex justify-between gap-5 text-emerald-300">
+            <span>Bull phrase</span><span className="radar-tabular">{data.bull_count}</span>
+          </p>
+          <p className="flex justify-between gap-5 text-rose-300">
+            <span>Bear phrase</span><span className="radar-tabular">{data.bear_count}</span>
+          </p>
+          <p className="flex justify-between gap-5 border-t border-slate-800 pt-1 text-slate-400">
+            <span>All scored posts</span><span className="radar-tabular">{data.total_count}</span>
+          </p>
+        </div>
+      ) : (
+        <p className="text-slate-400">No observations recorded for this day.</p>
+      )}
     </div>
   );
 };
@@ -66,11 +74,11 @@ const BullBearChart = () => {
     const loadData = async () => {
       try {
         setLoading(true);
-        const result = await fetchDailySentiment(14);
+        const result = await fetchDailySentiment(WINDOW_DAYS);
         if (!cancelled) {
-          // The API window is inclusive of the cutoff date and today, so a
-          // 14-day query can return 15 calendar buckets. Keep the latest 14.
-          setData((result.data || []).slice(-14));
+          // Align sparse API rows to explicit UTC dates so missing days stay
+          // visible as gaps and the window always ends on today (UTC).
+          setData(fillCalendarWindow(result.data, WINDOW_DAYS));
           setError(null);
         }
       } catch (err) {
@@ -88,18 +96,46 @@ const BullBearChart = () => {
 
   const stats = useMemo(() => {
     if (!data.length) return null;
-    const totalBull = data.reduce((sum, day) => sum + day.bull_count, 0);
-    const totalBear = data.reduce((sum, day) => sum + day.bear_count, 0);
-    const totalPosts = data.reduce((sum, day) => sum + day.total_count, 0);
+    const observedDays = data.filter((day) => day.hasData).length;
+    const totalBull = sumObserved(data, 'bull_count');
+    const totalBear = sumObserved(data, 'bear_count');
+    const totalPosts = sumObserved(data, 'total_count');
     const recent = data.slice(-2);
-    const recentBull = recent.reduce((sum, day) => sum + day.bull_count, 0);
-    const recentBear = recent.reduce((sum, day) => sum + day.bear_count, 0);
+    const recentHasData = recent.some((day) => day.hasData);
+    const recentBull = sumObserved(recent, 'bull_count');
+    const recentBear = sumObserved(recent, 'bear_count');
+    const recentTriggers = recentBull + recentBear;
     const ratio = totalBear > 0 ? totalBull / totalBear : totalBull > 0 ? Infinity : null;
-    const recentRatio = recentBear > 0 ? recentBull / recentBear : recentBull > 0 ? Infinity : null;
-    let tilt = 'Balanced';
-    if (recentRatio !== null && recentRatio > 1.3) tilt = 'Bullish';
-    else if (recentRatio !== null && recentRatio < 0.77) tilt = 'Bearish';
-    return { totalBull, totalBear, totalPosts, ratio, recentBull, recentBear, recentRatio, tilt };
+    const recentRatio =
+      !recentHasData || recentTriggers === 0
+        ? null
+        : recentBear > 0
+          ? recentBull / recentBear
+          : Infinity;
+
+    let tilt = 'No observations';
+    if (recentHasData) {
+      if (recentTriggers === 0) tilt = 'No phrase triggers';
+      else if (recentTriggers < MIN_RECENT_TRIGGERS) tilt = 'Low sample';
+      else if (recentRatio > 1.3) tilt = 'Bullish';
+      else if (recentRatio < 0.77) tilt = 'Bearish';
+      else tilt = 'Balanced';
+    }
+
+    return {
+      observedDays,
+      hasObservedData: observedDays > 0,
+      totalBull,
+      totalBear,
+      totalPosts,
+      ratio,
+      recentHasData,
+      recentBull,
+      recentBear,
+      recentRatio,
+      tilt,
+      recentLabel: `${formatDate(recent[0].date)}–${formatDate(recent[1].date)}`,
+    };
   }, [data]);
 
   if (loading) {
@@ -111,17 +147,26 @@ const BullBearChart = () => {
     );
   }
 
-  if (error || !data.length) {
+  if (error || !stats?.hasObservedData) {
     return (
       <div className="radar-panel flex h-[300px] items-center justify-center p-6">
-        <p className="text-sm text-slate-500">{error || 'No sentiment history available'}</p>
+        <p className="text-sm text-slate-400">{error || 'No sentiment observations in the last 14 calendar days'}</p>
       </div>
     );
   }
 
-  const maxVal = Math.max(...data.map((day) => Math.max(day.bull_count, day.bear_count)), 1);
+  const maxVal = Math.max(
+    ...data.map((day) => Math.max(day.hasData ? day.bull_count : 0, day.hasData ? day.bear_count : 0)),
+    1,
+  );
   const domain = [0, Math.ceil(maxVal * 1.15)];
-  const tiltTone = stats.tilt === 'Bullish' ? 'text-emerald-300' : stats.tilt === 'Bearish' ? 'text-rose-300' : 'text-slate-300';
+  const tiltTone =
+    stats.tilt === 'Bullish'
+      ? 'text-emerald-300'
+      : stats.tilt === 'Bearish'
+        ? 'text-rose-300'
+        : 'text-slate-400';
+  const todayDate = data.find((day) => day.isToday)?.date;
 
   return (
     <div className="radar-panel p-5 sm:p-6">
@@ -130,14 +175,14 @@ const BullBearChart = () => {
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div>
               <h3 className="font-display text-lg font-semibold text-slate-100">Bull vs bear phrase triggers</h3>
-              <p className="mt-1 text-xs text-slate-500">
-                14 days · daily counts of posts with literal euphoria or fear phrases
+              <p className="mt-1 text-xs text-slate-400">
+                {WINDOW_DAYS} UTC calendar days ending today · gaps mean no observations
               </p>
             </div>
-            <div className={`text-xs ${tiltTone}`}>Recent tilt · {stats.tilt}</div>
+            <div className={`text-xs ${tiltTone}`}>Recent 2-day tilt · {stats.tilt}</div>
           </div>
 
-          <div ref={containerRef} className="mt-4 w-full" style={{ height: 250, minWidth: 0 }} role="img" aria-label="Daily bull and bear phrase trigger counts over the last 14 days">
+          <div ref={containerRef} className="mt-4 w-full" style={{ height: 250, minWidth: 0 }}>
             {containerWidth > 0 && (
               <BarChart
                 data={data}
@@ -151,8 +196,8 @@ const BullBearChart = () => {
                 <CartesianGrid vertical={false} stroke="#1e293b" strokeDasharray="3 3" />
                 <XAxis
                   dataKey="date"
-                  tickFormatter={formatDate}
-                  tick={{ fill: '#64748b', fontSize: 10 }}
+                  tickFormatter={(value) => `${formatDate(value)}${value === todayDate ? '*' : ''}`}
+                  tick={{ fill: '#94a3b8', fontSize: 11 }}
                   tickLine={false}
                   axisLine={{ stroke: '#1e293b' }}
                   minTickGap={18}
@@ -160,7 +205,7 @@ const BullBearChart = () => {
                 <YAxis
                   allowDecimals={false}
                   domain={domain}
-                  tick={{ fill: '#64748b', fontSize: 10 }}
+                  tick={{ fill: '#94a3b8', fontSize: 11 }}
                   tickLine={false}
                   axisLine={false}
                 />
@@ -174,50 +219,62 @@ const BullBearChart = () => {
             )}
           </div>
 
-          <div className="mt-3 flex items-center gap-5 text-xs text-slate-400">
-            <span className="inline-flex items-center gap-2"><span className="h-2 w-2 rounded-sm bg-emerald-400/85" aria-hidden="true" />Bull phrase</span>
-            <span className="inline-flex items-center gap-2"><span className="h-2 w-2 rounded-sm bg-rose-400/85" aria-hidden="true" />Bear phrase</span>
+          <div className="mt-3 flex flex-wrap items-center gap-5 text-xs text-slate-400">
+            <span className="inline-flex items-center gap-2"><span className="h-2 w-2 rounded-sm bg-emerald-400/85" aria-hidden="true" />Bull phrase trigger</span>
+            <span className="inline-flex items-center gap-2"><span className="h-2 w-2 rounded-sm bg-rose-400/85" aria-hidden="true" />Bear phrase trigger</span>
+            <span className="text-slate-400">* Today (UTC) is partial</span>
           </div>
         </div>
 
         <aside className="border-t border-slate-800/80 pt-5 lg:border-l lg:border-t-0 lg:pl-7 lg:pt-0">
-          <div className="text-xs font-medium text-slate-500">14-day balance</div>
+          <div className="text-xs font-medium text-slate-400">14-day balance</div>
           <div className="font-display radar-tabular mt-2 text-3xl font-semibold leading-none text-slate-50">
             {stats.ratio === null ? '—' : stats.ratio === Infinity ? '∞' : stats.ratio.toFixed(2)}
           </div>
-          <div className="mt-1 text-xs text-slate-500">bull / bear phrase ratio</div>
+          <div className="mt-1 text-xs text-slate-400">bull / bear phrase ratio</div>
 
           <dl className="mt-5 space-y-2.5 border-y border-slate-800/80 py-4 text-sm">
             <div className="flex items-baseline justify-between gap-3">
-              <dt className="text-slate-500">Bull posts</dt>
+              <dt className="text-slate-400">Bull phrase posts</dt>
               <dd className="radar-tabular text-emerald-300">{stats.totalBull}</dd>
             </div>
             <div className="flex items-baseline justify-between gap-3">
-              <dt className="text-slate-500">Bear posts</dt>
+              <dt className="text-slate-400">Bear phrase posts</dt>
               <dd className="radar-tabular text-rose-300">{stats.totalBear}</dd>
             </div>
             <div className="flex items-baseline justify-between gap-3">
-              <dt className="text-slate-500">All scored posts</dt>
+              <dt className="text-slate-400">All scored posts</dt>
               <dd className="radar-tabular text-slate-300">{stats.totalPosts.toLocaleString()}</dd>
+            </div>
+            <div className="flex items-baseline justify-between gap-3">
+              <dt className="text-slate-400">Days with observations</dt>
+              <dd className="radar-tabular text-slate-300">{stats.observedDays} / {WINDOW_DAYS}</dd>
             </div>
           </dl>
 
           <div className="mt-4">
-            <div className="text-xs text-slate-500">Latest 2 calendar days</div>
-            <div className="mt-1.5 text-sm text-slate-300">
-              <span className="text-emerald-300">{stats.recentBull} bull</span>
-              <span className="mx-1.5 text-slate-600">/</span>
-              <span className="text-rose-300">{stats.recentBear} bear</span>
-            </div>
-            <div className="mt-0.5 text-xs text-slate-500">
-              Ratio {stats.recentRatio === null ? '—' : stats.recentRatio === Infinity ? '∞' : stats.recentRatio.toFixed(2)}
-            </div>
+            <div className="text-xs text-slate-400">{stats.recentLabel} · latest 2 UTC days</div>
+            {stats.recentHasData ? (
+              <>
+                <div className="mt-1.5 text-sm text-slate-300">
+                  <span className="text-emerald-300">{stats.recentBull} bull</span>
+                  <span className="mx-1.5 text-slate-500">/</span>
+                  <span className="text-rose-300">{stats.recentBear} bear</span>
+                </div>
+                <div className="mt-0.5 text-xs text-slate-400">
+                  Ratio {stats.recentRatio === null ? '—' : stats.recentRatio === Infinity ? '∞' : stats.recentRatio.toFixed(2)}
+                  {stats.tilt === 'Low sample' && ` · needs ${MIN_RECENT_TRIGGERS}+ triggers to label a tilt`}
+                </div>
+              </>
+            ) : (
+              <div className="mt-1.5 text-sm text-slate-400">No observations in these two days</div>
+            )}
           </div>
         </aside>
       </div>
 
-      <p className="mt-5 border-t border-slate-800/80 pt-3 text-xs leading-relaxed text-slate-500">
-        Daily calendar-day buckets of literal phrase triggers, not all positive or negative sentiment. The headline Panic Score uses its own rolling 24-hour window.
+      <p className="mt-5 border-t border-slate-800/80 pt-3 text-xs leading-relaxed text-slate-400">
+        Counts only posts with a literal euphoria or fear phrase; posts with both are excluded. Missing days are not filled with zero, and today’s bucket is partial. The headline Panic Score uses its own rolling 24-hour window and final-score thresholds.
       </p>
     </div>
   );
