@@ -33,13 +33,10 @@ class EmbeddingProvider(ABC):
         """Output embedding dimensionality."""
 
     @property
-    def model_id(self) -> str:
+    def model_id(self) -> str | None:
         """Stable identifier of the embedding model used for provenance."""
-        return str(
-            getattr(self, "model_name", None)
-            or getattr(self, "model", None)
-            or type(self).__name__
-        )
+        model = getattr(self, "model_name", None) or getattr(self, "model", None)
+        return str(model) if model else None
 
     @abstractmethod
     def encode(self, texts: list[str] | str, normalize: bool = True) -> np.ndarray:

@@ -620,11 +620,21 @@ class SemanticSentimentAnalyzer:
                 self.provider = LocalSentenceTransformerProvider(model_name=cfg_model)
             else:
                 raise ValueError(f"Unknown embedding backend: {cfg_backend!r}")
-        self.model_id = getattr(self.provider, "model_id", None) or str(
-            getattr(self.provider, "model_name", None)
+        from ..model_provenance import KNOWN_SENTIMENT_MODELS
+
+        provider_model = (
+            getattr(self.provider, "model_id", None)
+            or getattr(self.provider, "model_name", None)
             or getattr(self.provider, "model", None)
-            or type(self.provider).__name__
         )
+        self.model_id = str(provider_model) if provider_model else None
+        if self.model_id not in KNOWN_SENTIMENT_MODELS:
+            logger.warning(
+                "Unrecognized sentiment embedding model %r; scoring provenance "
+                "will be stored as-is and cutover alignment may fall back to "
+                "timestamp classification.",
+                self.model_id,
+            )
         logger.info(
             "SemanticSentimentAnalyzer using provider=%s model=%s dim=%d",
             type(self.provider).__name__,

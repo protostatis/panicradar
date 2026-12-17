@@ -25,6 +25,7 @@ import {
 } from '../utils/historyExplorer';
 
 const REFRESH_MS = 5 * 60 * 1000;
+const SCORE_DISPLAY_EPSILON = 0.0005;
 
 const formatInteger = (value) =>
   typeof value === 'number' && Number.isFinite(value) ? Math.round(value).toString() : '—';
@@ -84,7 +85,7 @@ const ExplorerTooltip = ({ active, label, rowsByDate, useAdjusted }) => {
             useAdjusted &&
             row.legacy_sample_count > 0 &&
             typeof row.raw_sentiment_score === 'number' &&
-            formatSignedScore(row.raw_sentiment_score) !== formatSignedScore(row.sentiment_score) && (
+            Math.abs(row.raw_sentiment_score - row.sentiment_score) >= SCORE_DISPLAY_EPSILON && (
               <p className="flex justify-between gap-6 pl-3.5 text-[0.68rem] text-slate-400">
                 <span>Raw score mean</span>
                 <span className="radar-tabular">{formatSignedScore(row.raw_sentiment_score)}</span>
@@ -195,6 +196,19 @@ const HistoricalExplorer = () => {
     [modelAdjustment, rows],
   );
   const alignmentActive = useAdjusted && alignmentAvailable;
+  const liveCurrentPosts =
+    typeof modelAdjustment?.calibration_live_current_posts === 'number'
+      ? modelAdjustment.calibration_live_current_posts
+      : null;
+  const calibrationDrift =
+    liveCurrentPosts !== null &&
+    typeof modelAdjustment?.current_calibration_posts === 'number'
+      ? liveCurrentPosts - modelAdjustment.current_calibration_posts
+      : null;
+  const calibrationStale =
+    calibrationDrift !== null &&
+    Math.abs(calibrationDrift) >=
+      Math.max(500, Math.round((modelAdjustment?.current_calibration_posts || 0) * 0.1));
   const displayRows = useMemo(
     () =>
       rows.map((row) => ({
@@ -409,8 +423,18 @@ const HistoricalExplorer = () => {
           {modelAdjustment.legacy_calibration_posts.toLocaleString()} pre-cutover and{' '}
           {modelAdjustment.current_calibration_posts.toLocaleString()} post-cutover scored posts across{' '}
           {modelAdjustment.calibration_start} to {modelAdjustment.calibration_end}.{' '}
-          {modelAdjustment.calibration_note} This aligns different time periods and may remove real sentiment
-          differences; raw values remain in the tooltip, table, and CSV.
+          {modelAdjustment.calibration_note}{' '}
+          {liveCurrentPosts !== null && (
+            <span className={calibrationStale ? 'font-semibold text-amber-200' : undefined}>
+              Current-model posts now: {liveCurrentPosts.toLocaleString()} (frozen calibration used{' '}
+              {modelAdjustment.current_calibration_posts?.toLocaleString?.() ?? '—'}).{' '}
+              {calibrationStale
+                ? 'Calibration drift is now material; coefficients may be stale and need paired-model validation. '
+                : ''}
+            </span>
+          )}
+          This aligns different time periods and may remove real sentiment differences; raw values remain
+          in the tooltip, table, and CSV.
         </div>
       )}
 

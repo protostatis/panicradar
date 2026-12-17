@@ -153,6 +153,7 @@ def test_explorer_returns_exact_utc_window_and_daily_averages(tmp_path, monkeypa
     assert adjustment["intercept"] == 0.04702
     assert adjustment["legacy_calibration_posts"] == 22648
     assert adjustment["current_calibration_posts"] == 10562
+    assert adjustment["calibration_live_current_posts"] == 4
     assert "Frozen" in adjustment["calibration_note"]
 
 
@@ -250,6 +251,7 @@ def test_explorer_aligns_legacy_scores_per_post_around_cutover(tmp_path, monkeyp
     assert row["sample_count"] == 3
     assert row["legacy_sample_count"] == 1
     assert row["current_sample_count"] == 2
+    assert body["model_adjustment"]["calibration_live_current_posts"] == 2
     # Raw daily mean: (-0.2 + 0.1 + 0.2) / 3 = +0.0333.
     assert row["sentiment_score"] == 0.0333
     # Legacy row is transformed before averaging; cutover equality is current:
@@ -277,6 +279,18 @@ def test_explorer_prefers_explicit_scoring_model_and_normalizes_timestamps(tmp_p
         "(timestamp, final_score, created_at, scoring_model) VALUES (?, ?, ?, ?)",
         ("2026-07-22T12:00:00+00:00", 0.2, "2026-07-25T14:49:02+00:00", None),
     )
+    # Non-UTC offsets are normalized to UTC before comparison: 16:49:02+02:00
+    # is 14:49:02 UTC (legacy), while 16:49:03+02:00 equals the cutover (current).
+    conn.execute(
+        "INSERT INTO user_sentiment_scores "
+        "(timestamp, final_score, created_at, scoring_model) VALUES (?, ?, ?, ?)",
+        ("2026-07-23T12:00:00+00:00", 0.2, "2026-07-25T16:49:02+02:00", None),
+    )
+    conn.execute(
+        "INSERT INTO user_sentiment_scores "
+        "(timestamp, final_score, created_at, scoring_model) VALUES (?, ?, ?, ?)",
+        ("2026-07-24T12:00:00+00:00", 0.2, "2026-07-25T16:49:03+02:00", None),
+    )
     conn.commit()
     conn.close()
     monkeypatch.setattr(routes, "DB_PATH", str(tmp_path / "history.db"))
@@ -293,6 +307,37 @@ def test_explorer_prefers_explicit_scoring_model_and_normalizes_timestamps(tmp_p
     assert by_date["2026-07-21"]["current_sample_count"] == 1
     assert by_date["2026-07-22"]["adjusted_sentiment_score"] == legacy_score
     assert by_date["2026-07-22"]["legacy_sample_count"] == 1
+    assert by_date["2026-07-23"]["adjusted_sentiment_score"] == legacy_score
+    assert by_date["2026-07-23"]["legacy_sample_count"] == 1
+    assert by_date["2026-07-24"]["adjusted_sentiment_score"] == 0.2
+    assert by_date["2026-07-24"]["legacy_sample_count"] == 0
+    assert by_date["2026-07-24"]["current_sample_count"] == 1
+    assert body["model_adjustment"]["calibration_live_current_posts"] == 2
+
+
+def test_explorer_excludes_unrecognized_explicit_model_from_current_counts(tmp_path, monkeypatch):
+    conn = _db(tmp_path)
+    day = _day(conn, 0)
+    conn.execute(
+        "INSERT INTO user_sentiment_scores "
+        "(timestamp, final_score, scoring_model) VALUES (?, ?, ?)",
+        (f"{day}T12:00:00+00:00", 0.2, "mystery/model"),
+    )
+    conn.commit()
+    conn.close()
+    monkeypatch.setattr(routes, "DB_PATH", str(tmp_path / "history.db"))
+
+    body = client.get("/api/dashboard/history/explorer?days=1").json()
+    row = body["data"][0]
+
+    # Unknown explicit provenance is neither legacy nor the recognized current
+    # model; leave its raw score unadjusted rather than misclassifying it.
+    assert row["sample_count"] == 1
+    assert row["legacy_sample_count"] == 0
+    assert row["current_sample_count"] == 0
+    assert row["sentiment_score"] == 0.2
+    assert row["adjusted_sentiment_score"] == 0.2
+    assert body["model_adjustment"]["calibration_live_current_posts"] == 0
 
 
 def test_explorer_falls_back_before_scoring_model_column_migration(tmp_path):
@@ -324,6 +369,7 @@ def test_explorer_falls_back_before_scoring_model_column_migration(tmp_path):
 
     assert row["adjusted_sentiment_score"] == round(0.54302 * 0.2 + 0.04702, 4)
     assert row["legacy_sample_count"] == 1
+    assert body["model_adjustment"]["calibration_live_current_posts"] == 0
     conn.close()
 
 

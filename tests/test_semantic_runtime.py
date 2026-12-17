@@ -1,5 +1,6 @@
 """Tests for fail-closed and batched semantic scoring."""
 
+import logging
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
@@ -87,6 +88,17 @@ def test_unknown_configured_backend_is_rejected() -> None:
         SemanticSentimentAnalyzer()
 
     local_provider.assert_not_called()
+
+
+def test_unrecognized_embedding_model_logs_warning(caplog) -> None:
+    provider = DeterministicProvider()
+    provider.model_id = "mystery/model"
+
+    with caplog.at_level(logging.WARNING):
+        analyzer = SemanticSentimentAnalyzer(provider=provider)
+
+    assert analyzer.model_id == "mystery/model"
+    assert "Unrecognized sentiment embedding model" in caplog.text
 
 
 @pytest.mark.parametrize("method", ["centroid", "top_k", "asymmetric"])

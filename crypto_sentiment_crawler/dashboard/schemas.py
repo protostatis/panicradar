@@ -102,6 +102,7 @@ class SentimentModelAdjustment(BaseModel):
     current_calibration_posts: int
     calibration_note: str
     description: str
+    calibration_live_current_posts: int = 0
 
 
 class HistoryExplorerResponse(BaseModel):

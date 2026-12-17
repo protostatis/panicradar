@@ -7,6 +7,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Optional
 
+from ..model_provenance import CURRENT_SENTIMENT_MODEL, PREVIOUS_SENTIMENT_MODEL
 from ..sqlite_utils import connect_sqlite, iso_cutoff_sql
 
 # SQLite date modifiers for iso_cutoff_sql(). Kept as named constants so the
@@ -26,8 +27,8 @@ _MODEL_CUTOVER_METADATA = {
     "method": "affine_mean_std",
     "experimental": True,
     "cutover_at": _MODEL_CUTOVER_ISO,
-    "previous_model": "all-MiniLM-L6-v2",
-    "current_model": "qwen/qwen3-embedding-8b",
+    "previous_model": PREVIOUS_SENTIMENT_MODEL,
+    "current_model": CURRENT_SENTIMENT_MODEL,
     "slope": 0.54302,
     "intercept": 0.04702,
     "calibration_start": "2026-01-01",
@@ -420,6 +421,9 @@ def get_history_explorer(conn: sqlite3.Connection, days: int = 365) -> dict:
 
     # Prefer explicit scorer provenance when available. Older rows predating the
     # scoring_model column fall back to normalized write time, then post time.
+    # SQLite datetime() parses both SQL and ISO forms and converts numeric UTC
+    # offsets to UTC, so timestamps with offsets compare against the naive UTC
+    # cutover value correctly.
     columns = {
         row["name"] if isinstance(row, sqlite3.Row) else row[1]
         for row in conn.execute("PRAGMA table_info(user_sentiment_scores)").fetchall()
@@ -431,13 +435,28 @@ def get_history_explorer(conn: sqlite3.Connection, days: int = 365) -> dict:
             "(created_at IS NOT NULL AND datetime(created_at) < datetime(?)) OR "
             "(created_at IS NULL AND datetime(timestamp) < datetime(?)))))"
         )
-        provenance_params = (previous_model, _MODEL_CUTOVER_DB, _MODEL_CUTOVER_DB)
+        current_expr = (
+            "(COALESCE(scoring_model = ?, 0) OR (scoring_model IS NULL AND ("
+            "(created_at IS NOT NULL AND datetime(created_at) >= datetime(?)) OR "
+            "(created_at IS NULL AND datetime(timestamp) >= datetime(?)))))"
+        )
+        legacy_params = (previous_model, _MODEL_CUTOVER_DB, _MODEL_CUTOVER_DB)
+        current_params = (
+            _MODEL_CUTOVER_METADATA["current_model"],
+            _MODEL_CUTOVER_DB,
+            _MODEL_CUTOVER_DB,
+        )
     else:
         legacy_expr = (
             "((created_at IS NOT NULL AND datetime(created_at) < datetime(?)) OR "
             "(created_at IS NULL AND datetime(timestamp) < datetime(?)))"
         )
-        provenance_params = (_MODEL_CUTOVER_DB, _MODEL_CUTOVER_DB)
+        current_expr = (
+            "((created_at IS NOT NULL AND datetime(created_at) >= datetime(?)) OR "
+            "(created_at IS NULL AND datetime(timestamp) >= datetime(?)))"
+        )
+        legacy_params = (_MODEL_CUTOVER_DB, _MODEL_CUTOVER_DB)
+        current_params = (_MODEL_CUTOVER_DB, _MODEL_CUTOVER_DB)
 
     sentiment_cursor = conn.execute(
         f"""
@@ -453,7 +472,7 @@ def get_history_explorer(conn: sqlite3.Connection, days: int = 365) -> dict:
             ) as adjusted_sentiment_score,
             COUNT(*) as sample_count,
             SUM(CASE WHEN {legacy_expr} THEN 1 ELSE 0 END) as legacy_sample_count,
-            SUM(CASE WHEN NOT ({legacy_expr}) THEN 1 ELSE 0 END) as current_sample_count
+            SUM(CASE WHEN {current_expr} THEN 1 ELSE 0 END) as current_sample_count
         FROM user_sentiment_scores
         WHERE timestamp >= ?
           AND timestamp < ?
@@ -462,15 +481,27 @@ def get_history_explorer(conn: sqlite3.Connection, days: int = 365) -> dict:
         ORDER BY date ASC
         """,
         (
-            *provenance_params,
+            *legacy_params,
             slope,
             intercept,
-            *provenance_params,
-            *provenance_params,
+            *legacy_params,
+            *current_params,
             *bounds,
         ),
     )
     sentiment_by_date = {row["date"]: row for row in sentiment_cursor.fetchall()}
+
+    # Live current-model post count for frozen-calibration drift disclosure.
+    live_current_cursor = conn.execute(
+        f"""
+        SELECT COUNT(*) as count
+        FROM user_sentiment_scores
+        WHERE final_score IS NOT NULL
+          AND COALESCE(({current_expr}), 0)
+        """,
+        current_params,
+    )
+    live_current_posts = int(live_current_cursor.fetchone()["count"] or 0)
 
     price_cursor = conn.execute(
         """
@@ -554,7 +585,10 @@ def get_history_explorer(conn: sqlite3.Connection, days: int = 365) -> dict:
         "days": days,
         "start_date": start.isoformat(),
         "end_date": today.isoformat(),
-        "model_adjustment": _MODEL_CUTOVER_METADATA,
+        "model_adjustment": {
+            **_MODEL_CUTOVER_METADATA,
+            "calibration_live_current_posts": live_current_posts,
+        },
         "data": data,
     }
 
