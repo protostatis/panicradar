@@ -51,7 +51,9 @@ const BullBearChart = () => {
   const [data, setData] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [refreshWarning, setRefreshWarning] = useState(null);
   const [containerWidth, setContainerWidth] = useState(0);
+  const hasLoadedRef = useRef(false);
   const resizeObserverRef = useRef(null);
   const { activeDate, handleMouseMove, handleMouseLeave } = useChartSync();
 
@@ -80,12 +82,18 @@ const BullBearChart = () => {
         if (cancelled || requestId !== sequence) return;
         // Align sparse API rows to explicit UTC dates so missing days stay
         // visible as gaps and the window always ends on today (UTC).
+        hasLoadedRef.current = true;
         setData(fillCalendarWindow(result.data, WINDOW_DAYS));
         setError(null);
+        setRefreshWarning(null);
       } catch (err) {
         if (cancelled || requestId !== sequence) return;
         console.error('Failed to load sentiment data:', err);
-        setError('Failed to load sentiment data');
+        if (hasLoadedRef.current) {
+          setRefreshWarning('Could not refresh sentiment history; showing the last loaded data.');
+        } else {
+          setError('Failed to load sentiment data');
+        }
       } finally {
         if (!cancelled && requestId === sequence) setLoading(false);
       }
@@ -175,6 +183,11 @@ const BullBearChart = () => {
 
   return (
     <div className="radar-panel p-5 sm:p-6">
+      {refreshWarning && (
+        <p className="mb-4 rounded-lg border border-amber-400/30 bg-amber-400/[0.06] px-3 py-2 text-xs text-amber-200" role="status">
+          {refreshWarning}
+        </p>
+      )}
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_210px] lg:gap-0">
         <div className="min-w-0 lg:pr-7">
           <div className="flex flex-wrap items-end justify-between gap-3">

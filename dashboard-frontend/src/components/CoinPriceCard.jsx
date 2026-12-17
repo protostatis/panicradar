@@ -58,6 +58,7 @@ const CoinPriceCard = () => {
   const [coinHistory, setCoinHistory] = useState(null);
   const [loading, setLoading] = useState(true);
   const [warning, setWarning] = useState(null);
+  const [historyFailed, setHistoryFailed] = useState(false);
   const [containerWidth, setContainerWidth] = useState(0);
   const quoteCoinRef = useRef(null);
   const historyCoinRef = useRef(null);
@@ -123,9 +124,11 @@ const CoinPriceCard = () => {
       if (historyResult.status === 'fulfilled') {
         historyCoinRef.current = selectedCoin;
         setCoinHistory(historyResult.value);
+        setHistoryFailed(false);
       } else {
         console.error('Failed to load coin history:', historyResult.reason);
         failures.push('daily price history');
+        setHistoryFailed(true);
         if (historyCoinRef.current === selectedCoin) keptPrevious = true;
         else setCoinHistory(null);
       }
@@ -334,7 +337,7 @@ const CoinPriceCard = () => {
         </>
       ) : (
         <div className="mt-3 flex h-[168px] items-center justify-center rounded-xl border border-dashed border-slate-800/80 px-4 text-center text-sm text-slate-400">
-          {warning
+          {historyFailed
             ? 'Price history unavailable after a failed request; this is not the same as zero observations.'
             : 'No price observations in the last 30 UTC calendar days'}
         </div>

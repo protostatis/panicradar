@@ -171,6 +171,8 @@ const MultiCoinStrip = () => {
       } catch (err) {
         if (!cancelled && requestId === sequence) {
           console.error('Failed to load market strip:', err);
+          // Previously loaded coins remain visible; flag that they are stale.
+          setPartialRefresh(true);
         }
       } finally {
         if (!cancelled && requestId === sequence) setLoading(false);
