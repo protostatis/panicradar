@@ -68,7 +68,9 @@ const BullBearChart = () => {
         setLoading(true);
         const result = await fetchDailySentiment(14);
         if (!cancelled) {
-          setData(result.data || []);
+          // The API window is inclusive of the cutoff date and today, so a
+          // 14-day query can return 15 calendar buckets. Keep the latest 14.
+          setData((result.data || []).slice(-14));
           setError(null);
         }
       } catch (err) {
