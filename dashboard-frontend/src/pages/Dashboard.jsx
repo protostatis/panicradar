@@ -280,7 +280,7 @@ const Dashboard = () => {
               </div>
               <div className="flex items-baseline justify-between gap-4 py-2.5">
                 <dt className="text-slate-500">F&amp;G observed</dt>
-                <dd className="radar-tabular whitespace-nowrap text-right text-xs text-slate-300">
+                <dd className="radar-tabular text-right text-xs text-slate-300">
                   {panicHasData && panicScore.fear_greed_index !== null
                     ? `${panicScore.fear_greed_index}/100${fgAsOf ? ` · ${fgAsOf}` : ''}`
                     : '—'}
@@ -310,9 +310,9 @@ const Dashboard = () => {
 
         <section className="radar-reveal space-y-5 border-t border-slate-800/60 pt-8" style={{ animationDelay: '180ms' }}>
           <DashboardSectionHeader
-            label="The sample"
-            title="What the score is built from"
-            description="Individual scored posts behind the aggregate. A few vivid posts are not a trend; use the score and sample size for the overview."
+            label="Recent posts"
+            title="Recent posts, scored where available"
+            description="A live collection feed separate from the 24-hour Panic Score sample. Scores appear as processing completes; a few vivid posts are not a trend."
           />
           <RecentPostsFeed />
         </section>
