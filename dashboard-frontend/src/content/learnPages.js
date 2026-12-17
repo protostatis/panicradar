@@ -29,9 +29,16 @@ export const learnPages = [
         bullets: [
           'Bearish post share — up to 25 points: the share of scored Reddit posts below -0.10 sentiment.',
           'Shift vs 7-day baseline — up to 25 points: how much more negative today’s average is than the baseline.',
-          'Negative post intensity — up to 20 points: how strongly negative the negative posts are, capped at an average of -0.30.',
+          'Negative post intensity — up to 20 points: how strongly the negative posts are, capped at an average of -0.30.',
           'Market fear context — up to 25 points: lower Fear & Greed readings contribute more points.',
           'Explicit fear language — up to 5 points: posts containing literal fear-phrase triggers.',
+        ],
+      },
+      {
+        heading: 'How the live breakdown shows the split',
+        paragraphs: [
+          'The live breakdown sorts inputs by the points they contribute and separates external market fear from the Reddit sample. A market-led score can therefore sit beside zero bearish Reddit posts: the shares describe where awarded points came from, not independent confirmation.',
+          'Negative post intensity averages every post below zero, while the bearish share counts only posts below -0.10. Some mildly negative posts can add intensity points even when no post crosses the bearish threshold.',
         ],
       },
       {
