@@ -74,6 +74,62 @@ def test_outcome_and_correction_are_events():
     assert len(db.get("decision-1")["outcomes"]) == 2
 
 
+def test_sql_cannot_update_or_delete_ledger_rows(tmp_path):
+    path = str(tmp_path / "ledger.sqlite")
+    db, args = fixture(path)
+    db.publish(**args)
+    db.append_outcome(
+        event_id="first",
+        decision_id="decision-1",
+        recorded_at="2027-01-01T00:00:00Z",
+        prices_start=None,
+        prices_end=None,
+    )
+    decision_before = tuple(db.db.execute("SELECT * FROM published_decisions").fetchone())
+    event_before = tuple(db.db.execute("SELECT * FROM outcome_events").fetchone())
+
+    for sql in (
+        "UPDATE published_decisions SET model_version='rewritten'",
+        "DELETE FROM published_decisions",
+        "UPDATE outcome_events SET reason='rewritten'",
+        "DELETE FROM outcome_events",
+    ):
+        with pytest.raises(Exception, match="immutable|deleted|append-only"):
+            db.db.execute(sql)
+
+    assert tuple(db.db.execute("SELECT * FROM published_decisions").fetchone()) == decision_before
+    assert tuple(db.db.execute("SELECT * FROM outcome_events").fetchone()) == event_before
+    db.close()
+
+
+def test_open_existing_database_installs_immutability_triggers(tmp_path):
+    path = str(tmp_path / "legacy.sqlite")
+    import sqlite3
+
+    legacy = sqlite3.connect(path)
+    legacy.executescript("""
+        CREATE TABLE published_decisions (
+          decision_id TEXT PRIMARY KEY, published_at TEXT NOT NULL, model_version TEXT NOT NULL,
+          run_id TEXT NOT NULL, weights_json TEXT NOT NULL, benchmark_json TEXT NOT NULL,
+          cost_bps REAL NOT NULL, cost_rule TEXT NOT NULL, input_cutoff TEXT NOT NULL,
+          input_identity TEXT NOT NULL, window_start TEXT NOT NULL, window_end TEXT NOT NULL,
+          previous_weights_json TEXT NOT NULL, decision_json TEXT NOT NULL
+        );
+        CREATE TABLE outcome_events (
+          event_id TEXT PRIMARY KEY, decision_id TEXT NOT NULL REFERENCES published_decisions,
+          recorded_at TEXT NOT NULL, status TEXT NOT NULL, payload_json TEXT NOT NULL,
+          reason TEXT NOT NULL
+        );
+    """)
+    legacy.close()
+
+    db, args = fixture(path)
+    assert db.publish(**args)
+    with pytest.raises(Exception, match="immutable"):
+        db.db.execute("UPDATE published_decisions SET model_version='rewritten'")
+    db.close()
+
+
 @pytest.mark.parametrize(
     "change",
     [
