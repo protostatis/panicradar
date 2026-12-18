@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import useSEO from '../hooks/useSEO';
 
 /**
@@ -9,6 +9,17 @@ import useSEO from '../hooks/useSEO';
  * panic-conditioned rules model shown on /portfolio.
  */
 const PortfolioReplay = () => {
+  const location = useLocation();
+  const requested = new URLSearchParams(location.search);
+  const iframeParams = new URLSearchParams({ noguide: '1' });
+  if (['ai', 'ch'].includes(requested.get('policy'))) {
+    iframeParams.set('policy', requested.get('policy'));
+  }
+  if (['mom', 'btc', 'eth'].includes(requested.get('show'))) {
+    iframeParams.set('show', requested.get('show'));
+  }
+  const replaySrc = `/replay/index.html?${iframeParams.toString()}`;
+
   useSEO({
     title: 'Weekly Portfolio Replay (Research Preview)',
     description:
@@ -38,7 +49,7 @@ const PortfolioReplay = () => {
           Algorithm paper ↗
         </a>
         <a
-          href="/replay/index.html?noguide=1"
+          href={replaySrc}
           target="_blank"
           rel="noopener noreferrer"
           className="inline-flex shrink-0 items-center gap-1 text-slate-400 transition-colors hover:text-cyan-300"
@@ -52,7 +63,7 @@ const PortfolioReplay = () => {
       <div className="min-h-0 flex-1">
         <iframe
           title="Crypto Portfolio Replay — weekly walk-forward research replay"
-          src="/replay/index.html?noguide=1"
+          src={replaySrc}
           className="h-full w-full border-0"
         />
       </div>

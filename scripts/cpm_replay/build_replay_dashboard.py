@@ -7,6 +7,8 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from build_portfolio_models import build_catalog_from_path
+
 HERE = Path(__file__).resolve().parent
 DATASETS_DIR = HERE / "datasets"
 REPO_ROOT = HERE.parent.parent
@@ -270,6 +272,10 @@ args.html_out.parent.mkdir(parents=True, exist_ok=True)
 payload = json.dumps(DATA, separators=(",", ":"))
 with open(args.json_out, "w") as f:
     json.dump(DATA, f, separators=(",", ":"))
+catalog_path = args.html_out.parent / "portfolio_models.json"
+catalog = build_catalog_from_path(args.json_out)
+catalog_path.write_text(json.dumps(catalog, indent=2, ensure_ascii=False, allow_nan=False) + "\n")
+print("wrote portfolio model catalog ->", catalog_path)
 
 tpl = (HERE / "replay_template.html").read_text()
 html = tpl.replace("__DATA__", payload)
