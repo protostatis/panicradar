@@ -15,7 +15,7 @@ panic-rule dashboard at `/portfolio` and a separate research replay at
 
 - M1 historical model dashboard: PR #138 (replay-backed artifact and `/portfolio` UI).
 - M2 private weekly inference scaffold: PR #141 (inactive until provider/checkpoint/activation gates are met).
-- M3 recorded diagnostics artifact and panel seam: PR #140 (panel integration pending).
+- M3 recorded diagnostics artifact and panel: PR #140, with latest-date panel integration mounted on `/portfolio`; input snapshots/cutoffs and historical date selection remain pending M2/M3 work.
 - M4 immutable forward ledger foundation: PR #139 (no publisher/API/production integration yet).
 
 ## M1 — Drive the dashboard from replay artifacts · Next

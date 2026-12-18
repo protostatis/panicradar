@@ -10,6 +10,11 @@ SPEC = importlib.util.spec_from_file_location(
 )
 mod = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(mod)
+BUNDLE_SPEC = importlib.util.spec_from_file_location(
+    "bundle", ROOT / "scripts/cpm_replay/build_portfolio_diagnostics.py"
+)
+bundle_mod = importlib.util.module_from_spec(BUNDLE_SPEC)
+BUNDLE_SPEC.loader.exec_module(bundle_mod)
 
 
 class DiagnosticsTest(unittest.TestCase):
@@ -70,6 +75,35 @@ class DiagnosticsTest(unittest.TestCase):
             path.write_text("{")
             with self.assertRaises(json.JSONDecodeError):
                 mod.build(path, "ppo_macro_wf_early", "2026-01-08")
+
+
+    def test_latest_diagnostics_bundle_is_reproducible(self):
+        bundle = bundle_mod.build_bundle()
+        public = json.loads(
+            (ROOT / "dashboard-frontend/public/replay/portfolio_diagnostics.json").read_text()
+        )
+        self.assertEqual(bundle, public)
+        self.assertEqual(bundle["schema"], "panicradar.portfolio_diagnostics_bundle.v1")
+        self.assertEqual(bundle["as_of"], "2026-12-17")
+        self.assertEqual(set(bundle["models"]), {"adaptive_core", "macro_allocator"})
+        self.assertEqual(
+            bundle["models"]["adaptive_core"]["identity"]["model"], "adaptive_core"
+        )
+        self.assertEqual(
+            bundle["models"]["macro_allocator"]["identity"]["model"], "ppo_macro_wf_early"
+        )
+        for item in bundle["models"].values():
+            self.assertEqual(item["identity"]["decision_date"], bundle["as_of"])
+        with self.assertRaises(ValueError):
+            bundle_mod.build_bundle(date="1900-01-01")
+
+    def test_portfolio_dashboard_mounts_bound_diagnostics(self):
+        page = (ROOT / "dashboard-frontend/src/pages/ModelPortfolio.jsx").read_text()
+        self.assertIn("RecordedDiagnosticsPanel", page)
+        self.assertIn("/replay/portfolio_diagnostics.json", page)
+        self.assertIn("parseDiagnosticsBundle", page)
+        self.assertIn("diagnosticsForModel", page)
+        self.assertIn("candidate.provenance.source === selectedModel.source", page)
 
 
 if __name__ == "__main__":

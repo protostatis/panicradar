@@ -5,6 +5,8 @@
  */
 
 export const DIAGNOSTICS_SCHEMA = 'panicradar.recorded-diagnostics.v1';
+export const DIAGNOSTICS_BUNDLE_SCHEMA = 'panicradar.portfolio_diagnostics_bundle.v1';
+const BUNDLE_MODELS = { adaptive_core: 'adaptive_core', macro_allocator: 'ppo_macro_wf_early' };
 export const DIAGNOSTIC_ASSETS = ['BTC', 'ETH', 'USD'];
 export const DIAGNOSTIC_MODELS = {
   ppo_macro_wf_early: 'Macro Allocator',
@@ -120,4 +122,30 @@ export const diagnosticStatusLabel = (section) => {
   if (section.status === 'recorded') return 'Recorded';
   if (section.status === 'partial') return 'Partial evidence';
   return 'Unavailable';
+};
+
+export const parseDiagnosticsBundle = (raw) => {
+  if (!isObject(raw) || raw.schema !== DIAGNOSTICS_BUNDLE_SCHEMA) return null;
+  if (!isDate(raw.as_of) || !isObject(raw.models)) return null;
+  const models = {};
+  for (const [slot, expectedModel] of Object.entries(BUNDLE_MODELS)) {
+    const parsed = parseRecordedDiagnostics(raw.models[slot]);
+    if (
+      !parsed ||
+      parsed.identity.model !== expectedModel ||
+      parsed.identity.decision_date !== raw.as_of
+    ) {
+      return null;
+    }
+    models[slot] = parsed;
+  }
+  return { ...raw, models };
+};
+
+export const diagnosticsForModel = (bundle, modelId, decisionDate) => {
+  if (!isObject(bundle?.models) || !hasOwn(bundle.models, modelId)) return null;
+  const diagnostics = bundle.models[modelId];
+  if (diagnostics.identity.decision_date !== decisionDate) return null;
+  if (bundle.as_of !== decisionDate) return null;
+  return diagnostics;
 };

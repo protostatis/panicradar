@@ -93,7 +93,7 @@ def build(source: Path, model: str, date: str):
         {
             "status": "recorded",
             "assets": {
-                asset: current - previous
+                asset: round(current - previous, 6)
                 for asset, current, previous in zip(ASSETS, target_weights, prior_weights)
             },
             "definition": "target weight at this frame minus prior frame; not a causal explanation",
@@ -130,10 +130,10 @@ def build(source: Path, model: str, date: str):
             "missing_seed_ids": missing_ids,
             "per_asset": {
                 asset: {
-                    "min": min(values),
-                    "max": max(values),
-                    "range": max(values) - min(values),
-                    "mean": sum(values) / len(values),
+                    "min": round(min(values), 6),
+                    "max": round(max(values), 6),
+                    "range": round(max(values) - min(values), 6),
+                    "mean": round(sum(values) / len(values), 6),
                 }
                 for asset, values in per_asset.items()
             },

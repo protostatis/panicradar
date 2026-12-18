@@ -12,7 +12,9 @@ import {
   YAxis,
 } from 'recharts';
 import { Kicker, Panel, SectionHeader, ToneBadge } from '../components/ui';
+import RecordedDiagnosticsPanel from '../components/portfolio/RecordedDiagnosticsPanel';
 import useSEO from '../hooks/useSEO';
+import { diagnosticsForModel, parseDiagnosticsBundle } from '../utils/recordedDiagnostics';
 import {
   buildComparisonSeries,
   computeSeriesStats,
@@ -28,6 +30,7 @@ import {
 } from '../utils/portfolioModels';
 
 const MODEL_ORDER = ['macro_allocator', 'adaptive_core'];
+const PORTFOLIO_DIAGNOSTICS_URL = '/replay/portfolio_diagnostics.json';
 const ASSET_COLORS = ['#fb923c', '#818cf8', '#64748b'];
 const MODEL_COLORS = { macro_allocator: '#f472b6', adaptive_core: '#22c55e' };
 
@@ -625,6 +628,7 @@ export default function ModelPortfolio() {
   });
   const [catalog, setCatalog] = useState(null);
   const [loadFailed, setLoadFailed] = useState(false);
+  const [diagnosticsBundle, setDiagnosticsBundle] = useState(null);
   const [modelId, setModelId] = useState('macro_allocator');
   const [windowKey, setWindowKey] = useState('full');
 
@@ -644,6 +648,27 @@ export default function ModelPortfolio() {
       .catch((error) => {
         if (error?.name === 'AbortError') return;
         if (active) setLoadFailed(true);
+      });
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    const controller = new AbortController();
+    fetch(PORTFOLIO_DIAGNOSTICS_URL, { signal: controller.signal })
+      .then((response) => {
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        return response.json();
+      })
+      .then((raw) => {
+        const parsed = parseDiagnosticsBundle(raw);
+        if (parsed && active) setDiagnosticsBundle(parsed);
+      })
+      .catch((error) => {
+        if (error?.name === 'AbortError') return;
       });
     return () => {
       active = false;
@@ -821,6 +846,19 @@ export default function ModelPortfolio() {
                 />
                 <AllocationHistorySection model={selectedModel} />
                 <ChangesSection model={selectedModel} />
+                <RecordedDiagnosticsPanel
+                  diagnostics={(() => {
+                    const latestDate = selectedModel.frames.at(-1).date;
+                    const candidate = diagnosticsForModel(
+                      diagnosticsBundle,
+                      selectedModel.id,
+                      latestDate,
+                    );
+                    return candidate && candidate.provenance.source === selectedModel.source
+                      ? candidate
+                      : null;
+                  })()}
+                />
                 <ProvenanceSection
                   catalog={catalog}
                   model={selectedModel}
