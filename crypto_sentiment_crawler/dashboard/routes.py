@@ -2,6 +2,7 @@
 
 import json
 import os
+import sqlite3
 import threading
 import time
 from datetime import datetime, timedelta, timezone
@@ -74,6 +75,67 @@ _HISTORY_EXPLORER_CACHE_TTL_SECONDS = 60.0
 _HISTORY_EXPLORER_CACHE_MAX_ENTRIES = 32
 _HISTORY_EXPLORER_CACHE_LOCK = threading.Lock()
 _history_explorer_cache: dict[tuple[str, int, str], tuple[float, dict]] = {}
+
+
+@router.get("/portfolio/forward")
+def get_forward_portfolio():
+    """Expose published forward-paper records without opening a writable DB."""
+    response = {
+        "status": "unavailable",
+        "source": "forward_paper",
+        "research_status": "paper_only",
+        "disclaimer": "Forward paper results only; not investment advice. No records exist until real publication.",
+        "summary": {"decisions": 0, "pending": 0, "unavailable": 0, "realized": 0},
+        "decisions": [],
+    }
+    path = os.environ.get("PANICRADAR_FORWARD_LEDGER_PATH")
+    if not path or not Path(path).is_file():
+        return response
+    try:
+        uri = Path(path).resolve().as_uri() + "?mode=ro"
+        conn = sqlite3.connect(uri, uri=True, timeout=2)
+        conn.row_factory = sqlite3.Row
+        try:
+            rows = conn.execute("SELECT * FROM published_decisions ORDER BY rowid").fetchall()
+            decisions = []
+            for row in rows:
+                item = dict(row)
+                item.pop("decision_json", None)
+                for column, key in (
+                    ("weights_json", "weights"),
+                    ("benchmark_json", "benchmark"),
+                    ("previous_weights_json", "previous_weights"),
+                ):
+                    item[key] = json.loads(item.pop(column))
+                events = conn.execute(
+                    "SELECT * FROM outcome_events WHERE decision_id=? ORDER BY rowid",
+                    (item["decision_id"],),
+                ).fetchall()
+                item["outcomes"] = []
+                for event in events:
+                    outcome = dict(event)
+                    outcome["payload"] = json.loads(outcome.pop("payload_json"))
+                    item["outcomes"].append(outcome)
+                item["status"] = item["outcomes"][-1]["status"] if item["outcomes"] else "pending"
+                item["current_outcome"] = (
+                    item["outcomes"][-1]["payload"] if item["outcomes"] else None
+                )
+                decisions.append(item)
+            counts = {
+                name: sum(d["status"] == name for d in decisions)
+                for name in ("pending", "unavailable", "realized")
+            }
+            response.update(
+                status="empty" if not decisions else "available",
+                summary={"decisions": len(decisions), **counts},
+                decisions=decisions,
+            )
+        finally:
+            conn.close()
+    except (sqlite3.Error, ValueError, TypeError, KeyError):
+        # Keep storage details and paths out of the public response.
+        return response
+    return response
 
 
 def get_sentiment_state(score: float) -> str:
