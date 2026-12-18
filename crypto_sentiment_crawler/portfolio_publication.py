@@ -34,7 +34,7 @@ def _weights(value: object, label: str) -> dict[str, float]:
         if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v) or v < 0:
             raise LedgerError(f"{label} must contain finite nonnegative weights")
         out[asset] = float(v)
-    if abs(sum(out.values()) - 1) > 1e-6:
+    if abs(sum(out.values()) - 1) > 1e-8:
         raise LedgerError(f"{label} weights must sum to one")
     return out
 

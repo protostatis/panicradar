@@ -79,3 +79,16 @@ def test_default_id_stable_and_conflicts_on_changed_publication(tmp_path):
             publish(ledger, changed)
     finally:
         ledger.close()
+
+
+def test_weight_tolerance_matches_ledger(tmp_path):
+    ledger = ForwardLedger(tmp_path / "ledger.sqlite")
+    try:
+        snapshot = snap()
+        snapshot["weights"] = {"BTC": 0.4, "ETH": 0.3, "USD": 0.3000005}
+        with pytest.raises(LedgerError):
+            publish(ledger, snapshot)
+        snapshot["weights"] = {"BTC": 0.4, "ETH": 0.3, "USD": 0.3}
+        assert publish(ledger, snapshot)
+    finally:
+        ledger.close()
