@@ -136,3 +136,36 @@ def test_list_decisions_and_rejects_bad_prices_and_dates():
             prices_start=None,
             prices_end=None,
         )
+
+
+def test_identical_outcome_retry_is_idempotent_and_event_id_conflicts_are_rejected():
+    db, args = fixture()
+    db.publish(**args)
+    prices_start = {"BTC": 100, "ETH": 100, "USD": 1}
+    prices_end = {"BTC": 110, "ETH": 90, "USD": 1}
+    first = db.append_outcome(
+        event_id="retryable",
+        decision_id="decision-1",
+        recorded_at="2027-01-02T00:00:00Z",
+        prices_start=prices_start,
+        prices_end=prices_end,
+    )
+    assert first is True
+    assert db.append_outcome(
+        event_id="retryable",
+        decision_id="decision-1",
+        recorded_at="2027-01-02T00:00:00Z",
+        prices_start=prices_start,
+        prices_end=prices_end,
+    ) is False
+
+    second = {**args, "decision_id": "decision-2", "run_id": "run-2"}
+    db.publish(**second)
+    with pytest.raises(LedgerError):
+        db.append_outcome(
+            event_id="retryable",
+            decision_id="decision-2",
+            recorded_at="2027-01-02T00:00:00Z",
+            prices_start=prices_start,
+            prices_end=prices_end,
+        )

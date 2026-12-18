@@ -185,8 +185,6 @@ class ForwardLedger:
         prior = self.db.execute(
             "SELECT 1 FROM outcome_events WHERE decision_id=?", (decision_id,)
         ).fetchone()
-        if prior and not correction:
-            raise LedgerError("subsequent outcome requires correction=True")
         payload: dict[str, Any] = {}
         status = "unavailable"
         if prices_start is not None and prices_end is not None:
@@ -225,12 +223,17 @@ class ForwardLedger:
         encoded = _json(payload)
         with self.db:
             existing = self.db.execute(
-                "SELECT payload_json,status FROM outcome_events WHERE event_id=?", (event_id,)
+                "SELECT decision_id,recorded_at,status,payload_json,reason "
+                "FROM outcome_events WHERE event_id=?",
+                (event_id,),
             ).fetchone()
             if existing:
-                if existing[0] == encoded and existing[1] == status:
+                expected = (decision_id, rec.isoformat(), status, encoded, reason)
+                if tuple(existing) == expected:
                     return False
                 raise LedgerError("event ID already used with different content")
+            if prior and not correction:
+                raise LedgerError("subsequent outcome requires correction=True")
             self.db.execute(
                 "INSERT INTO outcome_events VALUES (?,?,?,?,?,?)",
                 (event_id, decision_id, rec.isoformat(), status, encoded, reason),
