@@ -23,7 +23,7 @@ from typing import Callable, Protocol
 ASSETS = ("BTC", "ETH", "USD")
 MODEL = "ppo_macro_wf_early"
 VARIANT = "early_yearly_walkforward_macro"
-ROUND_TOLERANCE = 1e-6
+ROUND_TOLERANCE = 1e-8
 FRESHNESS_DAYS = 9
 PRIVATE_RUN_ENV = "PANICRADAR_PRIVATE_RUN"
 LOGGER = logging.getLogger(__name__)
@@ -35,6 +35,28 @@ class InputUnavailableError(RuntimeError):
 
 class ModelUnavailableError(RuntimeError):
     """No approved model/checkpoint is available for inference."""
+
+
+@dataclass(frozen=True)
+class RunPolicy:
+    max_input_age_days: int = 14
+    require_pit_audit: bool = False
+    approved_versions: frozenset[str] | set[str] | None = None
+
+    def __post_init__(self) -> None:
+        if (
+            isinstance(self.max_input_age_days, bool)
+            or not isinstance(self.max_input_age_days, int)
+            or self.max_input_age_days < 0
+        ):
+            raise ValueError("max_input_age_days must be a nonnegative integer")
+        if not isinstance(self.require_pit_audit, bool):
+            raise ValueError("require_pit_audit must be a boolean")
+        if self.approved_versions is not None and (
+            not self.approved_versions
+            or any(not isinstance(v, str) or not v.strip() for v in self.approved_versions)
+        ):
+            raise ValueError("approved_versions must be a nonempty set of version strings")
 
 
 @dataclass(frozen=True)
@@ -90,6 +112,8 @@ def validate(snapshot: dict, cutoff: datetime) -> None:
         raise ValueError("unexpected model or variant")
     if snapshot.get("decision_date") != cutoff_utc.date().isoformat():
         raise ValueError("decision date does not match UTC cutoff")
+    if _parse_utc(snapshot.get("cutoff"), "cutoff") != cutoff_utc:
+        raise ValueError("snapshot cutoff does not match UTC cutoff")
     if snapshot.get("assets") != list(ASSETS):
         raise ValueError("assets must be the exact ordered universe BTC, ETH, USD")
     weights = snapshot.get("weights")
@@ -191,9 +215,25 @@ class SnapshotStore:
             ).fetchone()
             if existing:
                 if existing[0] != body:
-                    raise ValueError("run id collision with different snapshot")
+                    try:
+                        stored = json.loads(existing[0])
+                    except json.JSONDecodeError:
+                        stored = None
+                    legacy = dict(snapshot)
+                    legacy.pop("cutoff", None)
+                    if not (
+                        isinstance(stored, dict)
+                        and "cutoff" not in stored
+                        and stored == legacy
+                    ):
+                        raise ValueError("run id collision with different snapshot")
                 conn.rollback()
                 return False
+            same_cutoff = conn.execute(
+                "SELECT body FROM snapshots WHERE cutoff=?", (snapshot["decision_date"],)
+            ).fetchone()
+            if same_cutoff:
+                raise ValueError("same cutoff already has a different snapshot")
             current = conn.execute(
                 "SELECT s.cutoff FROM current_snapshot c "
                 "JOIN snapshots s USING(run_id) WHERE c.singleton=1"
@@ -282,18 +322,29 @@ class SnapshotStore:
         return {"status": snapshot["visibility_status"], "snapshot": snapshot}
 
 
-def materialize(provider: Provider, model: Model, store: SnapshotStore, now: datetime) -> dict:
+def materialize(
+    provider: Provider, model: Model, store: SnapshotStore, now: datetime,
+    policy: RunPolicy | None = None,
+) -> dict:
     """Run one cutoff; failed inputs/model preserve the last valid publication."""
     if os.environ.get(PRIVATE_RUN_ENV) != "1":
         raise PermissionError(
             f"private scheduled run disabled; set {PRIVATE_RUN_ENV}=1 explicitly"
         )
     cutoff = utc_cutoff(now)
+    policy = policy or RunPolicy()
     inputs = provider.load_as_of(cutoff)
     available = _parse_utc(inputs.available_at, "input available_at")
     captured = _parse_utc(inputs.captured_at, "input captured_at")
     if available > cutoff or captured > cutoff:
         raise InputUnavailableError("actual input availability/capture is later than cutoff")
+    oldest = cutoff - timedelta(days=policy.max_input_age_days)
+    if available < oldest or captured < oldest:
+        raise InputUnavailableError("input availability/capture exceeds maximum age")
+    if policy.require_pit_audit and inputs.audit_status != "pit-audited":
+        raise InputUnavailableError("input audit_status must be 'pit-audited'")
+    if policy.approved_versions is not None and model.version not in policy.approved_versions:
+        raise ModelUnavailableError("model version is not approved by run policy")
     weights = model.infer(inputs)
     costs = model.costs
     _validate_costs(costs, "model.costs")
@@ -308,6 +359,7 @@ def materialize(provider: Provider, model: Model, store: SnapshotStore, now: dat
     snapshot = {
         "run_id": run_id,
         "decision_date": cutoff.date().isoformat(),
+        "cutoff": cutoff.isoformat(),
         "assets": list(ASSETS),
         "weights": weights,
         "model": MODEL,
@@ -331,11 +383,12 @@ def run_once(
     store: SnapshotStore,
     now: datetime,
     alert: Callable[[datetime, Exception], None] | None = None,
+    policy: RunPolicy | None = None,
 ) -> dict:
     """Materialize one weekly run, record failures, and alert the operator."""
     cutoff = utc_cutoff(now)
     try:
-        snapshot = materialize(provider, model, store, now)
+        snapshot = materialize(provider, model, store, now, policy)
     except Exception as exc:  # noqa: BLE001 - recorded job failure boundary
         try:
             store.record_event(cutoff, "failed", str(exc), now)

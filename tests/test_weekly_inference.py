@@ -9,6 +9,8 @@ from scripts.cpm_replay.weekly_inference import (
     VARIANT,
     Inputs,
     InputUnavailableError,
+    ModelUnavailableError,
+    RunPolicy,
     SnapshotStore,
     materialize,
     run_once,
@@ -48,6 +50,7 @@ def _snapshot(cutoff, **overrides):
         "model": MODEL,
         "variant": VARIANT,
         "decision_date": cutoff.date().isoformat(),
+        "cutoff": cutoff.isoformat(),
         "assets": list(ASSETS),
         "weights": dict(zip(ASSETS, (0.4, 0.3, 0.3))),
         "model_version": "test-v1",
@@ -190,6 +193,34 @@ def test_run_id_collision_and_identical_retry(tmp_path, monkeypatch):
         store.publish({**snapshot, "weights": {"BTC": 0.5, "ETH": 0.3, "USD": 0.2}})
 
 
+def test_same_cutoff_conflict_is_rejected(tmp_path, monkeypatch):
+    monkeypatch.setenv("PANICRADAR_PRIVATE_RUN", "1")
+    store = SnapshotStore(tmp_path / "state.sqlite")
+    snapshot = materialize(FakeProvider(), FakeModel(), store, NOW)
+    with pytest.raises(ValueError, match="same cutoff"):
+        store.publish({**snapshot, "run_id": "other", "model_version": "test-v2"})
+    assert store.current(NOW)["run_id"] == snapshot["run_id"]
+
+
+def test_run_policy_gates_inputs_and_model(tmp_path, monkeypatch):
+    monkeypatch.setenv("PANICRADAR_PRIVATE_RUN", "1")
+    store = SnapshotStore(tmp_path / "state.sqlite")
+    old = FakeProvider(available_at="2026-05-31T00:00:00+00:00")
+    with pytest.raises(InputUnavailableError, match="maximum age"):
+        materialize(old, FakeModel(), store, NOW)
+    with pytest.raises(InputUnavailableError, match="pit-audited"):
+        materialize(FakeProvider(), FakeModel(), store, NOW, RunPolicy(require_pit_audit=True))
+    with pytest.raises(ModelUnavailableError, match="not approved"):
+        materialize(FakeProvider(), FakeModel(), store, NOW, RunPolicy(approved_versions={"yes"}))
+
+
+def test_run_policy_validation():
+    with pytest.raises(ValueError):
+        RunPolicy(max_input_age_days=-1)
+    with pytest.raises(ValueError):
+        RunPolicy(approved_versions=set())
+
+
 def test_concurrent_identical_publish_is_atomic(tmp_path, monkeypatch):
     monkeypatch.setenv("PANICRADAR_PRIVATE_RUN", "1")
     snapshot = materialize(
@@ -230,3 +261,36 @@ def test_older_failure_does_not_mark_newer_snapshot_stale(tmp_path, monkeypatch)
     failed = run_once(late_old, FakeModel(), store, older_now)
     assert failed["status"] == "failed"
     assert store.status(newer_now)["status"] == "available"
+
+
+def test_legacy_snapshot_without_cutoff_retries_idempotently(tmp_path, monkeypatch):
+    monkeypatch.setenv("PANICRADAR_PRIVATE_RUN", "1")
+    store = SnapshotStore(tmp_path / "state.sqlite")
+    snapshot = materialize(FakeProvider(), FakeModel(), store, NOW)
+    legacy = {key: value for key, value in snapshot.items() if key != "cutoff"}
+    legacy_store = SnapshotStore(tmp_path / "legacy.sqlite")
+    assert legacy_store.publish(legacy)
+    assert legacy_store.publish(snapshot) is False
+    assert legacy_store.current(NOW)["run_id"] == snapshot["run_id"]
+    # A substantive change to the same run ID is still rejected.
+    with pytest.raises(ValueError, match="collision"):
+        legacy_store.publish({**snapshot, "weights": {"BTC": 0.5, "ETH": 0.3, "USD": 0.2}})
+
+
+def test_run_once_forwards_policy_and_records_failure(tmp_path, monkeypatch):
+    monkeypatch.setenv("PANICRADAR_PRIVATE_RUN", "1")
+    store = SnapshotStore(tmp_path / "state.sqlite")
+    alerts = []
+    result = run_once(
+        FakeProvider(),
+        FakeModel(),
+        store,
+        NOW,
+        alert=lambda cutoff, error: alerts.append(error),
+        policy=RunPolicy(require_pit_audit=True, approved_versions={"approved-v1"}),
+    )
+    assert result["status"] == "failed"
+    assert len(alerts) == 1
+    assert "pit-audited" in result["error"]
+    assert store.status(NOW)["status"] == "unavailable"
+    assert [event["status"] for event in store.events()] == ["failed"]
