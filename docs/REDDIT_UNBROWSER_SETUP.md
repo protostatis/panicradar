@@ -109,6 +109,7 @@ repo_path, plist_dir, log_dir = map(Path, sys.argv[1:])
 for name in (
     "ai.panicradar.reddit-cookie-solver.plist",
     "ai.panicradar.reddit-cookie-tunnel.plist",
+    "ai.panicradar.reddit-cookie-health.plist",
 ):
     source = repo_path / "deploy" / "launchd" / name
     target = plist_dir / name
@@ -119,18 +120,29 @@ for name in (
     )
 PY
 
-for label in reddit-cookie-solver reddit-cookie-tunnel; do
+for label in reddit-cookie-solver reddit-cookie-tunnel reddit-cookie-health; do
   launchctl bootout "gui/$(id -u)/ai.panicradar.$label" 2>/dev/null || true
   launchctl bootstrap "gui/$(id -u)" "$PLIST_DIR/ai.panicradar.$label.plist"
 done
 ```
 
-Verify both agents after installation:
+Verify all three agents after installation:
 
 ```bash
 launchctl print "gui/$(id -u)/ai.panicradar.reddit-cookie-solver"
 launchctl print "gui/$(id -u)/ai.panicradar.reddit-cookie-tunnel"
+launchctl print "gui/$(id -u)/ai.panicradar.reddit-cookie-health"
 ```
+
+`ai.panicradar.reddit-cookie-health` runs `scripts/check_cookie_tunnel.sh`
+every five minutes. In addition to tunnel/socket/token health it performs an
+authenticated `/solve` probe at most once per hour (`SOLVE_PROBE_INTERVAL`) so
+an expired or logged-out dedicated Chrome profile raises a macOS notification
+instead of silently returning 502 until a crawl happens to need cookies. On
+EC2, `deploy/ensure-reddit-transport.sh` runs from cron every five minutes to
+restore Unbrowser fetching once the socket canary passes again, and
+`deploy/alert-pipeline-health.sh` emails on `/api/ops/health` transitions
+(including stale Reddit sentiment / missing panic-score data).
 
 The tunnel entrypoint ensures its fixed EC2 socket directory exists and removes
 only the fixed stale socket before each supervised reconnect, so a prior unclean

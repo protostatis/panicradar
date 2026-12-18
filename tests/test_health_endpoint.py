@@ -22,6 +22,26 @@ def _ts(minutes_ago: int = 0) -> str:
     return (datetime.now(timezone.utc) - timedelta(minutes=minutes_ago)).isoformat()
 
 
+def _insert_sentiment(
+    conn: sqlite3.Connection,
+    source: str = "reddit_crypto",
+    minutes_ago: int = 1,
+    raw_minutes_ago: int | None = None,
+    score: float = 0.5,
+) -> int:
+    """Insert a raw row and a linked user_sentiment_scores row."""
+    raw_id = conn.execute(
+        "INSERT INTO sentiment_raw (source, timestamp, raw_data) VALUES (?, ?, '{}')",
+        (source, _ts(minutes_ago if raw_minutes_ago is None else raw_minutes_ago)),
+    ).lastrowid
+    conn.execute(
+        "INSERT INTO user_sentiment_scores (raw_id, timestamp, final_score) "
+        "VALUES (?, ?, ?)",
+        (raw_id, _ts(minutes_ago), score),
+    )
+    return raw_id
+
+
 @pytest.fixture
 def temp_db(tmp_path: Path) -> str:
     """Create a temporary database with required tables."""
@@ -109,16 +129,8 @@ class TestHealthEndpoint:
             "INSERT INTO price_data (timestamp, coin, price_usd) VALUES (?, 'BTC', 50000)",
             (_ts(2),),
         )
-        # Recent sentiment scores (1 min ago)
-        conn.execute(
-            "INSERT INTO user_sentiment_scores (timestamp, final_score) VALUES (?, 0.5)",
-            (_ts(1),),
-        )
-        # Active source in last 24h
-        conn.execute(
-            "INSERT INTO sentiment_raw (source, timestamp, raw_data) VALUES ('reddit_crypto', ?, '{}')",
-            (_ts(5),),
-        )
+        # Recent Reddit sentiment score (1 min ago) linked to an active source
+        _insert_sentiment(conn, "reddit_crypto", 1)
         conn.commit()
         conn.close()
 
@@ -128,6 +140,7 @@ class TestHealthEndpoint:
         assert data["status"] == "healthy"
         assert data["checks"]["price_freshness"]["status"] == "ok"
         assert data["checks"]["sentiment_freshness"]["status"] == "ok"
+        assert data["checks"]["reddit_sentiment_freshness"]["status"] == "ok"
         assert data["checks"]["belief_update"]["status"] == "ok"
         assert data["checks"]["active_sources"]["status"] == "ok"
         assert data["checks"]["active_sources"]["count"] == 1
@@ -148,14 +161,7 @@ class TestHealthEndpoint:
             (_ts(15),),
         )
         # Fresh sentiment
-        conn.execute(
-            "INSERT INTO user_sentiment_scores (timestamp, final_score) VALUES (?, 0.5)",
-            (_ts(1),),
-        )
-        conn.execute(
-            "INSERT INTO sentiment_raw (source, timestamp, raw_data) VALUES ('reddit_crypto', ?, '{}')",
-            (_ts(5),),
-        )
+        _insert_sentiment(conn, "reddit_crypto", 1)
         conn.commit()
         conn.close()
 
@@ -184,14 +190,7 @@ class TestHealthEndpoint:
             (_ts(45),),
         )
         # Fresh everything else
-        conn.execute(
-            "INSERT INTO user_sentiment_scores (timestamp, final_score) VALUES (?, 0.5)",
-            (_ts(1),),
-        )
-        conn.execute(
-            "INSERT INTO sentiment_raw (source, timestamp, raw_data) VALUES ('reddit_crypto', ?, '{}')",
-            (_ts(5),),
-        )
+        _insert_sentiment(conn, "reddit_crypto", 1)
         conn.commit()
         conn.close()
 
@@ -217,14 +216,7 @@ class TestHealthEndpoint:
             "INSERT INTO price_data (timestamp, coin, price_usd) VALUES (?, 'BTC', 50000)",
             (_ts(2),),
         )
-        conn.execute(
-            "INSERT INTO user_sentiment_scores (timestamp, final_score) VALUES (?, 0.5)",
-            (_ts(1),),
-        )
-        conn.execute(
-            "INSERT INTO sentiment_raw (source, timestamp, raw_data) VALUES ('reddit_crypto', ?, '{}')",
-            (_ts(5),),
-        )
+        _insert_sentiment(conn, "reddit_crypto", 1)
         conn.commit()
         conn.close()
 
@@ -248,11 +240,9 @@ class TestHealthEndpoint:
             "INSERT INTO price_data (timestamp, coin, price_usd) VALUES (?, 'BTC', 50000)",
             (_ts(2),),
         )
-        conn.execute(
-            "INSERT INTO user_sentiment_scores (timestamp, final_score) VALUES (?, 0.5)",
-            (_ts(1),),
-        )
-        # No sources inserted
+        # Scored Reddit sentiment is fresh, but its raw post is older than 24h,
+        # so no source is active in the active_sources window.
+        _insert_sentiment(conn, "reddit_crypto", 1, raw_minutes_ago=25 * 60)
         conn.commit()
         conn.close()
 
@@ -260,8 +250,64 @@ class TestHealthEndpoint:
         assert resp.status_code == 200
         data = resp.json()
         assert data["status"] == "degraded"
+        assert data["checks"]["reddit_sentiment_freshness"]["status"] == "ok"
         assert data["checks"]["active_sources"]["status"] == "degraded"
         assert data["checks"]["active_sources"]["count"] == 0
+
+    def test_stale_reddit_sentiment_despite_fresh_other_sentiment(
+        self, temp_db, temp_state, monkeypatch
+    ):
+        """Fresh non-Reddit sentiment must not mask a broken panic-score feed."""
+        monkeypatch.setattr(
+            "crypto_sentiment_crawler.dashboard.routes.DB_PATH", temp_db
+        )
+        monkeypatch.setattr(
+            "crypto_sentiment_crawler.dashboard.routes.STATE_PATH", temp_state
+        )
+
+        conn = sqlite3.connect(temp_db)
+        conn.execute(
+            "INSERT INTO price_data (timestamp, coin, price_usd) VALUES (?, 'BTC', 50000)",
+            (_ts(2),),
+        )
+        _insert_sentiment(conn, "stocktwits_btc", 1)
+        _insert_sentiment(conn, "reddit_crypto", 7 * 60)
+        conn.commit()
+        conn.close()
+
+        resp = client.get("/api/ops/health")
+        assert resp.status_code == 503
+        detail = resp.json()["detail"]
+        assert detail["status"] == "unhealthy"
+        assert detail["checks"]["sentiment_freshness"]["status"] == "ok"
+        assert detail["checks"]["reddit_sentiment_freshness"]["status"] == "critical"
+
+    def test_missing_reddit_sentiment_returns_unhealthy(
+        self, temp_db, temp_state, monkeypatch
+    ):
+        """No joined Reddit score rows means the 24h panic score has no data."""
+        monkeypatch.setattr(
+            "crypto_sentiment_crawler.dashboard.routes.DB_PATH", temp_db
+        )
+        monkeypatch.setattr(
+            "crypto_sentiment_crawler.dashboard.routes.STATE_PATH", temp_state
+        )
+
+        conn = sqlite3.connect(temp_db)
+        conn.execute(
+            "INSERT INTO price_data (timestamp, coin, price_usd) VALUES (?, 'BTC', 50000)",
+            (_ts(2),),
+        )
+        _insert_sentiment(conn, "stocktwits_btc", 1)
+        conn.commit()
+        conn.close()
+
+        resp = client.get("/api/ops/health")
+        assert resp.status_code == 503
+        detail = resp.json()["detail"]
+        assert detail["status"] == "unhealthy"
+        assert detail["checks"]["reddit_sentiment_freshness"]["status"] == "critical"
+        assert detail["checks"]["reddit_sentiment_freshness"]["age_seconds"] is None
 
     def test_empty_database_returns_unhealthy(self, temp_db, temp_state, monkeypatch):
         """Empty database → unhealthy → 503."""
