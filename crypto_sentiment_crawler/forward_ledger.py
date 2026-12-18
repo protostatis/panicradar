@@ -40,7 +40,7 @@ class ForwardLedger:
     """SQLite persistent ledger. Use a file path for durable multi-process storage."""
 
     def __init__(self, path: str | Path = ":memory:") -> None:
-        self.db = sqlite3.connect(str(path), timeout=30, isolation_level="IMMEDIATE")
+        self.db = sqlite3.connect(str(path), timeout=30, isolation_level=None)
         self.db.row_factory = sqlite3.Row
         self.db.execute("PRAGMA foreign_keys=ON")
         self.db.execute("PRAGMA journal_mode=WAL")
@@ -130,36 +130,45 @@ class ForwardLedger:
             previous_weights_json=_json(previous),
         )
         canonical = _json(data)
+        self.db.execute("BEGIN IMMEDIATE")
         try:
-            with self.db:
-                row = self.db.execute(
-                    "SELECT decision_json FROM published_decisions WHERE decision_id=?",
-                    (decision_id,),
-                ).fetchone()
-                if row:
-                    if row[0] != canonical:
-                        raise LedgerError(
-                            "published decision is immutable; conflicting retry rejected"
-                        )
-                    return False
-                self.db.execute(
-                    """INSERT INTO published_decisions
+            row = self.db.execute(
+                "SELECT decision_json FROM published_decisions WHERE decision_id=?",
+                (decision_id,),
+            ).fetchone()
+            if row:
+                if row[0] != canonical:
+                    raise LedgerError(
+                        "published decision is immutable; conflicting retry rejected"
+                    )
+                self.db.execute("ROLLBACK")
+                return False
+            self.db.execute(
+                """INSERT INTO published_decisions
                 (decision_id,published_at,model_version,run_id,weights_json,benchmark_json,cost_bps,
                  cost_rule,input_cutoff,input_identity,window_start,window_end,previous_weights_json,decision_json)
                  VALUES (:decision_id,:published_at,:model_version,:run_id,:weights_json,
                  :benchmark_json,
                  :cost_bps,:cost_rule,:input_cutoff,:input_identity,:window_start,:window_end,
                   :previous_weights_json,:canonical)""",
-                    {**data, "canonical": canonical},
-                )
+                {**data, "canonical": canonical},
+            )
+            self.db.execute("COMMIT")
+            return True
+        except LedgerError:
+            self.db.execute("ROLLBACK")
+            raise
         except sqlite3.IntegrityError as exc:
+            self.db.execute("ROLLBACK")
             row = self.db.execute(
                 "SELECT decision_json FROM published_decisions WHERE decision_id=?", (decision_id,)
             ).fetchone()
             if row and row[0] == canonical:
                 return False
             raise LedgerError("published decision conflicts with an existing immutable ID") from exc
-        return True
+        except Exception:
+            self.db.execute("ROLLBACK")
+            raise
 
     def append_outcome(
         self,
@@ -174,54 +183,55 @@ class ForwardLedger:
     ) -> bool:
         """Append an outcome/correction. Missing prices append unavailable, never zero."""
         rec = _date(recorded_at)
-        row = self.db.execute(
-            "SELECT * FROM published_decisions WHERE decision_id=?", (decision_id,)
-        ).fetchone()
-        if row is None:
-            raise LedgerError("unknown decision")
-        end = _date(row["window_end"])
-        if rec < end:
-            raise LedgerError("outcomes cannot be recorded before the return window closes")
-        prior = self.db.execute(
-            "SELECT 1 FROM outcome_events WHERE decision_id=?", (decision_id,)
-        ).fetchone()
-        payload: dict[str, Any] = {}
-        status = "unavailable"
-        if prices_start is not None and prices_end is not None:
+        self.db.execute("BEGIN IMMEDIATE")
+        try:
+            row = self.db.execute(
+                "SELECT * FROM published_decisions WHERE decision_id=?", (decision_id,)
+            ).fetchone()
+            if row is None:
+                raise LedgerError("unknown decision")
+            end = _date(row["window_end"])
+            if rec < end:
+                raise LedgerError("outcomes cannot be recorded before the return window closes")
+            prior = self.db.execute(
+                "SELECT 1 FROM outcome_events WHERE decision_id=?", (decision_id,)
+            ).fetchone()
+            payload: dict[str, Any] = {}
+            status = "unavailable"
+            if prices_start is not None and prices_end is not None:
 
-            def valid(p: Mapping[str, float]) -> dict[str, float]:
-                if not isinstance(p, Mapping) or tuple(p.keys()) != ASSETS:
-                    raise LedgerError("price asset order must be BTC, ETH, USD")
-                try:
-                    out = {k: float(p[k]) for k in ASSETS}
-                except (TypeError, ValueError) as exc:
-                    raise LedgerError("prices must be numeric") from exc
-                if any(not math.isfinite(v) or v <= 0 for v in out.values()):
-                    raise LedgerError("prices must be finite and positive")
-                return out
+                def valid(p: Mapping[str, float]) -> dict[str, float]:
+                    if not isinstance(p, Mapping) or tuple(p.keys()) != ASSETS:
+                        raise LedgerError("price asset order must be BTC, ETH, USD")
+                    try:
+                        out = {k: float(p[k]) for k in ASSETS}
+                    except (TypeError, ValueError) as exc:
+                        raise LedgerError("prices must be numeric") from exc
+                    if any(not math.isfinite(v) or v <= 0 for v in out.values()):
+                        raise LedgerError("prices must be finite and positive")
+                    return out
 
-            ps, pe = valid(prices_start), valid(prices_end)
-            returns = {a: pe[a] / ps[a] - 1 for a in ASSETS}
-            w = json.loads(row["weights_json"])
-            b = json.loads(row["benchmark_json"])
-            prev = json.loads(row["previous_weights_json"])
-            turnover = sum(abs(w[a] - prev[a]) for a in ASSETS)
-            gross = sum(w[a] * returns[a] for a in ASSETS)
-            benchmark_return = sum(b[a] * returns[a] for a in ASSETS)
-            net = gross - float(row["cost_bps"]) / 10000 * turnover
-            payload = dict(
-                asset_returns=returns,
-                portfolio_gross=gross,
-                turnover_l1=turnover,
-                cost_return=float(row["cost_bps"]) / 10000 * turnover,
-                portfolio_net=net,
-                benchmark_return=benchmark_return,
-                prices_start=ps,
-                prices_end=pe,
-            )
-            status = "realized"
-        encoded = _json(payload)
-        with self.db:
+                ps, pe = valid(prices_start), valid(prices_end)
+                returns = {a: pe[a] / ps[a] - 1 for a in ASSETS}
+                w = json.loads(row["weights_json"])
+                b = json.loads(row["benchmark_json"])
+                prev = json.loads(row["previous_weights_json"])
+                turnover = sum(abs(w[a] - prev[a]) for a in ASSETS)
+                gross = sum(w[a] * returns[a] for a in ASSETS)
+                benchmark_return = sum(b[a] * returns[a] for a in ASSETS)
+                net = gross - float(row["cost_bps"]) / 10000 * turnover
+                payload = dict(
+                    asset_returns=returns,
+                    portfolio_gross=gross,
+                    turnover_l1=turnover,
+                    cost_return=float(row["cost_bps"]) / 10000 * turnover,
+                    portfolio_net=net,
+                    benchmark_return=benchmark_return,
+                    prices_start=ps,
+                    prices_end=pe,
+                )
+                status = "realized"
+            encoded = _json(payload)
             existing = self.db.execute(
                 "SELECT decision_id,recorded_at,status,payload_json,reason "
                 "FROM outcome_events WHERE event_id=?",
@@ -230,6 +240,7 @@ class ForwardLedger:
             if existing:
                 expected = (decision_id, rec.isoformat(), status, encoded, reason)
                 if tuple(existing) == expected:
+                    self.db.execute("ROLLBACK")
                     return False
                 raise LedgerError("event ID already used with different content")
             if prior and not correction:
@@ -238,7 +249,11 @@ class ForwardLedger:
                 "INSERT INTO outcome_events VALUES (?,?,?,?,?,?)",
                 (event_id, decision_id, rec.isoformat(), status, encoded, reason),
             )
-        return True
+            self.db.execute("COMMIT")
+            return True
+        except Exception:
+            self.db.execute("ROLLBACK")
+            raise
 
     def list_decisions(self) -> list[dict[str, Any]]:
         """Return published decisions in publication order with outcome state."""

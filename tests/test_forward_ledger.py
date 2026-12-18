@@ -169,3 +169,62 @@ def test_identical_outcome_retry_is_idempotent_and_event_id_conflicts_are_reject
             prices_start=prices_start,
             prices_end=prices_end,
         )
+
+
+def test_concurrent_identical_outcome_retries_are_idempotent(tmp_path):
+    path = str(tmp_path / "ledger.sqlite")
+    db = ForwardLedger(path)
+    _, args = fixture(path)
+    db.publish(**args)
+    db.close()
+    prices_start = {"BTC": 100, "ETH": 100, "USD": 1}
+    prices_end = {"BTC": 110, "ETH": 95, "USD": 1}
+
+    def attempt(_):
+        local = ForwardLedger(path)
+        try:
+            return local.append_outcome(
+                event_id="same-event",
+                decision_id="decision-1",
+                recorded_at="2027-01-02T00:00:00Z",
+                prices_start=prices_start,
+                prices_end=prices_end,
+            )
+        finally:
+            local.close()
+
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        results = list(pool.map(attempt, range(4)))
+    assert sum(results) == 1
+    check = ForwardLedger(path)
+    assert len(check.get("decision-1")["outcomes"]) == 1
+
+
+def test_concurrent_competing_initial_outcomes_only_one_wins(tmp_path):
+    path = str(tmp_path / "ledger.sqlite")
+    db = ForwardLedger(path)
+    _, args = fixture(path)
+    db.publish(**args)
+    db.close()
+
+    def attempt(index):
+        local = ForwardLedger(path)
+        try:
+            return local.append_outcome(
+                event_id=f"competing-{index}",
+                decision_id="decision-1",
+                recorded_at="2027-01-02T00:00:00Z",
+                prices_start=None,
+                prices_end=None,
+                reason=f"attempt {index}",
+            )
+        except LedgerError:
+            return False
+        finally:
+            local.close()
+
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        results = list(pool.map(attempt, range(4)))
+    assert sum(results) == 1
+    check = ForwardLedger(path)
+    assert len(check.get("decision-1")["outcomes"]) == 1
