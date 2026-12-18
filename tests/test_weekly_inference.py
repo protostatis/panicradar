@@ -135,6 +135,8 @@ def test_failed_run_preserves_last_valid_and_records_alert(tmp_path, monkeypatch
     assert "later than cutoff" in result["error"]
     assert len(alerts) == 1
     assert store.current(NOW)["run_id"] == expected["run_id"]
+    assert store.current(NOW)["visibility_status"] == "stale"
+    assert store.status(NOW)["status"] == "stale"
     assert [event["status"] for event in store.events()] == ["published", "failed"]
 
 
@@ -205,3 +207,14 @@ def test_concurrent_identical_publish_is_atomic(tmp_path, monkeypatch):
         results = list(pool.map(attempt, range(6)))
     assert sum(results) == 1
     assert SnapshotStore(path).current(NOW)["run_id"] == snapshot["run_id"]
+
+
+def test_delayed_older_snapshot_does_not_regress_current(tmp_path, monkeypatch):
+    monkeypatch.setenv("PANICRADAR_PRIVATE_RUN", "1")
+    store = SnapshotStore(tmp_path / "state.sqlite")
+    older_now = datetime(2026, 6, 18, tzinfo=timezone.utc)
+    newer_now = datetime(2026, 6, 25, tzinfo=timezone.utc)
+    newer = materialize(FakeProvider(), FakeModel(), store, newer_now)
+    older = materialize(FakeProvider(), FakeModel(), store, older_now)
+    assert older["run_id"] != newer["run_id"]
+    assert store.current(newer_now)["run_id"] == newer["run_id"]

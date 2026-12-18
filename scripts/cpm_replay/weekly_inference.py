@@ -194,15 +194,22 @@ class SnapshotStore:
                     raise ValueError("run id collision with different snapshot")
                 conn.rollback()
                 return False
+            current = conn.execute(
+                "SELECT s.cutoff FROM current_snapshot c "
+                "JOIN snapshots s USING(run_id) WHERE c.singleton=1"
+            ).fetchone()
             conn.execute(
                 "INSERT INTO snapshots VALUES(?,?,?,?)",
                 (run_id, snapshot["decision_date"], body, datetime.now(timezone.utc).isoformat()),
             )
-            conn.execute(
-                "INSERT INTO current_snapshot VALUES(1,?) "
-                "ON CONFLICT(singleton) DO UPDATE SET run_id=excluded.run_id",
-                (run_id,),
-            )
+            # Keep historical runs but never regress the visible snapshot when
+            # a delayed run for an older cutoff arrives after a newer one.
+            if current is None or snapshot["decision_date"] >= current[0]:
+                conn.execute(
+                    "INSERT INTO current_snapshot VALUES(1,?) "
+                    "ON CONFLICT(singleton) DO UPDATE SET run_id=excluded.run_id",
+                    (run_id,),
+                )
             conn.commit()
             return True
         except Exception:
@@ -256,7 +263,15 @@ class SnapshotStore:
         value = json.loads(row[0])
         asof = date.fromisoformat(value["decision_date"])
         today = (now or datetime.now(timezone.utc)).astimezone(timezone.utc).date()
-        stale = (today - asof).days > FRESHNESS_DAYS
+        stale_by_age = (today - asof).days > FRESHNESS_DAYS
+        conn = self._connect()
+        try:
+            latest_event = conn.execute(
+                "SELECT status FROM run_events ORDER BY id DESC LIMIT 1"
+            ).fetchone()
+        finally:
+            conn.close()
+        stale = stale_by_age or (latest_event is not None and latest_event[0] == "failed")
         value["visibility_status"] = "stale" if stale else "available"
         return value
 
