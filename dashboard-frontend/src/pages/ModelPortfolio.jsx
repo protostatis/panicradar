@@ -13,6 +13,7 @@ import {
 } from 'recharts';
 import { Kicker, Panel, SectionHeader, ToneBadge } from '../components/ui';
 import RecordedDiagnosticsPanel from '../components/portfolio/RecordedDiagnosticsPanel';
+import ForwardPaperSection from '../components/portfolio/ForwardPaperSection';
 import useSEO from '../hooks/useSEO';
 import { diagnosticsForModel, parseDiagnosticsBundle } from '../utils/recordedDiagnostics';
 import {
@@ -859,6 +860,7 @@ export default function ModelPortfolio() {
                       : null;
                   })()}
                 />
+                <ForwardPaperSection />
                 <ProvenanceSection
                   catalog={catalog}
                   model={selectedModel}
