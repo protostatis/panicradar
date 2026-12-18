@@ -100,9 +100,22 @@ export const parsePortfolioModels = (raw) => {
   const models = raw.models.map(normalizeModel).filter(Boolean);
   if (models.length === 0) return null;
   if (new Set(models.map((model) => model.id)).size !== models.length) return null;
-  const benchmarks = Array.isArray(raw.benchmarks)
+  let benchmarks = Array.isArray(raw.benchmarks)
     ? raw.benchmarks.map(normalizeBenchmark).filter(Boolean)
     : [];
+  const fixedMix = benchmarks.find((benchmark) => benchmark.id === 'static');
+  if (
+    fixedMix?.frames &&
+    models.some(
+      (model) =>
+        model.frames.length !== fixedMix.frames.length ||
+        model.frames.some((frame, index) => frame.date !== fixedMix.frames[index].date),
+    )
+  ) {
+    // Incomplete/misaligned benchmark coverage must not be shown against
+    // full-period model stats; drop it so the performance panel says unavailable.
+    benchmarks = benchmarks.filter((benchmark) => benchmark.id !== 'static');
+  }
   return { ...raw, models, benchmarks };
 };
 

@@ -621,6 +621,7 @@ export default function ModelPortfolio() {
     description:
       'Replay-backed historical allocations and performance for Macro Allocator and Adaptive Core against Fixed Mix 60/30/10. Research backtests only — not live signals or investment advice.',
     url: 'https://panicradar.ai/portfolio',
+    noindex: true,
   });
   const [catalog, setCatalog] = useState(null);
   const [loadFailed, setLoadFailed] = useState(false);

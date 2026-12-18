@@ -133,6 +133,21 @@ test('catalog rejects wrong schema, wrong variants, missing or non-finite values
   );
 });
 
+test('misaligned Fixed Mix coverage is dropped instead of compared against full stats', () => {
+  const parsed = parsePortfolioModels({
+    ...catalog,
+    benchmarks: [
+      {
+        ...catalog.benchmarks[0],
+        frames: benchmarkFrames.slice(0, 2),
+      },
+    ],
+  });
+  assert.ok(parsed);
+  assert.equal(parsed.models.length, 2);
+  assert.equal(parsed.benchmarks.length, 0);
+});
+
 test('model formatting never turns missing values into zeroes', () => {
   assert.equal(formatModelMoney(101697.8), '$101,698');
   assert.equal(formatModelMoney(undefined), '—');

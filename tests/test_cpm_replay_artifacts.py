@@ -228,6 +228,11 @@ def test_portfolio_catalog_is_reproducible_and_rejects_wrong_variants():
         raise AssertionError("partial challenger timeline should be rejected")
 
     replay = _load("cpm_replay_data.json")
+    reduced = {key: value for key, value in replay.items() if key != "challenger"}
+    adaptive_only = builder.build_catalog(reduced, source_path="test.json")
+    assert [model["id"] for model in adaptive_only["models"]] == ["adaptive_core"]
+
+    replay = _load("cpm_replay_data.json")
     replay["frames"][10]["w"] = [float("nan"), 0.5, 0.5]
     try:
         builder.build_catalog(replay, source_path="test.json")
@@ -244,3 +249,12 @@ def test_portfolio_page_uses_replay_artifact_not_mock_values():
     for fabricated in ("HOLD BTC", "SOL", "15% cash", "panic score"):
         assert fabricated not in page
     assert "/portfolio/full" in page
+
+
+def test_portfolio_seo_is_research_historical_and_noindex():
+    routes = (ROOT / "dashboard-frontend" / "src" / "content" / "seoRoutes.js").read_text()
+    assert "Historical Model Portfolio — Replay Backtests" in routes
+    assert "15% cash as market panic" not in routes.split("path: '/portfolio'")[1].split("path: '/portfolio/replay'")[0]
+    for page in ("ModelPortfolio.jsx", "ModelPortfolioFull.jsx", "PortfolioReplay.jsx"):
+        text = (ROOT / "dashboard-frontend" / "src" / "pages" / page).read_text()
+        assert "noindex: true" in text, page

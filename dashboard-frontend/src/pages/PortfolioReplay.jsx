@@ -25,6 +25,7 @@ const PortfolioReplay = () => {
     description:
       'Embedded walk-forward research replay from crypto_portfolio_manager: 552 weekly allocations across BTC, ETH, and USD versus benchmarks. Backtest research only — not the PanicRadar sentiment model and not investment advice.',
     url: 'https://panicradar.ai/portfolio/replay',
+    noindex: true,
   });
 
   return (
