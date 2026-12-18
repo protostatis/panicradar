@@ -118,6 +118,15 @@ def test_algorithms_paper_contains_core_mechanics():
     assert "__DATA__" not in html
     assert '<meta name="robots" content="noindex, nofollow" />' in html
     assert "action-ensemble" in html.lower()
+    assert "fonts.googleapis.com" not in html
+    assert "fonts.gstatic.com" not in html
+    assert 'integrity="sha384-' in html
+    assert "onload=" not in html
+    assert "onclick=" not in html
+    assert 'src="algorithms.js"' in html
+    paper_js = (PUBLIC_REPLAY / "algorithms.js").read_text()
+    assert "renderMathInElement" in paper_js
+    assert "window.print" in paper_js
     assert len(html) > 20000
 
 
