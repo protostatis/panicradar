@@ -2,8 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   diagnosticStatusLabel,
+  diagnosticsForModel,
   DIAGNOSTIC_MODELS,
+  DIAGNOSTICS_BUNDLE_SCHEMA,
   DIAGNOSTICS_SCHEMA,
+  parseDiagnosticsBundle,
   formatDiagnosticDelta,
   formatDiagnosticWeight,
   parseRecordedDiagnostics,
@@ -123,6 +126,32 @@ test('diagnostics parser rejects render-unsafe fields and invalid seed/cost sema
     parseRecordedDiagnostics({
       ...fixture,
       costs: { status: 'recorded', cost_bps: Number.NaN },
+    }),
+    null,
+  );
+});
+
+test('diagnostics bundle requires both models aligned to its as_of date', () => {
+  const macro = { ...fixture, identity: { ...fixture.identity, model: 'ppo_macro_wf_early', label: 'Macro Allocator' } };
+  const bundle = {
+    schema: DIAGNOSTICS_BUNDLE_SCHEMA,
+    as_of: '2026-12-17',
+    models: { adaptive_core: fixture, macro_allocator: macro },
+  };
+  const parsed = parseDiagnosticsBundle(bundle);
+  assert.ok(parsed);
+  assert.equal(parsed.models.macro_allocator.identity.model, 'ppo_macro_wf_early');
+  assert.equal(diagnosticsForModel(parsed, 'adaptive_core', '2026-12-17').identity.label, 'Adaptive Core');
+  assert.equal(diagnosticsForModel(parsed, 'adaptive_core', '2026-12-16'), null);
+  assert.equal(diagnosticsForModel(parsed, 'missing', '2026-12-17'), null);
+  assert.equal(
+    parseDiagnosticsBundle({ ...bundle, as_of: '2026-12-16' }),
+    null,
+  );
+  assert.equal(
+    parseDiagnosticsBundle({
+      ...bundle,
+      models: { adaptive_core: fixture, macro_allocator: { ...macro, identity: fixture.identity } },
     }),
     null,
   );

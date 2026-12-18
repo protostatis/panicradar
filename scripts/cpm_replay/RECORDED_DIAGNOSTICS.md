@@ -5,6 +5,7 @@ This standalone builder only summarizes facts retained in the committed replay J
 ```sh
 python3 scripts/cpm_replay/build_recorded_diagnostics.py \
   --model ppo_macro_wf_early --date 2026-12-17 --out /tmp/m3-diagnostics.json
+python3 scripts/cpm_replay/build_portfolio_diagnostics.py
 python3 -m unittest tests/test_recorded_diagnostics.py
 ```
 
@@ -12,18 +13,23 @@ The artifact includes schema version, model/date, source SHA-256, target weights
 
 Macro proxy snapshots are not committed; PPO mean-action feature sensitivities were not retained. Adaptive Core has no recorded attribution and committed per-seed weights are evidence of dispersion only, not a feature attribution or uncertainty estimate. Adaptive Core omits an explicit cost field; don't interpret that as zero costs. `cutoff` is not recorded. The model output JSONs are historical simulations, not live decisions or investment advice. No provider data is downloaded or duplicated.
 
-## Frontend integration seam
+## Frontend integration
 
-The branch also includes `dashboard-frontend/src/utils/recordedDiagnostics.js`
-(validated parser/formatters with strict semantic checks) and
-`dashboard-frontend/src/components/portfolio/RecordedDiagnosticsPanel.jsx` (a
-responsive, accessible panel that renders recorded evidence and explicitly
-labels unavailable fields). The parser and formatters are covered by `npm test`
-in `dashboard-frontend/`; the component is lint-checked and built into the app
-only when imported, but has not yet been rendering-tested or mounted on
-`/portfolio`. M1's dashboard artifact/page and M3's component should be
-connected in the integration PR so the selected model and decision date are
-shared explicitly.
+`build_portfolio_diagnostics.py` emits the latest-date diagnostics bundle
+(`dashboard-frontend/public/replay/portfolio_diagnostics.json`) from the same
+committed replay artifacts. `dashboard-frontend/src/utils/recordedDiagnostics.js`
+validates the bundle and binds each model entry to its expected model, decision
+date, and provenance source. `RecordedDiagnosticsPanel` is mounted on
+`/portfolio` for the selected model when the bundle date and source match the
+selected model's latest frame; missing/mismatched diagnostics show an explicit
+unavailable note without hiding the allocation or history.
+
+This integration covers the latest replay frame only. The bundle's `inputs` and
+`cutoff` remain explicitly unavailable until M2 captures versioned input
+snapshots and publication cutoffs; historical date selection and real feature
+attribution remain open M3 work. The component is lint/build-checked and the
+route is smoke-tested, while dedicated component-rendering tests are still
+needed before full M3 acceptance.
 
 M1 can call `build(source, model, date)` or consume its output JSON. M2 needs
 to capture versioned input snapshots and cutoffs; a future additive schema can
