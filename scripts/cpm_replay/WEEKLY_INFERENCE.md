@@ -19,11 +19,12 @@ closed and records the failed run rather than inventing an allocation.
 - The run ID hashes cutoff, model/variant/version, and input fingerprint.
   SQLite stores immutable snapshots, an atomic current pointer, and append-only
   run events. A retry for the same run is idempotent; a failed or late run
-  cannot replace the last valid snapshot.
+  cannot replace the last valid snapshot; a delayed run for an older cutoff
+  remains in history but never regresses the visible current snapshot.
 - `run_once(..., alert=callback)` records `published`/`failed` events and calls
   the operator alert hook. `status(now)` returns `available`, `stale` (older
-  than nine days, retaining its original decision date), or `unavailable` when
-  no valid publication exists.
+  than nine days or after the latest recorded failure, retaining its original
+  decision date), or `unavailable` when no valid publication exists.
 
 ## Commands and tests
 
