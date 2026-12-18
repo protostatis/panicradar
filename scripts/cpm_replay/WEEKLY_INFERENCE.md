@@ -1,19 +1,63 @@
-# Private weekly inference prototype (M2)
+# Private weekly inference pipeline (M2)
 
-This module provides the validation/materialization boundary, not an enabled production job. Runs are disabled unless `PANICRADAR_PRIVATE_RUN=1`; the CLI intentionally stops because this checkout has no provisioned PIT provider or trained checkpoint. A scheduler must run under private credentials/storage and alert on non-zero exit; do not configure or activate it from this prototype.
+This module defines the private weekly materialization boundary for the early
+yearly walk-forward macro PPO model (`ppo_macro_wf_early`). It is **not an
+enabled production job**: this checkout has no provisioned point-in-time market
+provider, approved trained checkpoint, or operating schedule. The CLI fails
+closed and records the failed run rather than inventing an allocation.
 
-## Contract and safety
+## Contract
 
-`weekly_inference.py` selects the most recent completed Monday 00:00 UTC cutoff. Provider implementations must return the original availability and capture timestamps (no backfill or timestamp advancement) and stable input fingerprint. The model adapter must identify its exact version and produce the fixed ordered BTC/ETH/USD universe. Validation rejects bad dates, model/variant, weights and missing provenance/cost assumptions. Run identity hashes cutoff, model/variant/version and input fingerprint. SQLite has immutable run rows and atomically switches its current pointer only after validation; reruns are idempotent and failed inference leaves the prior valid record intact. Current visibility becomes `stale` after nine days and retains the original decision date; no record means unavailable.
+- Runs are disabled unless `PANICRADAR_PRIVATE_RUN=1` is set explicitly.
+- `utc_cutoff(now)` selects the most recent completed Monday 00:00 UTC cutoff.
+  A provider returns inputs with their original availability and capture
+  timestamps; timestamps later than the cutoff are rejected (no backdating).
+- A model adapter exposes `version`, explicit `costs` (`cost_bps`,
+  `cost_rule`), and ordered BTC/ETH/USD target weights. Validation rejects
+  wrong model/variant, bad dates, missing provenance, non-finite/negative
+  weights, a sum other than one beyond tolerance, and missing cost assumptions.
+- The run ID hashes cutoff, model/variant/version, and input fingerprint.
+  SQLite stores immutable snapshots, an atomic current pointer, and append-only
+  run events. A retry for the same run is idempotent; a failed or late run
+  cannot replace the last valid snapshot.
+- `run_once(..., alert=callback)` records `published`/`failed` events and calls
+  the operator alert hook. `status(now)` returns `available`, `stale` (older
+  than nine days, retaining its original decision date), or `unavailable` when
+  no valid publication exists.
 
-## Operations / verification
+## Commands and tests
 
-Run `uv run pytest tests/test_weekly_inference.py -q`. For a disposable local demonstration use the Python `materialize` API with a deterministic test provider/model and a temporary SQLite path; never use test fakes in scheduled jobs. CLI `uv run python scripts/cpm_replay/weekly_inference.py --enable-private-run` is expected to fail closed until a production adapter is provided. A real private schedule can invoke that entrypoint weekly (Monday after the cutoff) with the explicit enable flag and private state directory only after provider, checkpoint, notification, backup, restore and access controls are reviewed. Failed job: retain previous snapshot, inspect logs/provider timestamps/checkpoint version, repair cause, retry same cutoff; never edit dates to force validation.
+```bash
+cd scripts/cpm_replay
+uv run --quiet --python 3.11 --with pytest python -m pytest \
+  ../../tests/test_weekly_inference.py -q
+# Inspect private state (empty is an explicit unavailable state):
+uv run --quiet --python 3.11 python weekly_inference.py \
+  --store var/private_weekly_portfolio.sqlite3 --status
+```
 
-## Model and research limits
+The test suite includes a deterministic injected provider/model demonstration
+of: a failed first run leaving status `unavailable`, a subsequent valid
+recovery/publication, a late-input failure preserving the last valid snapshot,
+operator alert recording, invalid model weights, idempotent retries, immutable
+conflicts, and concurrent identical publications. Fakes are test-only and must
+never be used in a scheduled job.
 
-The intended production adapter is the early-yearly walk-forward macro PPO (`ppo_macro/ppo_walkforward_early.py`, `ppo_macro/ppo_lib.py`), not a static allocation. Its actual model/checkpoint and PIT market/macro inputs are not present as deployable artifacts in this checkout; this prototype does not claim successful inference, validation, Macro point-in-time validity, or forward performance. The CPM GA/LSTM and macro PPO have distinct variants and costs; an adapter must state exact method and cost assumptions rather than combine or relabel them. Reconstructed macro data must be marked non-PIT/audit-limited. Supply checkpoints/data outside Git only after licensing and redistribution rights review; never commit raw provider data or trained weights. Torch and provider downloads are not needed by the orchestration tests.
+## Scheduling and activation gate
 
-## Handoff
+A future private scheduler can invoke `run_once` (or the CLI once provider and
+model adapters are wired) weekly after the cutoff, with an operator alert
+channel and backup/restore for the SQLite file. Before activation, the
+provider must supply captured, time-stamped, licensing-cleared market and macro
+data, and the model checkpoint must be approved. Macro history is currently
+reconstructed rather than point-in-time vintage; that audit remains required.
+Never commit raw provider datasets, seed runs or trained checkpoints.
 
-The immutable JSON snapshot fields (`run_id`, `decision_date`, ordered `assets`, `weights`, `model`, `variant`, `model_version`, `input_fingerprint`, input timestamps/audit status, `costs`, `status`) are the M1/M3/M4 integration seam. M3 diagnostics can add separate records; M4 should consume published immutable runs and attach outcomes without changing historical decisions. The roadmap file referenced by contributor guidance was not present on origin/main at implementation time, so milestone criteria should be checked against the lead's roadmap PR before treating this as acceptance-complete.
+## Model limits and handoff
+
+The immutable JSON snapshot fields (`run_id`, `decision_date`, ordered
+`assets`, `weights`, `model`, `variant`, `model_version`, `input_fingerprint`,
+input timestamps/audit status, `costs`, `status`) are the integration seam for
+M1/M3/M4. This is orchestration scaffolding with tested failure/recovery
+behavior; it does not claim successful real inference, PIT macro validity, or
+forward performance.

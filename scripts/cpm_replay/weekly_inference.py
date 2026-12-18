@@ -1,30 +1,40 @@
-"""Private, fail-closed weekly paper portfolio materialization primitives."""
+#!/usr/bin/env python3
+"""Private weekly portfolio inference materialization and validation boundary.
+
+This module implements the M2 orchestration contract. It does not include a
+provisioned point-in-time data provider or trained checkpoint: production
+inference must fail closed until those are supplied and reviewed outside Git.
+"""
+
 from __future__ import annotations
 
 import argparse
 import hashlib
 import json
+import logging
 import math
 import os
 import sqlite3
 from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta, timezone
 from pathlib import Path
-from typing import Protocol
+from typing import Callable, Protocol
 
 ASSETS = ("BTC", "ETH", "USD")
 MODEL = "ppo_macro_wf_early"
 VARIANT = "early_yearly_walkforward_macro"
 ROUND_TOLERANCE = 1e-6
 FRESHNESS_DAYS = 9
+PRIVATE_RUN_ENV = "PANICRADAR_PRIVATE_RUN"
+LOGGER = logging.getLogger(__name__)
 
 
-class InputUnavailable(RuntimeError):
-    pass
+class InputUnavailableError(RuntimeError):
+    """The requested cutoff could not be satisfied with timely inputs."""
 
 
-class ModelUnavailable(RuntimeError):
-    pass
+class ModelUnavailableError(RuntimeError):
+    """No approved model/checkpoint is available for inference."""
 
 
 @dataclass(frozen=True)
@@ -42,12 +52,14 @@ class Provider(Protocol):
 
 class Model(Protocol):
     version: str
+    costs: dict
+
     def infer(self, inputs: Inputs) -> dict[str, float]: ...
 
 
 def utc_cutoff(now: datetime) -> datetime:
-    """Most recent completed Monday 00:00 UTC (never advance a cutoff)."""
-    if now.tzinfo is None:
+    """Return the most recent completed Monday 00:00 UTC cutoff."""
+    if now.tzinfo is None or now.utcoffset() is None:
         raise ValueError("now must be timezone-aware")
     now = now.astimezone(timezone.utc)
     monday = now.date() - timedelta(days=now.weekday())
@@ -55,109 +67,308 @@ def utc_cutoff(now: datetime) -> datetime:
     return cutoff if now >= cutoff else cutoff - timedelta(days=7)
 
 
+def _parse_utc(value: object, label: str) -> datetime:
+    if not isinstance(value, str) or not value:
+        raise ValueError(f"{label} must be an ISO timestamp")
+    try:
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError as exc:
+        raise ValueError(f"{label} must be a valid ISO timestamp") from exc
+    if parsed.tzinfo is None or parsed.utcoffset() is None:
+        raise ValueError(f"{label} must include a timezone")
+    return parsed.astimezone(timezone.utc)
+
+
 def validate(snapshot: dict, cutoff: datetime) -> None:
+    """Validate a complete run before it can become the current snapshot."""
+    if not isinstance(snapshot, dict):
+        raise ValueError("snapshot must be an object")
+    if cutoff.tzinfo is None:
+        raise ValueError("cutoff must be timezone-aware")
+    cutoff_utc = cutoff.astimezone(timezone.utc)
     if snapshot.get("model") != MODEL or snapshot.get("variant") != VARIANT:
         raise ValueError("unexpected model or variant")
-    if snapshot.get("decision_date") != cutoff.date().isoformat():
+    if snapshot.get("decision_date") != cutoff_utc.date().isoformat():
         raise ValueError("decision date does not match UTC cutoff")
+    if snapshot.get("assets") != list(ASSETS):
+        raise ValueError("assets must be the exact ordered universe BTC, ETH, USD")
     weights = snapshot.get("weights")
     if not isinstance(weights, dict) or tuple(weights) != ASSETS:
         raise ValueError("weights must contain exact ordered universe BTC, ETH, USD")
     values = list(weights.values())
-    if any(not isinstance(v, (float, int)) or isinstance(v, bool) or not math.isfinite(v) or v < 0 for v in values):
+    if any(
+        isinstance(value, bool)
+        or not isinstance(value, (float, int))
+        or not math.isfinite(value)
+        or value < 0
+        for value in values
+    ):
         raise ValueError("weights must be finite and nonnegative")
     if abs(sum(values) - 1.0) > ROUND_TOLERANCE:
         raise ValueError("weights must sum to one")
-    if not snapshot.get("model_version") or not snapshot.get("input_fingerprint"):
-        raise ValueError("missing model version or input provenance")
+    if not isinstance(snapshot.get("model_version"), str) or not snapshot["model_version"].strip():
+        raise ValueError("missing model version")
+    if (
+        not isinstance(snapshot.get("input_fingerprint"), str)
+        or not snapshot["input_fingerprint"].strip()
+    ):
+        raise ValueError("missing input fingerprint")
     for key in ("input_available_at", "input_captured_at"):
-        stamp = datetime.fromisoformat(snapshot[key].replace("Z", "+00:00"))
-        if stamp.tzinfo is None or stamp.astimezone(timezone.utc) > cutoff:
-            raise ValueError(f"{key} missing timezone or after decision cutoff")
-    if snapshot.get("costs") is None:
-        raise ValueError("cost assumptions are required")
+        stamp = _parse_utc(snapshot.get(key), key)
+        if stamp > cutoff_utc:
+            raise ValueError(f"{key} is after the decision cutoff")
+    _validate_costs(snapshot.get("costs"), "snapshot.costs")
+
+
+def _validate_costs(costs: object, label: str) -> None:
+    if not isinstance(costs, dict):
+        raise ValueError(f"{label} assumptions are required")
+    bps = costs.get("cost_bps")
+    if (
+        isinstance(bps, bool)
+        or not isinstance(bps, (int, float))
+        or not math.isfinite(bps)
+        or bps < 0
+    ):
+        raise ValueError(f"{label}.cost_bps must be finite and nonnegative")
+    rule = costs.get("cost_rule")
+    if not isinstance(rule, str) or not rule.strip():
+        raise ValueError(f"{label}.cost_rule is required")
+
+
+def _canonical(value: object) -> str:
+    return json.dumps(value, sort_keys=True, separators=(",", ":"), allow_nan=False)
 
 
 class SnapshotStore:
-    """SQLite immutable run history; current() only ever returns valid publications."""
+    """Atomic SQLite run history; only validated publications switch current."""
+
     def __init__(self, path: str | Path):
         self.path = str(path)
         Path(self.path).parent.mkdir(parents=True, exist_ok=True)
-        with self._connect() as db:
-            db.execute("PRAGMA journal_mode=WAL")
-            db.execute("CREATE TABLE IF NOT EXISTS snapshots (run_id TEXT PRIMARY KEY, cutoff TEXT NOT NULL, body TEXT NOT NULL, published_at TEXT NOT NULL)")
-            db.execute("CREATE TABLE IF NOT EXISTS current_snapshot (singleton INTEGER PRIMARY KEY CHECK(singleton=1), run_id TEXT NOT NULL REFERENCES snapshots(run_id))")
+        conn = self._connect()
+        try:
+            conn.executescript(
+                """
+                PRAGMA journal_mode=WAL;
+                CREATE TABLE IF NOT EXISTS snapshots (
+                  run_id TEXT PRIMARY KEY,
+                  cutoff TEXT NOT NULL,
+                  body TEXT NOT NULL,
+                  published_at TEXT NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS current_snapshot (
+                  singleton INTEGER PRIMARY KEY CHECK(singleton=1),
+                  run_id TEXT NOT NULL REFERENCES snapshots(run_id)
+                );
+                CREATE TABLE IF NOT EXISTS run_events (
+                  id INTEGER PRIMARY KEY AUTOINCREMENT,
+                  cutoff TEXT NOT NULL,
+                  status TEXT NOT NULL,
+                  recorded_at TEXT NOT NULL,
+                  message TEXT NOT NULL
+                );
+                """
+            )
+        finally:
+            conn.close()
 
-    def _connect(self):
-        db = sqlite3.connect(self.path, timeout=30, isolation_level="IMMEDIATE")
-        db.execute("PRAGMA foreign_keys=ON")
-        return db
+    def _connect(self) -> sqlite3.Connection:
+        conn = sqlite3.connect(self.path, timeout=30, isolation_level=None)
+        conn.execute("PRAGMA foreign_keys=ON")
+        conn.execute("PRAGMA busy_timeout=30000")
+        return conn
 
     def publish(self, snapshot: dict) -> bool:
-        body = json.dumps(snapshot, sort_keys=True, separators=(",", ":"), allow_nan=False)
-        with self._connect() as db:
-            existing = db.execute("SELECT body FROM snapshots WHERE run_id=?", (snapshot["run_id"],)).fetchone()
+        """Publish atomically; identical retries are no-ops, conflicts fail."""
+        body = _canonical(snapshot)
+        run_id = snapshot["run_id"]
+        conn = self._connect()
+        try:
+            conn.execute("BEGIN IMMEDIATE")
+            existing = conn.execute(
+                "SELECT body FROM snapshots WHERE run_id=?", (run_id,)
+            ).fetchone()
             if existing:
                 if existing[0] != body:
                     raise ValueError("run id collision with different snapshot")
+                conn.rollback()
                 return False
-            db.execute("INSERT INTO snapshots VALUES(?,?,?,?)", (snapshot["run_id"], snapshot["decision_date"], body, datetime.now(timezone.utc).isoformat()))
-            db.execute("INSERT INTO current_snapshot VALUES(1,?) ON CONFLICT(singleton) DO UPDATE SET run_id=excluded.run_id", (snapshot["run_id"],))
-        return True
+            conn.execute(
+                "INSERT INTO snapshots VALUES(?,?,?,?)",
+                (run_id, snapshot["decision_date"], body, datetime.now(timezone.utc).isoformat()),
+            )
+            conn.execute(
+                "INSERT INTO current_snapshot VALUES(1,?) "
+                "ON CONFLICT(singleton) DO UPDATE SET run_id=excluded.run_id",
+                (run_id,),
+            )
+            conn.commit()
+            return True
+        except Exception:
+            conn.rollback()
+            raise
+        finally:
+            conn.close()
+
+    def record_event(
+        self, cutoff: datetime, status: str, message: str, now: datetime | None = None
+    ) -> None:
+        recorded = (now or datetime.now(timezone.utc)).astimezone(timezone.utc).isoformat()
+        conn = self._connect()
+        try:
+            conn.execute("BEGIN IMMEDIATE")
+            conn.execute(
+                "INSERT INTO run_events(cutoff,status,recorded_at,message) VALUES(?,?,?,?)",
+                (cutoff.astimezone(timezone.utc).isoformat(), status, recorded, message[:2000]),
+            )
+            conn.commit()
+        except Exception:
+            conn.rollback()
+            raise
+        finally:
+            conn.close()
+
+    def events(self) -> list[dict]:
+        conn = self._connect()
+        try:
+            rows = conn.execute(
+                "SELECT cutoff,status,recorded_at,message FROM run_events ORDER BY id"
+            ).fetchall()
+        finally:
+            conn.close()
+        return [
+            {"cutoff": row[0], "status": row[1], "recorded_at": row[2], "message": row[3]}
+            for row in rows
+        ]
 
     def current(self, now: datetime | None = None) -> dict | None:
-        with self._connect() as db:
-            row = db.execute("SELECT body FROM current_snapshot JOIN snapshots USING(run_id) WHERE singleton=1").fetchone()
+        conn = self._connect()
+        try:
+            row = conn.execute(
+                "SELECT body FROM current_snapshot JOIN snapshots USING(run_id) "
+                "WHERE singleton=1"
+            ).fetchone()
+        finally:
+            conn.close()
         if not row:
             return None
         value = json.loads(row[0])
         asof = date.fromisoformat(value["decision_date"])
         today = (now or datetime.now(timezone.utc)).astimezone(timezone.utc).date()
-        value["visibility_status"] = "stale" if (today - asof).days > FRESHNESS_DAYS else "available"
+        stale = (today - asof).days > FRESHNESS_DAYS
+        value["visibility_status"] = "stale" if stale else "available"
         return value
+
+    def status(self, now: datetime | None = None) -> dict:
+        snapshot = self.current(now)
+        if snapshot is None:
+            return {"status": "unavailable", "snapshot": None}
+        return {"status": snapshot["visibility_status"], "snapshot": snapshot}
 
 
 def materialize(provider: Provider, model: Model, store: SnapshotStore, now: datetime) -> dict:
-    if os.environ.get("PANICRADAR_PRIVATE_RUN") != "1":
-        raise PermissionError("private scheduled run disabled; set PANICRADAR_PRIVATE_RUN=1 explicitly")
+    """Run one cutoff; failed inputs/model preserve the last valid publication."""
+    if os.environ.get(PRIVATE_RUN_ENV) != "1":
+        raise PermissionError(
+            f"private scheduled run disabled; set {PRIVATE_RUN_ENV}=1 explicitly"
+        )
     cutoff = utc_cutoff(now)
     inputs = provider.load_as_of(cutoff)
-    available = datetime.fromisoformat(inputs.available_at.replace("Z", "+00:00"))
-    captured = datetime.fromisoformat(inputs.captured_at.replace("Z", "+00:00"))
-    if available.tzinfo is None or captured.tzinfo is None or available > cutoff or captured > cutoff:
-        raise InputUnavailable("actual input availability/capture is later than cutoff")
+    available = _parse_utc(inputs.available_at, "input available_at")
+    captured = _parse_utc(inputs.captured_at, "input captured_at")
+    if available > cutoff or captured > cutoff:
+        raise InputUnavailableError("actual input availability/capture is later than cutoff")
     weights = model.infer(inputs)
-    identity = {"cutoff": cutoff.isoformat(), "model": MODEL, "variant": VARIANT,
-                "version": model.version, "inputs": inputs.fingerprint}
-    run_id = hashlib.sha256(json.dumps(identity, sort_keys=True).encode()).hexdigest()
-    snapshot = {"run_id": run_id, "decision_date": cutoff.date().isoformat(), "assets": list(ASSETS),
-                "weights": weights, "model": MODEL, "variant": VARIANT,
-                "model_version": model.version, "input_fingerprint": inputs.fingerprint,
-                "input_available_at": inputs.available_at, "input_captured_at": inputs.captured_at,
-                "input_audit_status": inputs.audit_status, "costs": {"status": "declared_by_model_adapter"},
-                "status": "valid"}
+    costs = model.costs
+    _validate_costs(costs, "model.costs")
+    identity = {
+        "cutoff": cutoff.isoformat(),
+        "model": MODEL,
+        "variant": VARIANT,
+        "version": model.version,
+        "inputs": inputs.fingerprint,
+    }
+    run_id = hashlib.sha256(_canonical(identity).encode()).hexdigest()
+    snapshot = {
+        "run_id": run_id,
+        "decision_date": cutoff.date().isoformat(),
+        "assets": list(ASSETS),
+        "weights": weights,
+        "model": MODEL,
+        "variant": VARIANT,
+        "model_version": model.version,
+        "input_fingerprint": inputs.fingerprint,
+        "input_available_at": inputs.available_at,
+        "input_captured_at": inputs.captured_at,
+        "input_audit_status": inputs.audit_status,
+        "costs": dict(costs),
+        "status": "valid",
+    }
     validate(snapshot, cutoff)
     store.publish(snapshot)
     return snapshot
 
 
+def run_once(
+    provider: Provider,
+    model: Model,
+    store: SnapshotStore,
+    now: datetime,
+    alert: Callable[[datetime, Exception], None] | None = None,
+) -> dict:
+    """Materialize one weekly run, record failures, and alert the operator."""
+    cutoff = utc_cutoff(now)
+    try:
+        snapshot = materialize(provider, model, store, now)
+    except Exception as exc:  # noqa: BLE001 - recorded job failure boundary
+        store.record_event(cutoff, "failed", str(exc), now)
+        LOGGER.error("weekly portfolio run failed for %s: %s", cutoff.isoformat(), exc)
+        if alert is not None:
+            alert(cutoff, exc)
+        return {"status": "failed", "cutoff": cutoff.isoformat(), "error": str(exc)}
+    store.record_event(cutoff, "published", snapshot["run_id"], now)
+    return {"status": "published", "cutoff": cutoff.isoformat(), "snapshot": snapshot}
+
+
 class ProductionAdapter:
-    """No checked-in trained checkpoint/data exists; intentionally never fabricates output."""
+    """Fail closed when no approved checkpoint/data has been provisioned."""
+
     version = "unavailable"
+    costs = None
+
     def infer(self, inputs: Inputs) -> dict[str, float]:
-        raise ModelUnavailable("PPO macro inference requires an externally provisioned, audited checkpoint and PIT inputs")
+        raise ModelUnavailableError(
+            "PPO macro inference requires an externally provisioned and audited checkpoint "
+            "and PIT inputs"
+        )
+
+
+class MissingProvider:
+    """No provider/data mapping is committed; never fabricate a PIT snapshot."""
+
+    def load_as_of(self, cutoff: datetime) -> Inputs:
+        raise InputUnavailableError("no approved PIT market/macro provider is configured")
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--enable-private-run", action="store_true")
     parser.add_argument("--store", default="var/private_weekly_portfolio.sqlite3")
+    parser.add_argument("--status", action="store_true")
     args = parser.parse_args()
+    if args.status:
+        store = SnapshotStore(args.store)
+        print(json.dumps(store.status(), indent=2, sort_keys=True))
+        return 0
     if args.enable_private_run:
-        os.environ["PANICRADAR_PRIVATE_RUN"] = "1"
-    # No provider/checkpoint adapter is enabled by default; absence is an explicit failed run.
-    raise SystemExit("No production provider/checkpoint configured. See scripts/cpm_replay/WEEKLY_INFERENCE.md")
+        os.environ[PRIVATE_RUN_ENV] = "1"
+    # No production provider/checkpoint is enabled without explicit provisioning.
+    store = SnapshotStore(args.store)
+    result = run_once(MissingProvider(), ProductionAdapter(), store, datetime.now(timezone.utc))
+    print(json.dumps(result, indent=2, sort_keys=True))
+    return 1 if result["status"] == "failed" else 0
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())
