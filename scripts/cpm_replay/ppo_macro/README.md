@@ -31,10 +31,11 @@ CPM GA/LSTM replay.
   2016-05-26 → 2026-12-17): prepends a declared static 60/30/10 warmup through
   2018-12-20 so PPO overlaps static until 2018-12-27, then compounds active
   PPO from 2019 onward (full-period ensemble final $157,122).
-- `runs/` — saved seed runs/logs (frozen price/macro npz, walk-forward pt,
-  macro-lag1, 200-iteration exploratory). Seed ensemble state is in
-  `runs/macro_s{0..7}_it100.npz` (8 seeds); walk-forward in
-  `runs/wf_macro_s{0..4}.pt` (5 seeds).
+- `runs/` — ignored, **not committed** research artifacts. Regenerate the
+  seed runs/logs (frozen price/macro npz, walk-forward pt, macro-lag1 and
+  early walk-forward `wf_early_macro_s{0..7}.pt`) with the training scripts
+  below; only derived replay JSON and reports are committed. `datasets/macro_daily.pqt`
+  and the other raw/derived datasets are likewise ignored local inputs.
 
 ## Key results (net, 10 bps per L1 turnover, OOS 2022-01-06 → 2026-12-17)
 
@@ -65,6 +66,9 @@ See `PPO_FINDINGS_REVIEW.md` for caveats (new research variant, not the
 pre-registered frozen spec; gates not yet run).
 
 ## Reproduce
+
+`runs/` and `datasets/` are gitignored; train/fetch the inputs locally first
+(commands below) before exporting or rebuilding the replay.
 
 ```bash
 cd scripts/cpm_replay/ppo_macro
@@ -99,14 +103,16 @@ uv run --quiet --python 3.11 --with "pandas<3" --with "numpy<2" --with "pyarrow<
   python fetch_macro.py
 ```
 
-Then build the replay dashboard with the challenger:
+Then build the replay dashboard with the early walk-forward challenger used
+for the public replay (or pass `out/ppo_macro_replay_data.json` for the frozen
+macro challenger):
 
 ```bash
 cd scripts/cpm_replay
 uv run --quiet --python 3.11 \
   --with "pandas<3" --with "numpy<2" --with "pyarrow<18" \
   python build_replay_dashboard.py \
-  --challenger-json out/ppo_macro_replay_data.json
+  --challenger-json out/ppo_macro_wf_early_replay_data.json
 ```
 
 Note: `export_challenger.py` writes `out/ppo_macro_replay_data.json`; the

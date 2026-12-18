@@ -26,8 +26,8 @@ const PortfolioReplay = () => {
           ← Model Portfolio
         </Link>
         <span className="hidden min-w-0 truncate text-slate-500 md:inline">
-          Research replay · Adaptive Core (CPM GA/LSTM) + Macro Allocator · separate from the
-          PanicRadar rules model
+          Research backtest only — not live signals or investment advice · Adaptive Core + Macro
+          Allocator (separate from the PanicRadar rules model)
         </span>
         <a
           href="/replay/algorithms.html"
@@ -46,7 +46,7 @@ const PortfolioReplay = () => {
           Full screen ↗
         </a>
         <span className="w-full text-center text-slate-500 md:hidden">
-          Research backtest (Adaptive Core + Macro Allocator) — not the PanicRadar rules model
+          Research backtest only — not live signals or investment advice.
         </span>
       </div>
       <div className="min-h-0 flex-1">

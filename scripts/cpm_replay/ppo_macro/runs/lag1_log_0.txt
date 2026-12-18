@@ -1,1 +1,0 @@
-macro_lag1_s0_it100: {'final': 1413.0, 'CAGR': 7.2, 'Sharpe': 0.38, 'vol': 36.2, 'MaxDD': -43.7} turn 0.165 meanw [0.353 0.306 0.341]

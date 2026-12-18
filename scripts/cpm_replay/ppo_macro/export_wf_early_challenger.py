@@ -171,7 +171,7 @@ def main():
             "color": "#f472b6",
             "desc": (
                 "Macro Allocator — macro-conditioned weekly BTC/ETH/USD allocation policy; yearly walk-forward, "
-                "8-seed ensemble, static warmup 2016-2018 then active from 2019, net 10 bps; research preview, not validated"
+                "8-seed action-ensemble portfolio, declared Fixed Mix 60/30/10 warmup 2016-2018 then active from 2019, net 10 bps; research preview, not validated"
             ),
             "model": "ppo_macro_wf_early",
             "feature_set": "price+macro",
@@ -262,20 +262,23 @@ def main():
 
     meta = payload["meta"]
     meta["desc"] = (
-        "Macro Allocator — 2016–2018 static 60/30/10 warmup, active allocation "
+        "Macro Allocator — 2016–2018 Fixed Mix 60/30/10 warmup, active allocation "
         "from 2018-12-27 decision (first active week ends 2019-01-03); yearly walk-forward, "
-        "8-seed ensemble, net 10 bps; research preview, not validated"
+        "8-seed action-ensemble portfolio, net 10 bps; research preview, not validated"
     )
     meta["range"] = [dates_all[0], dates_all[-1]]
     meta["weeks"] = len(full_frames)
     meta["latest_weights"] = full_frames[-1]["w"]
     meta["note"] = (
-        "2016-05-26 through 2018-12-20 use a declared static 60/30/10 warmup policy (Macro Allocator line "
+        "2016-05-26 through 2018-12-20 use a declared Fixed Mix 60/30/10 warmup policy, rebalanced weekly (Macro Allocator line "
         "overlaps static until 2018-12-27). Active allocation decisions start at the 2018-12-27 frame "
         "(first active return week ends 2019-01-03). Yearly walk-forward retraining with 4-week "
         "embargo: initial 2019 fold uses outcomes through 2018-12-31 minus embargo; each later "
         "year retrains on all prior outcomes. 8 seeds, net 10 bps, research only; not validated. "
-        "Underlying method: macro-conditioned PPO policy (see ppo_macro/)."
+        "Underlying method: macro-conditioned PPO policy (see ppo_macro/). Ensemble construction: "
+        "each seed's mean target weights are averaged across seeds each week, then that single "
+        "action-ensemble portfolio is compounded; the seed band shows individual seed equity paths, "
+        "not the mean of seed equity curves."
     )
     meta["split"] = {
         "static_warmup": [dates_all[0], dates_all[start - 1]],

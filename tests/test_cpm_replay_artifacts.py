@@ -86,6 +86,11 @@ def test_public_replay_html_embeds_current_challenger():
     assert "__DATA__" not in html
     for label in ("Adaptive Core", "Macro Allocator", "Fixed Mix 60/30/10", "algorithms.html"):
         assert label in html
+    assert '<meta name="robots" content="noindex, nofollow" />' in html
+    assert "Research backtest only" in html
+    assert "Final backtest allocation" in html
+    assert "not live signals or investment advice" in html
+    assert "1wk momentum*" in html
 
     match = re.search(
         r'<script id="data" type="application/json">(.*?)</script>', html, re.S
@@ -111,6 +116,8 @@ def test_algorithms_paper_contains_core_mechanics():
     assert "Schulman et al." in html
     assert "katex" in html.lower()
     assert "__DATA__" not in html
+    assert '<meta name="robots" content="noindex, nofollow" />' in html
+    assert "action-ensemble" in html.lower()
     assert len(html) > 20000
 
 

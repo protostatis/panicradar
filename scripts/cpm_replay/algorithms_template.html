@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="robots" content="noindex, nofollow" />
 <title>How the Strategies Work — A Technical Companion to the Crypto Portfolio Replay</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -130,7 +131,7 @@
   </header>
 
   <div class="abstract">
-    <b>Abstract.</b> This note documents the exact mechanics of the seven series plotted in the Crypto Portfolio Replay: Adaptive Core (the CPM weekly GA-LSTM allocator, formerly labelled “AI”), Macro Allocator (a macro-conditioned learned policy, technically PPO, with a declared static warmup), Fixed Mix 60/30/10, Equal weight, 1-week momentum, BTC, and ETH. We specify the input construction and execution convention, the Adaptive Core LSTM architecture and its custom genetic fitness objective (including the turnover and inverse-product concentration penalties), the Macro Allocator feature set, Dirichlet policy and PPO objective, the yearly walk-forward protocol with a four-week embargo, and the exact benchmark rules. We close with replay results, known limitations, and reproducibility pointers. All figures are backtests; none are live performance or investment advice.
+    <b>Abstract.</b> This note documents the exact mechanics of the seven series plotted in the Crypto Portfolio Replay: Adaptive Core (the CPM weekly GA-LSTM allocator, formerly labelled “AI”), Macro Allocator (a macro-conditioned learned policy, technically PPO, with a declared Fixed Mix 60/30/10 warmup), Fixed Mix 60/30/10, Equal weight, 1-week momentum, BTC, and ETH. We specify the input construction and execution convention, the Adaptive Core LSTM architecture and its custom genetic fitness objective (including the turnover and inverse-product concentration penalties), the Macro Allocator feature set, Dirichlet policy and PPO objective, the yearly walk-forward protocol with a four-week embargo, and the exact benchmark rules. We close with replay results, known limitations, and reproducibility pointers. All figures are backtests; none are live performance or investment advice.
   </div>
 
   <nav class="toc" aria-label="Contents">
@@ -190,7 +191,7 @@ w_t = |z_t| / ||z_t||_1                       # long-only simplex weights</pre>
 
     <h3>3.1 Environment, action and reward</h3>
     <p>At frame \(t\), the action \(w_t\) is a point on the 3-asset long-only simplex (no leverage, no shorting), selected from the policy distribution. The transition computes drift-aware L1 turnover against the drifted previous weights \(w^{\mathrm{drift}}_{t-1}\) and applies a one-way cost \(c=10\) bps per unit of L1 turnover (equivalently \(2c\) per unit of one-way turnover):</p>
-    <div class="eq"><div class="eqmath">\[ r^{\mathrm{net}}_t=w_t^\top(\mathbf 1+W_{t+1})-1-c\,\bigl\|w_t-w^{\mathrm{drift}}_{t-1}\bigr\|_1,\qquad r_t=100\ln\!\bigl(\max(1+r^{\mathrm{net}}_t,10^{-8})\bigr). \]</div><div class="eqno">(4)</div></div>
+    <div class="eq"><div class="eqmath">\[ r^{\mathrm{net}}_t=\left(1-c\,\bigl\|w_t-w^{\mathrm{drift}}_{t-1}\bigr\|_1\right) w_t^\top(\mathbf 1+W_{t+1})-1,\qquad r_t=100\ln\!\bigl(\max(1+r^{\mathrm{net}}_t,10^{-8})\bigr). \]</div><div class="eqno">(4)</div></div>
     <p>The log-growth reward is scaled by 100 for optimization stability.</p>
 
     <h3>3.2 Observation: 38 causal features plus previous weights</h3>
@@ -379,7 +380,7 @@ w_t = |z_t| / ||z_t||_1                       # long-only simplex weights</pre>
       <dt>Warmup</dt><dd>2016-05-26 → 2018-12-20 follows Fixed Mix 60/30/10; active decisions start 2018-12-27.</dd>
       <dt>Active OOS</dt><dd>First active return week ends 2019-01-03; runs through 2026-12-17 (416 weekly transitions).</dd>
       <dt>Retraining</dt><dd>For each year \(Y=2019,\dots,2026\), train on transitions whose outcome date is at least four weeks before 31 Dec \(Y-1\); scaler fit on that training set only.</dd>
-      <dt>Ensemble</dt><dd>Eight seeds (fold seed = base seed + 101·Y); the replay averages weights each week and shows the min–max seed band.</dd>
+      <dt>Ensemble</dt><dd>Eight seeds (fold seed = base seed + 101·Y); the replay averages each seed's mean target weights each week and then compounds that action-ensemble as one portfolio. The seed band shows the min–max range across individual seed equity paths, not a confidence interval around the ensemble. The same day-ensemble applies to the Adaptive Core mean track for comparison.</dd>
       <dt>Costs</dt><dd>10 bps per unit L1 turnover; drift-aware; long-only; no leverage.</dd>
     </div>
     <p>The early walk-forward is a new research variant, not the pre-registered frozen protocol: hyperparameters were not validation-frozen, deflated-Sharpe and matched-risk gates have not all been run, and the macro data are reconstructed yfinance history rather than point-in-time vintage observations. Treat it as a research preview.</p>
@@ -413,7 +414,7 @@ w_t = |z_t| / ||z_t||_1                       # long-only simplex weights</pre>
       <thead><tr><th class="l">Strategy</th><th>Final \$</th><th>CAGR</th><th>Sharpe</th><th>Max DD</th><th class="l">Notes</th></tr></thead>
       <tbody>
         <tr><td class="l">Adaptive Core (8 seeds)</td><td>101,698</td><td>54.7%</td><td>1.06</td><td>−66.4%</td><td class="l">~33% avg cash; no explicit cost</td></tr>
-        <tr><td class="l">Macro Allocator (8 seeds)</td><td>157,122</td><td>61.2%</td><td>1.10</td><td>−79.3%</td><td class="l">incl. static warmup; 10 bps</td></tr>
+        <tr><td class="l">Macro Allocator (8 seeds)</td><td>157,122</td><td>61.2%</td><td>1.10</td><td>−79.3%</td><td class="l">incl. Fixed Mix warmup; 10 bps</td></tr>
         <tr><td class="l">Fixed Mix 60/30/10</td><td>146,394</td><td>60.1%</td><td>1.04</td><td>−79.3%</td><td class="l">weekly rebalanced; no explicit cost</td></tr>
         <tr><td class="l">Equal weight</td><td>70,593</td><td>49.4%</td><td>1.02</td><td>−70.8%</td><td class="l">weekly rebalanced; no explicit cost</td></tr>
         <tr><td class="l">1wk momentum</td><td>439,412</td><td>77.6%</td><td>1.08</td><td>−79.4%</td><td class="l">costless; ~0.58× turnover/wk</td></tr>

@@ -1,1 +1,0 @@
-macro_s0_it200: dt 15.9s | OOS {'final': 1232.0, 'CAGR': 4.3, 'Sharpe': 0.31, 'vol': 41.0, 'MaxDD': -56.8} | val {'final': 1055.0, 'CAGR': 2.7, 'Sharpe': 0.28, 'vol': 41.6, 'MaxDD': -47.7} | test {'final': 1167.0, 'CAGR': 5.3, 'Sharpe': 0.33, 'vol': 40.6, 'MaxDD': -56.8} | turn 0.213 meanw [0.436 0.326 0.238]

@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="robots" content="noindex, nofollow" />
 <title>Crypto Portfolio Replay — weekly walk-forward</title>
 <style>
   :root{
@@ -47,6 +48,9 @@
   .frameidx{font-size:11px;color:var(--dim);font-variant-numeric:tabular-nums;white-space:nowrap}
   input[type=range]{flex:1 1 200px;min-width:140px;accent-color:#38bdf8;height:4px}
   .tb-right{display:flex;align-items:center;gap:8px;flex:0 0 auto;flex-wrap:wrap}
+  .riskbar{flex:0 0 100%;display:flex;align-items:flex-start;gap:8px;border-top:1px solid #3a2f1f;color:#e8d9b5;font-size:10.5px;line-height:1.45;padding-top:6px;margin-top:2px}
+  .riskbar b{color:#fde68a}
+  .riskbar .warnmark{color:#fbbf24;flex:0 0 auto}
   select{background:#142139;color:var(--txt);border:1px solid var(--line2);border-radius:8px;padding:5px 7px;font-size:12px}
   select:disabled{opacity:.55}
   .selwrap{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;color:var(--muted)}
@@ -105,6 +109,7 @@
   .lret{text-align:right;white-space:nowrap;min-width:58px}
   .lvsai{text-align:right;white-space:nowrap;min-width:62px}
   .lrow.head .lval,.lrow.head .lret,.lrow.head .lvsai{color:var(--dim)}
+  .leader-note{font-size:9.5px;line-height:1.35;color:var(--dim);padding:4px 2px 0;flex:0 0 auto}
   /* bottom charts */
   .rellegend{display:flex;gap:10px;align-items:center;font-size:10.5px;color:var(--muted);flex-wrap:wrap}
   /* guide drawer */
@@ -204,7 +209,7 @@
       <div class="sub" id="sub"></div>
     </div>
     <div class="top-actions">
-      <span class="pill" id="latest-pill" data-tip="The allocation chosen at the latest frame, held for the next 7 days."></span>
+      <span class="pill" id="latest-pill" data-tip="Final backtest allocation chosen at the last replay frame, held for the next 7 days in the backtest. Not a live signal or advice."></span>
       <button class="ghostbtn" id="btn-tour" data-tip="Open the 5-step starter guide again.">✨ Starter guide</button>
       <button class="ghostbtn" id="btn-guide" data-tip="Open the glossary: definitions of every metric and chart in plain English.">📖 Glossary</button>
       <a class="ghostbtn" href="algorithms.html" target="_blank" rel="noopener noreferrer" data-tip="Open the LaTeX-style mini paper: exact rules, equations, custom loss/fitness, costs and limitations for each strategy.">📄 Algorithm paper ↗</a>
@@ -246,6 +251,10 @@
       </select></label>
       <label class="chip" data-tip="<b>Log scale (logarithmic y-axis).</b><br>On a normal axis, early years look flat because $1,000 → $2,000 is tiny next to $100,000. On a log scale, equal vertical distance = equal percentage gain: a 2× gain is the same height whether you have $1k or $100k. Turn it off to see raw dollar amounts."><input type="checkbox" id="chk-log" checked> Log scale <span class="info">?</span></label>
       <label class="chip" data-tip="<b>Ghost future.</b><br>When on, the part of each line after the selected frame is shown faintly so you keep context. Turn it off to see only what was known up to the selected frame (no peeking ahead)."><input type="checkbox" id="chk-ghost" checked> Ghost <span class="info">?</span></label>
+    </div>
+    <div class="riskbar" role="note" aria-label="Research backtest disclosures">
+      <span class="warnmark" aria-hidden="true">◆</span>
+      <span><b>Research backtest only — historical simulation, not live signals or investment advice.</b> Macro Allocator is experimental (not validated; macro history reconstructed, not PIT-vintage). Cost assumptions differ: Macro Allocator pays 10 bps per L1 turnover; Adaptive Core and benchmarks are gross of explicit costs. 1wk momentum is costless and high turnover — a gross upper bound.</span>
     </div>
   </section>
 
@@ -321,6 +330,7 @@
         <div class="framesub" id="leader-sub">value · return · vs Core</div>
       </div>
       <div class="ltable" id="ltable"></div>
+      <div class="leader-note" id="leader-note">*1wk momentum is costless in replay and turns over ~0.58× one-way per week — gross upper bound.</div>
     </div>
   </section>
 
@@ -337,7 +347,7 @@
     <button class="closebtn" id="guide-close">✕</button>
   </div>
   <div class="drawer-body">
-    <div class="callout"><b>Short version:</b> this replays a simple weekly Adaptive Core portfolio recipe over 552 weeks (2016–2026) and compares it with dumb rules. The Adaptive Core mostly holds about 1/3 cash and splits the rest roughly between BTC and ETH, so it falls less in crashes but also grows less in booms. It is a <b>de-risked fixed-weight mix</b>, not a market-timing oracle.</div>
+    <div class="callout"><b>Short version:</b> this replays a simple weekly Adaptive Core portfolio recipe over 552 weeks (2016–2026) and compares it with dumb rules. The Adaptive Core mostly holds about 1/3 cash and splits the rest roughly between BTC and ETH, so it falls less in crashes but also grows less in booms. It is a <b>de-risked fixed-weight mix</b>, not a market-timing oracle. This is a <b>research backtest only</b> — not live signals and not investment advice.</div>
     <h3>What is a “frame”?</h3>
     <p>A frame is the end of one 7-day rebalance window. One frame = one week. Stepping through frames replays history one week at a time. Everything on screen updates “as of” the selected frame (using only data up to that date).</p>
     <h3>What is the Adaptive Core allocation doing?</h3>
@@ -351,7 +361,7 @@
     <div class="term">
       <b>Fixed Mix 60/30/10</b><span>60% BTC, 30% ETH, 10% USD, rebalanced back to those weights every week. The main “boring baseline”.</span>
       <b>Equal weight</b><span>1/3 BTC, 1/3 ETH, 1/3 USD, rebalanced weekly.</span>
-      <b>1wk momentum</b><span>Hold whichever of BTC or ETH went up more last week, 100% invested. A simple trend-chasing rule.</span>
+      <b>1wk momentum*</b><span>Hold whichever of BTC or ETH went up more last week, 100% invested. A simple trend-chasing rule. *Costless in this replay and very high turnover — a gross upper bound.</span>
       <b>BTC / ETH</b><span>Holding 100% of that coin.</span>
     </div>
     <h3>Metric definitions (ELI5)</h3>
@@ -423,7 +433,7 @@
     ai:     {label:'Adaptive Core', color:'#22c55e', defaultOn:true,  desc:'The weekly Adaptive Core allocation recipe.'},
     static: {label:'Fixed Mix 60/30/10', color:'#38bdf8', defaultOn:true, desc:'60% BTC, 30% ETH, 10% USD, rebalanced back to fixed weights weekly.'},
     equal:  {label:'Equal weight', color:'#a78bfa', defaultOn:true, desc:'1/3 BTC, 1/3 ETH, 1/3 USD, rebalanced weekly.'},
-    mom:    {label:'1wk momentum', color:'#f59e0b', defaultOn:false, desc:'Hold whichever of BTC/ETH rose more last week.'},
+    mom:    {label:'1wk momentum*', color:'#f59e0b', defaultOn:false, desc:'Hold whichever of BTC/ETH rose more last week. Costless in replay with very high turnover (~0.58× one-way/week) — a gross upper bound.'},
     btc:    {label:'BTC', color:'#fb923c', defaultOn:false, desc:'100% Bitcoin.'},
     eth:    {label:'ETH', color:'#818cf8', defaultOn:false, desc:'100% Ethereum.'},
   };
@@ -436,6 +446,16 @@
   const CH_SEED_IDS = CH ? ((CH.meta && Array.isArray(CH.meta.seed_ids)) ? CH.meta.seed_ids.map(String).filter(id=>CH_SEEDS[id]) : Object.keys(CH_SEEDS)) : [];
   const CH_MEAN_EQ = CH ? CH.frames.map(f=>f.eq) : null;
   const CH_MEAN_W = CH ? CH.frames.map(f=>normW(f.w)) : null;
+  const CH_SPLIT = CH && CH.meta && CH.meta.split && typeof CH.meta.split === 'object' ? CH.meta.split : null;
+  const CH_ACTIVE_START = (CH_SPLIT && Array.isArray(CH_SPLIT.oos) && CH_SPLIT.oos[0]) ? CH_SPLIT.oos[0] : (CH ? CH.start_date : '');
+  const CH_WARMUP_END = (CH_SPLIT && Array.isArray(CH_SPLIT.static_warmup) && CH_SPLIT.static_warmup[1]) ? CH_SPLIT.static_warmup[1] : '';
+  function chTrackNote(){
+    if(!CH) return '';
+    if(CH_WARMUP_END && CH_ACTIVE_START && CH_WARMUP_END !== CH_ACTIVE_START){
+      return 'Track runs ' + CH.start_date + ' → ' + CH.end_date + ' with a declared Fixed Mix 60/30/10 warmup through ' + CH_WARMUP_END + '; active ' + CH.label + ' decisions start ' + CH_ACTIVE_START + '.';
+    }
+    return 'Causal OOS track ' + CH.start_date + ' → ' + CH.end_date + '.';
+  }
   if(CH){
     META.ch = {label: CH.label, color: CH.color, defaultOn: true, desc: CH.desc || 'Optional challenger policy.'};
   }
@@ -466,8 +486,8 @@
 
   document.title = 'Crypto Portfolio Replay — weekly walk-forward';
   $('h1').textContent = 'Crypto Portfolio Replay';
-  $('sub').textContent = 'Walk-forward weekly replay · ' + F[0].d + ' → ' + F[N-1].d + ' · ' + N + ' frames · $1,000 start · Adaptive Core = 8-seed mean (band = min–max range)' + (CH ? ' · challenger ' + CH.label + ' from ' + CH.start_date + ' ($1k rebased)' : '');
-  $('foot').textContent = DATA.meta.source + ' · Hover any chart or ? icon for details · Drag charts to scrub · ←/→ step, Space play/pause.' + (CH ? ' · Challenger: ' + CH.label + ' (' + CH.start_date + ' → ' + CH.end_date + ', $1,000 rebased at start)' : '');
+  $('sub').textContent = 'Walk-forward weekly replay · ' + F[0].d + ' → ' + F[N-1].d + ' · ' + N + ' frames · $1,000 start · Adaptive Core = 8-seed mean (band = min–max range)' + (CH ? ' · challenger ' + CH.label + ' from ' + CH.start_date + ' ($1k rebased' + (CH_WARMUP_END ? '; Fixed Mix warmup through ' + CH_WARMUP_END + ', active from ' + CH_ACTIVE_START : '') + ')' : '');
+  $('foot').textContent = DATA.meta.source + ' · Hover any chart or ? icon for details · Drag charts to scrub · ←/→ step, Space play/pause.' + (CH ? ' · Challenger: ' + CH.label + ' (' + CH.start_date + ' → ' + CH.end_date + ', $1,000 rebased at start; ' + (CH_WARMUP_END ? 'Fixed Mix warmup through ' + CH_WARMUP_END + ', active from ' + CH_ACTIVE_START : 'causal OOS') + ')' : '');
   $('slider').max = N-1;
   const SEEDS = DATA.seeds;
   const SEED_IDS = Object.keys(SEEDS);
@@ -516,7 +536,7 @@
   function chViewLabel(){
     if(!CH) return '';
     if(chSeedView()) return CH.label + ' · seed ' + state.seed;
-    return CH.label + (CH_SEED_IDS.length ? ' (mean)' : '');
+    return CH.label + (CH_SEED_IDS.length ? ' (action ensemble)' : '');
   }
   function seedRangeW(i){
     if(CH && state.policy === 'ch'){
@@ -704,7 +724,7 @@
       const w = chWAt(i);
       const head = chSeedView()
         ? esc(CH.label) + ' seed ' + esc(state.seed) + ' allocation'
-        : (CH_SEED_IDS.length ? esc(CH.label) + ' mean allocation (' + CH_SEED_IDS.length + ' seeds)' : esc(CH.label) + ' allocation');
+        : (CH_SEED_IDS.length ? esc(CH.label) + ' action-ensemble allocation (' + CH_SEED_IDS.length + ' seeds)' : esc(CH.label) + ' allocation');
       return '<b>' + f.d + '</b><div class="tsub">' + head + ' chosen at this frame, held next 7 days:</div>' + weightRowsHtml(w);
     }
     const w = aiW(i);
@@ -724,8 +744,8 @@
         + '<div class="tsub">Above 1× = ' + esc(CH.label) + ' ahead; below = behind. Both sides rebased to $1,000 at ' + esc(CH.start_date) + '.</div>';
     }
     return '<b>' + f.d + '</b>'
-      + '<div class="trow"><span><span class="tdot" style="background:#38bdf8"></span>Adaptive Core ÷ Fixed Mix 60/30/10</span><span>' + (f.eq.ai/f.eq.static).toFixed(3) + '×</span></div>'
-      + '<div class="trow"><span><span class="tdot" style="background:#a78bfa"></span>Adaptive Core ÷ equal weight</span><span>' + (f.eq.ai/f.eq.equal).toFixed(3) + '×</span></div>'
+      + '<div class="trow"><span><span class="tdot" style="background:#38bdf8"></span>Adaptive Core ÷ Fixed Mix 60/30/10</span><span>' + (EQ.ai[i]/f.eq.static).toFixed(3) + '×</span></div>'
+      + '<div class="trow"><span><span class="tdot" style="background:#a78bfa"></span>Adaptive Core ÷ equal weight</span><span>' + (EQ.ai[i]/f.eq.equal).toFixed(3) + '×</span></div>'
       + '<div class="tsub">Above 1× = Adaptive Core ahead; below = behind</div>';
   }
   const EQ = Object.fromEntries(KEYS.map(k=>[k, F.map(f=>f.eq[k])]));
@@ -910,21 +930,27 @@
     const lower = new Array(LN).fill(0);
     assets.forEach(([name,j,color])=>{
       const upper = WA.map((row,l)=>lower[l] + row[j]);
-      let d='';
-      for(let l=0;l<LN;l++) d += (l===0?'M':'L') + X(G(l)).toFixed(2) + ' ' + Y(lower[l]).toFixed(2);
-      for(let l=LN-1;l>=0;l--) d += 'L' + X(G(l)).toFixed(2) + ' ' + Y(upper[l]).toFixed(2);
-      d += 'Z';
-      svg.appendChild(svgEl('path', {d, fill:color, opacity:.24}));
+      // When Ghost is off, never draw or hint at weights after the cursor.
+      if(state.ghost){
+        let d='';
+        for(let l=0;l<LN;l++) d += (l===0?'M':'L') + X(G(l)).toFixed(2) + ' ' + Y(lower[l]).toFixed(2);
+        for(let l=LN-1;l>=0;l--) d += 'L' + X(G(l)).toFixed(2) + ' ' + Y(upper[l]).toFixed(2);
+        d += 'Z';
+        svg.appendChild(svgEl('path', {d, fill:color, opacity:.24}));
+        let dl=''; for(let l=0;l<LN;l++) dl += (l===0?'M':'L') + X(G(l)).toFixed(2) + ' ' + Y(upper[l]).toFixed(2);
+        svg.appendChild(svgEl('path', {d:dl, fill:'none', stroke:color, 'stroke-width':1, opacity:.35}));
+      }
       if(boldEndL >= 0){
         let d2='';
         for(let l=0;l<=boldEndL;l++) d2 += (l===0?'M':'L') + X(G(l)).toFixed(2) + ' ' + Y(lower[l]).toFixed(2);
         for(let l=boldEndL;l>=0;l--) d2 += 'L' + X(G(l)).toFixed(2) + ' ' + Y(upper[l]).toFixed(2);
         d2 += 'Z';
         svg.appendChild(svgEl('path', {d: d2, fill:color, opacity:.72}));
+        if(!state.ghost){
+          let dl2=''; for(let l=0;l<=boldEndL;l++) dl2 += (l===0?'M':'L') + X(G(l)).toFixed(2) + ' ' + Y(upper[l]).toFixed(2);
+          svg.appendChild(svgEl('path', {d:dl2, fill:'none', stroke:color, 'stroke-width':1, opacity:.7}));
+        }
       }
-      // boundary line
-      let dl=''; for(let l=0;l<LN;l++) dl += (l===0?'M':'L') + X(G(l)).toFixed(2) + ' ' + Y(upper[l]).toFixed(2);
-      svg.appendChild(svgEl('path', {d:dl, fill:'none', stroke:color, 'stroke-width':1, opacity:.35}));
       for(let l=0;l<LN;l++) lower[l]=upper[l];
     });
     const px=X(state.idx);
@@ -1022,12 +1048,12 @@
     const cname = esc(CH.label);
     $('policy-wrap').style.display = '';
     $('policy-sel').value = state.policy;
-    $('policy-wrap').setAttribute('data-tip', '<b>Primary policy.</b><br>Switch between <b>Adaptive Core</b> (full 2016→ history) and <b>' + cname + '</b> (' + esc(CH.start_date) + ' → ' + esc(CH.end_date) + '; causal OOS). With ' + cname + ' selected, all charts, snapshot metrics, relative chart and leaderboard use the common OOS window rebased to $1,000 at ' + esc(CH.start_date) + ' for a fair comparison.');
+    $('policy-wrap').setAttribute('data-tip', '<b>Primary policy.</b><br>Switch between <b>Adaptive Core</b> (full 2016→ history) and <b>' + cname + '</b> (' + esc(CH.start_date) + ' → ' + esc(CH.end_date) + '; causal track). With ' + cname + ' selected, charts, snapshot metrics, relative chart and leaderboard use the common window rebased to $1,000 at ' + esc(CH.start_date) + ' for a fair comparison. ' + esc(chTrackNote()));
     $('seed-label').textContent = chMode ? CH.label : 'Adaptive Core';
     if(chMode){
       $('seed-wrap').setAttribute('data-tip', '<b>Which ' + cname + ' path to show.</b><br>' + (CH_SEED_IDS.length
-        ? '<b>Ensemble (' + CH_SEED_IDS.length + ' seeds)</b> averages the seeded runs. Pick a single seed to inspect one trajectory. The ' + cname + ' band on the chart is the min–max range across seeds. ' + cname + ' starts ' + esc(CH.start_date) + ' (causal OOS; equity rebased to $1,000 there).'
-        : 'No seed runs are embedded, so a single ' + cname + ' path is shown. Starts ' + esc(CH.start_date) + ' (causal OOS; equity rebased to $1,000 there).'));
+        ? '<b>Ensemble (' + CH_SEED_IDS.length + ' seeds)</b> averages each seed\'s target actions each week, then compounds that action-ensemble as one portfolio. Pick a single seed to inspect one seed\'s trajectory. The ' + cname + ' band is the min–max range across individual seed equity paths. ' + esc(chTrackNote()) + ' Equity is rebased to $1,000 at its first frame.'
+        : 'No seed runs are embedded, so a single ' + cname + ' path is shown. ' + esc(chTrackNote()) + ' Equity is rebased to $1,000 at its first frame.'));
     } else {
       $('seed-wrap').setAttribute('data-tip', AI_SEED_TIP + ' Use Policy to switch to ' + cname + ' and choose its seeds.');
     }
@@ -1041,25 +1067,25 @@
     $('rel-title-text').textContent = 'Relative vs ' + short + ' (' + short + ' ÷ benchmark)';
     $('rel-leg-static').textContent = short + ' ÷ Fixed Mix';
     $('rel-leg-equal').textContent = short + ' ÷ equal';
-    $('eq-info').setAttribute('data-tip', EQ_INFO_TIP + '<br><b>' + cname + ':</b> causal OOS from ' + esc(CH.start_date) + ' to ' + esc(CH.end_date) + ' (' + CH_M + ' frames), equity rebased to $1,000 at its first frame; no line before that date. Both policies\' lines stay on the chart; Policy switches the snapshot, weights and seed band.');
-    $('snap-info').setAttribute('data-tip', SNAP_INFO_TIP + '<br><b>Challenger:</b> when Policy = ' + cname + ', stats cover ' + cname + '\'s own window (' + esc(CH.start_date) + ' → frame) and Fixed Mix/equal are rebased to the same start date for a fair comparison.');
+    $('eq-info').setAttribute('data-tip', EQ_INFO_TIP + '<br><b>' + cname + ':</b> ' + esc(chTrackNote()) + ' (' + CH_M + ' frames), equity rebased to $1,000 at its first frame; no line before that date. The ' + cname + ' line is the action-ensemble portfolio (mean target weights across seeds each week, compounded as one track); the band shows individual seed equity paths. Both policies\' lines stay on the chart; Policy switches the snapshot, weights and seed band.');
+    $('snap-info').setAttribute('data-tip', SNAP_INFO_TIP + '<br><b>Challenger:</b> when Policy = ' + cname + ', stats cover ' + cname + '\'s track (' + esc(CH.start_date) + ' → frame; ' + (CH_WARMUP_END ? 'declared Fixed Mix 60/30/10 warmup through ' + esc(CH_WARMUP_END) + ', active from ' + esc(CH_ACTIVE_START) : 'causal') + ') and Fixed Mix/equal are rebased to the same start date for a fair comparison.');
     $('val-info').setAttribute('data-tip', VAL_INFO_TIP + (chMode
-      ? ' <b>' + cname + '</b> starts ' + esc(CH.start_date) + ' with its own $1,000 rebase (causal OOS).'
+      ? ' <b>' + cname + '</b> ' + esc(chTrackNote()) + ' Equity is rebased to $1,000 at its first frame.'
       : ' <b>' + cname + '</b> starts later (' + esc(CH.start_date) + '), rebased to $1,000 there.'));
     $('alloc-info').setAttribute('data-tip', ALLOC_INFO_TIP + (chMode
-      ? ' Showing ' + cname + ' — weights only exist from ' + esc(CH.start_date) + '.'
+      ? ' Showing ' + cname + ' — weights run from ' + esc(CH.start_date) + (CH_WARMUP_END ? ' (Fixed Mix warmup through ' + esc(CH_WARMUP_END) + '; active from ' + esc(CH_ACTIVE_START) + ')' : '') + '.'
       : ' Switch Policy to ' + cname + ' to see its weights.'));
     $('allocchart-info').setAttribute('data-tip', ALLOCCHART_INFO_TIP + (chMode
-      ? ' Showing ' + cname + ' weights, starting ' + esc(CH.start_date) + '.'
+      ? ' Showing ' + cname + ' weights, starting ' + esc(CH.start_date) + (CH_WARMUP_END ? ' (Fixed Mix warmup through ' + esc(CH_WARMUP_END) + '; active from ' + esc(CH_ACTIVE_START) + ')' : '') + '.'
       : ' Switch Policy to ' + cname + ' to see its allocation stack.'));
     if(chMode){
-      $('rel-info').setAttribute('data-tip', '<b>Who is ahead, ' + cname + ' or the simple benchmark?</b><br>Each line is ' + cname + '\'s value divided by a benchmark\'s value at the same frame, both rebased to $1,000 at ' + esc(CH.start_date) + '. Above 1× ' + cname + ' is ahead; below 1× it is behind; 1× means tied.');
+      $('rel-info').setAttribute('data-tip', '<b>Who is ahead, ' + cname + ' or the simple benchmark?</b><br>Each line is ' + cname + '\'s value divided by a benchmark\'s value at the same frame, both rebased to $1,000 at ' + esc(CH.start_date) + (CH_WARMUP_END ? ' (includes the declared Fixed Mix 60/30/10 warmup through ' + esc(CH_WARMUP_END) + '; active decisions from ' + esc(CH_ACTIVE_START) + ')' : '') + '. Above 1× ' + cname + ' is ahead; below 1× it is behind; 1× means tied.');
     } else {
-      $('rel-info').setAttribute('data-tip', REL_INFO_TIP + '<br><b>Challenger:</b> switch Policy to ' + cname + ' to view its relative track (benchmarks rebased to its first frame, ' + esc(CH.start_date) + ').');
+      $('rel-info').setAttribute('data-tip', REL_INFO_TIP + '<br><b>Challenger:</b> switch Policy to ' + cname + ' to view its relative track (benchmarks rebased to its first frame, ' + esc(CH.start_date) + (CH_WARMUP_END ? '; includes declared Fixed Mix 60/30/10 warmup through ' + esc(CH_WARMUP_END) : '') + ').');
     }
-    $('leader-info').setAttribute('data-tip', LEADER_INFO_TIP + '<br><b>' + cname + ':</b> starts ' + esc(CH.start_date) + ' with $1,000 rebased there; its "vs Core" compares Adaptive Core over the same window. When Policy = ' + cname + ', all rows are rebased to ' + esc(CH.start_date) + ' for a fair comparison.');
+    $('leader-info').setAttribute('data-tip', LEADER_INFO_TIP + '<br><b>' + cname + ':</b> track runs ' + esc(CH.start_date) + ' → ' + esc(CH.end_date) + (CH_WARMUP_END ? ' with declared Fixed Mix 60/30/10 warmup through ' + esc(CH_WARMUP_END) + '; active decisions from ' + esc(CH_ACTIVE_START) : '') + '; equity rebased to $1,000 at its first frame. Its "vs Core" compares Adaptive Core over the same window. When Policy = ' + cname + ', all rows are rebased to ' + esc(CH.start_date) + ' for a fair comparison.');
     const rangeAI = ' In ensemble mode the small line shows the min–max across the 8 seeds.';
-    const rangeCh = CH_SEED_IDS.length ? (state.seed==='ensemble' ? ' In mean mode the small line shows the min–max across the ' + CH_SEED_IDS.length + ' seeds.' : '') : '';
+    const rangeCh = CH_SEED_IDS.length ? (state.seed==='ensemble' ? ' In action-ensemble mode the small line shows the min–max across the ' + CH_SEED_IDS.length + ' individual seed paths.' : '') : '';
     const rangeNote = chMode ? rangeCh : rangeAI;
     const wtips = [
       '<b>BTC weight at this frame.</b><br>Percentage of the total portfolio ' + sh + ' puts in Bitcoin for the next 7-day window. More BTC = more upside and more crash risk.' + rangeNote,
@@ -1105,9 +1131,9 @@
         const seedDesc = CH_SEED_IDS.length
           ? (chSeedView()
               ? ' Currently showing seed ' + esc(state.seed) + '; the band is the min–max across all ' + CH_SEED_IDS.length + ' seeds.'
-              : ' Currently showing the mean across all ' + CH_SEED_IDS.length + ' seeds; the band is the min–max range.')
+              : ' Currently showing the action ensemble (mean target weights across all ' + CH_SEED_IDS.length + ' seeds each week, compounded as one portfolio); the band shows individual seed equity paths.')
           : '';
-        desc = esc(CH.desc || 'Optional challenger policy.') + ' Starts ' + esc(CH.start_date) + ' (causal OOS; equity rebased to $1,000 there; no line before that date).' + seedDesc;
+        desc = esc(CH.desc || 'Optional challenger policy.') + ' ' + esc(chTrackNote()) + ' Equity is rebased to $1,000 at its first frame; no line before that date.' + seedDesc;
       } else {
         label = META[k].label;
         tipLabel = META[k].label;
@@ -1150,7 +1176,7 @@
       if(k==='ai'){
         desc = aiSeedView() ? 'Single seeded GA run (seed ' + state.seed + ').' : 'Mean of ' + SEED_IDS.length + ' seeded GA runs. Green band on chart = min–max across seeds.';
       } else if(k==='ch'){
-        desc = esc(CH.desc || 'Optional challenger policy.') + ' Starts ' + esc(CH.start_date) + '; equity rebased to $1,000 there.' + (CH_SEED_IDS.length ? (chSeedView() ? ' Single seeded run (seed ' + esc(state.seed) + ').' : ' Mean of ' + CH_SEED_IDS.length + ' seeds; band = min–max across seeds.') : '') + ' Its "vs Core" compares Adaptive Core over the same window.';
+        desc = esc(CH.desc || 'Optional challenger policy.') + ' ' + esc(chTrackNote()) + ' Equity rebased to $1,000 at its first frame.' + (CH_SEED_IDS.length ? (chSeedView() ? ' Single seeded run (seed ' + esc(state.seed) + ').' : ' Action-averaged ensemble of ' + CH_SEED_IDS.length + ' seeds (mean target weights each week compounded as one portfolio); band = min–max across individual seed paths.') : '') + ' Its "vs Core" compares Adaptive Core over the same window.';
       } else {
         desc = META[k].desc;
       }
@@ -1180,9 +1206,9 @@
     $('ltable').innerHTML = h;
     const sub = $('leader-sub');
     if(CH && chMode){
-      sub.textContent = chLi >= 0 ? LEADER_SUB_TEXT + ' · since ' + CH.start_date : CH.label + ' starts ' + CH.start_date;
+      sub.textContent = chLi >= 0 ? LEADER_SUB_TEXT + ' · since ' + CH.start_date + (CH_WARMUP_END ? ' (incl. warmup)' : '') : CH.label + ' starts ' + CH.start_date;
     } else {
-      sub.textContent = CH ? LEADER_SUB_TEXT + ' · ' + CH.label + ' row rebased since ' + CH.start_date : LEADER_SUB_TEXT;
+      sub.textContent = CH ? LEADER_SUB_TEXT + ' · ' + CH.label + ' row rebased since ' + CH.start_date + (CH_WARMUP_END ? ' (incl. warmup)' : '') : LEADER_SUB_TEXT;
     }
   }
   // leader grid has 4 columns; adjust css class via style override
@@ -1225,7 +1251,7 @@
         gapEl.textContent = '—';
         gapEl.className = 'gap-v';
         $('m-gap-sub').textContent = before ? 'not live yet' : 'outside range';
-        $('m-seedline').innerHTML = '<b>' + esc(CH.label) + ':</b> ' + (before ? 'causal OOS starts ' + esc(CH.start_date) + ' — no data before that frame.' : 'no data after ' + esc(CH.end_date) + '.');
+        $('m-seedline').innerHTML = '<b>' + esc(CH.label) + ':</b> ' + (before ? 'track starts ' + esc(CH.start_date) + (CH_WARMUP_END ? ' (Fixed Mix warmup through ' + esc(CH_WARMUP_END) + '; active from ' + esc(CH_ACTIVE_START) + ')' : '') + ' — no data before that frame.' : 'no data after ' + esc(CH.end_date) + '.');
         ['m-cagr','m-sharpe','m-dd','m-1y'].forEach(id=>{ $(id).textContent = '—'; if(id==='m-1y') $(id).className = 'mv'; });
         ['m-cagr-sub','m-sharpe-sub','m-dd-sub','m-1y-sub'].forEach(id=>{ $(id).textContent = before ? 'not live yet' : 'outside range'; });
         $('w-btc').textContent = '—'; $('w-eth').textContent = '—'; $('w-usd').textContent = '—';
@@ -1238,15 +1264,15 @@
         const li = chLocal(i);
         const st = chBenchValue('static', i);
         $('m-ai').textContent = fmtMoney(val);
-        $('m-ai-sub').textContent = fmtPct(val/1000-1) + ' since ' + CH.start_date + (state.seed==='ensemble' ? '' : ' · seed ' + state.seed + ' path');
+        $('m-ai-sub').textContent = fmtPct(val/1000-1) + ' since ' + CH.start_date + (CH_WARMUP_END ? ' · incl. warmup' : '') + (state.seed==='ensemble' ? '' : ' · seed ' + state.seed + ' path');
         const gap = st ? val/st - 1 : 0;
         gapEl.textContent = (gap>=0?'+':'') + (gap*100).toFixed(1) + '%';
         gapEl.className = 'gap-v ' + (gap>=0?'pos':'neg');
         $('m-gap-sub').textContent = 'Fixed Mix ' + fmtCompact(st);
         if(CH_BAND){
-          $('m-seedline').innerHTML = '<b>' + CH_SEED_IDS.length + '-seed range at this frame:</b> ' + fmtMoney(CH_BAND[li][0]) + ' – ' + fmtMoney(CH_BAND[li][1]) + (state.seed==='ensemble' ? ' · shown: mean' : ' · shown: seed ' + esc(state.seed)) + ' · OOS from ' + esc(CH.start_date);
+          $('m-seedline').innerHTML = '<b>' + CH_SEED_IDS.length + '-seed range at this frame:</b> ' + fmtMoney(CH_BAND[li][0]) + ' – ' + fmtMoney(CH_BAND[li][1]) + (state.seed==='ensemble' ? ' · shown: action ensemble' : ' · shown: seed ' + esc(state.seed)) + ' · active from ' + esc(CH_ACTIVE_START) + ' · track from ' + esc(CH.start_date) + (CH_WARMUP_END ? ' (incl. warmup)' : '');
         } else {
-          $('m-seedline').innerHTML = '<b>' + esc(CH.label) + ':</b> single path · $1,000 rebased at ' + esc(CH.start_date) + ' (causal OOS)';
+          $('m-seedline').innerHTML = '<b>' + esc(CH.label) + ':</b> single path · $1,000 rebased at ' + esc(CH.start_date) + (CH_WARMUP_END ? ' (Fixed Mix warmup through ' + esc(CH_WARMUP_END) + '; active from ' + esc(CH_ACTIVE_START) + ')' : '');
         }
         const s = calcStats(CH_EQ, li);
         const ss = calcStats(CH_STATIC_SLICE, li);
@@ -1340,8 +1366,8 @@
       const date = CH_FRAMES[last].d;
       const lw = chSeedView() ? normW(CH_SEEDS[state.seed].w[last]) : CH_MEAN_W[last];
       if(state.seed==='ensemble'){
-        pill.innerHTML = '<span class="dot" style="background:' + CH.color + '"></span>Latest ' + esc(CH.label) + ' signal <b>' + esc(date) + '</b> · BTC <b>' + pctS(lw[0]) + '</b> · ETH <b>' + pctS(lw[1]) + '</b> · USD <b>' + pctS(lw[2]) + '</b>';
-        let tip = '<b>' + esc(CH.label) + ' allocation chosen at its latest frame (' + esc(date) + '), held for the next 7 days.</b><br>Starts ' + esc(CH.start_date) + ' (causal OOS; equity rebased to $1,000 there).';
+        pill.innerHTML = '<span class="dot" style="background:' + CH.color + '"></span>Final backtest allocation (' + esc(CH.label) + ' action ensemble) <b>' + esc(date) + '</b> · BTC <b>' + pctS(lw[0]) + '</b> · ETH <b>' + pctS(lw[1]) + '</b> · USD <b>' + pctS(lw[2]) + '</b>';
+        let tip = '<b>Final backtest allocation chosen at the last replay frame (' + esc(date) + '), held for the next 7 days in the backtest.</b><br>Not a live signal or investment advice. ' + esc(chTrackNote()) + ' Equity is rebased to $1,000 at its first frame.';
         if(CH_SEED_IDS.length){
           const rr = [0,1,2].map(j=>{
             let lo=Infinity, hi=-Infinity;
@@ -1352,18 +1378,18 @@
         }
         pill.setAttribute('data-tip', tip);
       } else {
-        pill.innerHTML = '<span class="dot" style="background:' + CH.color + '"></span>Latest ' + esc(CH.label) + ' seed ' + esc(state.seed) + ' <b>' + esc(date) + '</b> · BTC <b>' + pctS(lw[0]) + '</b> · ETH <b>' + pctS(lw[1]) + '</b> · USD <b>' + pctS(lw[2]) + '</b>';
-        pill.setAttribute('data-tip', 'Allocation of ' + esc(CH.label) + ' seed ' + esc(state.seed) + ' at its latest frame (' + esc(date) + '), held for the next 7 days. Switch ' + esc(CH.label) + ' to Ensemble to see the mean and seed range.');
+        pill.innerHTML = '<span class="dot" style="background:' + CH.color + '"></span>Final backtest allocation · ' + esc(CH.label) + ' seed ' + esc(state.seed) + ' <b>' + esc(date) + '</b> · BTC <b>' + pctS(lw[0]) + '</b> · ETH <b>' + pctS(lw[1]) + '</b> · USD <b>' + pctS(lw[2]) + '</b>';
+        pill.setAttribute('data-tip', 'Final backtest allocation of ' + esc(CH.label) + ' seed ' + esc(state.seed) + ' at the last replay frame (' + esc(date) + '), held for the next 7 days in the backtest. Not a live signal or advice. Switch ' + esc(CH.label) + ' to Ensemble to see the action ensemble and seed range.');
       }
     } else {
       const lw = aiW(N-1);
       if(state.seed==='ensemble'){
         const rng = DATA.meta.latest_ranges;
-        pill.innerHTML = '<span class="dot" style="background:#22c55e"></span>Latest mean signal <b>' + DATA.meta.range[1] + '</b> · BTC <b>' + pctS(lw[0]) + '</b> · ETH <b>' + pctS(lw[1]) + '</b> · USD <b>' + pctS(lw[2]) + '</b>';
-        pill.setAttribute('data-tip', '<b>Ensemble mean allocation chosen at the latest frame (' + DATA.meta.range[1] + '), held for the next 7 days.</b><br>Across the ' + SEED_IDS.length + ' seeds the latest weights range: BTC ' + pctS(rng[0][0]) + '–' + pctS(rng[0][1]) + ', ETH ' + pctS(rng[1][0]) + '–' + pctS(rng[1][1]) + ', USD ' + pctS(rng[2][0]) + '–' + pctS(rng[2][1]) + '. Single-seed allocations are noisy — prefer the mean/range.' + (CH ? ' Switch Policy to ' + esc(CH.label) + ' for its latest weights.' : ''));
+        pill.innerHTML = '<span class="dot" style="background:#22c55e"></span>Final backtest allocation (8-seed mean) <b>' + DATA.meta.range[1] + '</b> · BTC <b>' + pctS(lw[0]) + '</b> · ETH <b>' + pctS(lw[1]) + '</b> · USD <b>' + pctS(lw[2]) + '</b>';
+        pill.setAttribute('data-tip', '<b>Final backtest allocation (mean across ' + SEED_IDS.length + ' seeds) chosen at the last replay frame (' + DATA.meta.range[1] + '), held for the next 7 days in the backtest.</b><br>Not a live signal or investment advice. Across the seeds the final weights range: BTC ' + pctS(rng[0][0]) + '–' + pctS(rng[0][1]) + ', ETH ' + pctS(rng[1][0]) + '–' + pctS(rng[1][1]) + ', USD ' + pctS(rng[2][0]) + '–' + pctS(rng[2][1]) + '. Single-seed allocations are noisy — prefer the ensemble/range.' + (CH ? ' Switch Policy to ' + esc(CH.label) + ' for its final backtest weights.' : ''));
       } else {
-        pill.innerHTML = '<span class="dot" style="background:#22c55e"></span>Latest seed ' + state.seed + ' <b>' + DATA.meta.range[1] + '</b> · BTC <b>' + pctS(lw[0]) + '</b> · ETH <b>' + pctS(lw[1]) + '</b> · USD <b>' + pctS(lw[2]) + '</b>';
-        pill.setAttribute('data-tip', 'Allocation of seed ' + state.seed + ' at the latest frame (' + DATA.meta.range[1] + '), held for the next 7 days. Switch Adaptive Core to Ensemble to see the mean and seed range.' + (CH ? ' Switch Policy to ' + esc(CH.label) + ' for its latest weights.' : ''));
+        pill.innerHTML = '<span class="dot" style="background:#22c55e"></span>Final backtest allocation · seed ' + state.seed + ' <b>' + DATA.meta.range[1] + '</b> · BTC <b>' + pctS(lw[0]) + '</b> · ETH <b>' + pctS(lw[1]) + '</b> · USD <b>' + pctS(lw[2]) + '</b>';
+        pill.setAttribute('data-tip', 'Final backtest allocation of seed ' + state.seed + ' at the last replay frame (' + DATA.meta.range[1] + '), held for the next 7 days in the backtest. Not a live signal or advice. Switch Adaptive Core to Ensemble to see the mean and seed range.' + (CH ? ' Switch Policy to ' + esc(CH.label) + ' for its final backtest weights.' : ''));
       }
     }
     $('w-note2').textContent = 'cursor: ' + f.d;
@@ -1446,7 +1472,7 @@
   if(CH){
     TOUR_STEPS[0].body = TOUR_STEPS[0].body.replace(
       '<p>Click <b>Next</b>',
-      '<p>An optional challenger policy, <b>' + esc(CH.label) + '</b>, is also plotted. Its track starts <b>' + esc(CH.start_date) + '</b>, is rebased to <b>$1,000</b> at its first frame, and is described in its tooltip/glossary (including any declared static warmup). Use the <b>Policy</b> selector to inspect it.</p><p>Click <b>Next</b>'
+      '<p>An optional challenger policy, <b>' + esc(CH.label) + '</b>, is also plotted. Its track starts <b>' + esc(CH.start_date) + '</b>, is rebased to <b>$1,000</b> at its first frame, and is described in its tooltip/glossary (including any declared Fixed Mix warmup). Use the <b>Policy</b> selector to inspect it.</p><p>Click <b>Next</b>'
     );
     TOUR_STEPS[3].body = TOUR_STEPS[3].body.replace(
       '<div class="lgitem"><b>Frame snapshot</b>',
@@ -1497,7 +1523,7 @@
       const li = chLocal(i);
       if(li < 0){
         const before = i < CH_START;
-        let html = '<p><b>' + esc(CH.label) + '</b> ' + (before ? 'has no out-of-sample data at this frame yet — its causal OOS track starts <b>' + esc(CH.start_date) + '</b>' : 'has no data after <b>' + esc(CH.end_date) + '</b>') + '.</p>'
+        let html = '<p><b>' + esc(CH.label) + '</b> ' + (before ? 'has no data at this frame yet — its track starts <b>' + esc(CH.start_date) + (CH_WARMUP_END ? ' (Fixed Mix warmup through ' + esc(CH_WARMUP_END) + '; active from ' + esc(CH_ACTIVE_START) + ')' : '') + '</b>' : 'has no data after <b>' + esc(CH.end_date) + '</b>') + '.</p>'
           + '<p><b>' + esc(CH.label) + '</b> is rebased to <b>$1,000</b> at its first frame (' + esc(CH.start_date) + '), so it is not shown before that date. Scrub to ' + esc(CH.start_date) + ' or later, or switch Policy back to <b>Adaptive Core</b>.</p>'
           + '<p style="color:var(--muted);font-size:12px">For reference, Adaptive Core at this frame: ' + fmtMoney(EQ.ai[i]) + ' (' + fmtPct(EQ.ai[i]/1000-1) + '), Fixed Mix 60/30/10 ' + fmtMoney(f.eq.static) + ' (' + fmtPct(f.eq.static/1000-1) + '), equal weight ' + fmtMoney(f.eq.equal) + '.</p>';
         $('explain-body').innerHTML = html;
@@ -1515,13 +1541,13 @@
       const rr = seedRangeW(i);
       const r1 = li>=52 ? (CH_EQ[li]/CH_EQ[li-52]-1) : null;
       const r1s = li>=52 ? (F[i].eq.static/F[i-52].eq.static-1) : null;
-      const who = chSeedView() ? CH.label + ' seed ' + state.seed : (CH_SEED_IDS.length ? 'the ' + CH_SEED_IDS.length + '-seed mean ' + CH.label : 'the ' + CH.label + ' path');
+      const who = chSeedView() ? CH.label + ' seed ' + state.seed : (CH_SEED_IDS.length ? 'the ' + CH_SEED_IDS.length + '-seed action-ensemble ' + CH.label : 'the ' + CH.label + ' path');
       const riskLine = s.mdd > ss.mdd
         ? 'Its worst drop so far was <b>' + (s.mdd*100).toFixed(1) + '%</b>, shallower than Fixed Mix 60/30/10 over the same window (<b>' + (ss.mdd*100).toFixed(1) + '%</b>).'
         : 'Its worst drop so far was <b>' + (s.mdd*100).toFixed(1) + '%</b>, deeper than Fixed Mix 60/30/10 over the same window (<b>' + (ss.mdd*100).toFixed(1) + '%</b>).';
       const gapWord = gap >= 0 ? 'ahead of' : 'behind';
       let html = ''
-        + '<p>At this frame, <b>$1,000</b> at ' + esc(CH.start_date) + ' (the start of ' + esc(CH.label) + '\'s causal OOS track) would have become <b>' + fmtMoney(val) + '</b> following ' + esc(who) + ' (' + fmtPct(val/1000-1) + ' total).</p>'
+        + '<p>At this frame, <b>$1,000</b> at ' + esc(CH.start_date) + ' would have become <b>' + fmtMoney(val) + '</b> following ' + esc(who) + ' (' + fmtPct(val/1000-1) + ' total). ' + (CH_WARMUP_END ? 'The track includes the declared Fixed Mix 60/30/10 warmup through ' + esc(CH_WARMUP_END) + '; active decisions begin ' + esc(CH_ACTIVE_START) + '.' : esc(chTrackNote())) + '</p>'
         + '<div class="explain-grid">'
         + '<div class="explain-card"><div class="k">' + esc(CH.label) + ' vs Fixed Mix 60/30/10</div><div class="big">' + fmtPct(gap,1) + '</div><div class="sub">' + (gap>=0 ? esc(CH.label) + ' is ahead by ' : esc(CH.label) + ' is behind by ') + Math.abs(gap*100).toFixed(1) + '% (' + fmtMoney(val) + ' vs ' + fmtMoney(st) + ', Fixed Mix rebased to ' + esc(CH.start_date) + ')</div></div>'
         + '<div class="explain-card"><div class="k">Last 52 weeks</div><div class="big">' + (r1===null ? '—' : fmtPct(r1,1)) + '</div><div class="sub">' + (r1===null ? 'needs 52 frames' : 'Fixed Mix 60/30/10: ' + fmtPct(r1s,1)) + '</div></div>'
@@ -1532,7 +1558,7 @@
         + '<p><b>Allocation chosen here for next week:</b> BTC <b>' + pctS(w[0]) + '</b> · ETH <b>' + pctS(w[1]) + '</b> · USD (cash) <b>' + pctS(w[2]) + '</b>.'
         + (CH_SEED_IDS.length ? (state.seed==='ensemble' ? ' Across the ' + CH_SEED_IDS.length + ' seeds the range is BTC ' + pctS(rr[0][0]) + '–' + pctS(rr[0][1]) + ', ETH ' + pctS(rr[1][0]) + '–' + pctS(rr[1][1]) + ', USD ' + pctS(rr[2][0]) + '–' + pctS(rr[2][1]) + '.' : ' (Single-seed view; switch to Ensemble to see the spread.)') : ' (No seed runs embedded.)')
         + '</p>'
-        + (CH_BAND ? '<p><b>Seed spread at this frame:</b> across all ' + CH_SEED_IDS.length + ' seeds the ' + esc(CH.label) + ' value ranges from <b>' + fmtMoney(CH_BAND[li][0]) + '</b> to <b>' + fmtMoney(CH_BAND[li][1]) + '</b>.</p>' : '')
+        + (CH_BAND ? '<p><b>Seed spread at this frame:</b> across all ' + CH_SEED_IDS.length + ' individual seed paths the ' + esc(CH.label) + ' value ranges from <b>' + fmtMoney(CH_BAND[li][0]) + '</b> to <b>' + fmtMoney(CH_BAND[li][1]) + '</b>.</p>' : '')
         + '<p style="color:var(--muted);font-size:12px">Also here (all rebased to ' + esc(CH.start_date) + '): equal weight ' + fmtMoney(eqw) + ' (' + fmtPct(eqw/1000-1) + '), BTC ' + fmtMoney(btcV) + ' (' + fmtPct(btcV/1000-1) + '), Adaptive Core ' + fmtMoney(aiCh) + ' (' + fmtPct(aiCh/1000-1) + ').</p>';
       $('explain-body').innerHTML = html;
       return;
@@ -1565,8 +1591,8 @@
       + '<p style="color:var(--muted);font-size:12px">Also here: equal weight ' + fmtMoney(eqw) + ' (' + fmtPct(eqw/1000-1) + '), BTC ' + fmtMoney(btcV) + ' (' + fmtPct(btcV/1000-1) + ').</p>';
     if(CH){
       const li = chLocal(i);
-      if(li >= 0) html += '<p style="color:var(--muted);font-size:12px">Challenger ' + esc(CH.label) + ' at this frame: ' + fmtMoney(CH_EQ[li]) + ' (' + fmtPct(CH_EQ[li]/1000-1) + ' since ' + esc(CH.start_date) + '; own window, $1,000 rebased).</p>';
-      else html += '<p style="color:var(--muted);font-size:12px">Challenger ' + esc(CH.label) + ' starts ' + esc(CH.start_date) + ' (causal OOS; $1,000 rebased there).</p>';
+      if(li >= 0) html += '<p style="color:var(--muted);font-size:12px">Challenger ' + esc(CH.label) + ' at this frame: ' + fmtMoney(CH_EQ[li]) + ' (' + fmtPct(CH_EQ[li]/1000-1) + ' since ' + esc(CH.start_date) + '; own window, $1,000 rebased' + (CH_WARMUP_END ? '; includes Fixed Mix warmup through ' + esc(CH_WARMUP_END) : '') + ').</p>';
+      else html += '<p style="color:var(--muted);font-size:12px">Challenger ' + esc(CH.label) + ' starts ' + esc(CH.start_date) + (CH_WARMUP_END ? ' (Fixed Mix warmup through ' + esc(CH_WARMUP_END) + '; active from ' + esc(CH_ACTIVE_START) + ')' : ' (causal OOS)') + '; $1,000 rebased there.</p>';
     }
     $('explain-body').innerHTML = html;
   }
@@ -1636,7 +1662,7 @@
     + '<ul>'
     + '<li><b>Final value across seeds:</b> ' + fmtMoney(M.seed_final_min) + ' – ' + fmtMoney(M.seed_final_max) + ' (mean ' + fmtMoney(M.seed_final_mean) + ') vs Fixed Mix 60/30/10 ' + fmtMoney(F[N-1].eq.static) + '. Every seed still trails Fixed Mix 60/30/10 on total return.</li>'
     + '<li><b>Risk profile is stable:</b> Sharpe ≈ 1.0–1.1, max drawdown −62% to −69% across seeds; every seed has a shallower drawdown than Fixed Mix 60/30/10.</li>'
-    + '<li><b>Latest allocation is noisy:</b> at ' + M.range[1] + ' seeds range BTC ' + pctS(M.latest_ranges[0][0]) + '–' + pctS(M.latest_ranges[0][1]) + ', ETH ' + pctS(M.latest_ranges[1][0]) + '–' + pctS(M.latest_ranges[1][1]) + ', USD ' + pctS(M.latest_ranges[2][0]) + '–' + pctS(M.latest_ranges[2][1]) + '. This is why the default shows the mean and range rather than a single seed.</li>'
+    + '<li><b>Final backtest allocation is noisy:</b> at ' + M.range[1] + ' seeds range BTC ' + pctS(M.latest_ranges[0][0]) + '–' + pctS(M.latest_ranges[0][1]) + ', ETH ' + pctS(M.latest_ranges[1][0]) + '–' + pctS(M.latest_ranges[1][1]) + ', USD ' + pctS(M.latest_ranges[2][0]) + '–' + pctS(M.latest_ranges[2][1]) + '. This is why the default shows the ensemble mean and range rather than a single seed.</li>'
     + '<li><b>Same seed, different environment also diverges:</b> the GA is chaotic; tiny floating-point/library differences flip near-ties. A weekly job should pin its container/library versions; within a fixed harness a repeated seed run is deterministic.</li>'
     + '</ul>';
 
@@ -1657,9 +1683,9 @@
       '<p>' + esc(CH.desc || 'Optional challenger policy.') + '</p>'
       + '<div class="term">'
       + '<b>Label</b><span>' + esc(CH.label) + '</span>'
-      + '<b>Window</b><span>' + esc(CH.start_date) + ' → ' + esc(CH.end_date) + ' (' + CH_M + ' weekly frames). Its declared track runs ' + esc(CH.start_date) + ' → ' + esc(CH.end_date) + '; see its description for any static warmup vs active period.</span>'
+      + '<b>Window</b><span>' + esc(CH.start_date) + ' → ' + esc(CH.end_date) + ' (' + CH_M + ' weekly frames). ' + (CH_WARMUP_END ? 'Declared track includes Fixed Mix 60/30/10 warmup through ' + esc(CH_WARMUP_END) + '; active ' + esc(CH.label) + ' decisions start ' + esc(CH_ACTIVE_START) + '.' : 'Causal OOS track.') + '</span>'
       + '<b>Scaling</b><span>Equity is rebased to $1,000 at ' + esc(CH.start_date) + '. When ' + esc(CH.label) + ' is the primary policy, vs Fixed Mix, relative-chart ratios and leaderboard rows rebase Adaptive Core/benchmarks to the same start date for a fair comparison.</span>'
-      + '<b>Seeds</b><span>' + (CH_SEED_IDS.length ? CH_SEED_IDS.length + ' seed runs (ids ' + esc(CH_SEED_IDS.join(', ')) + '). Pick a seed in the seed selector when Policy = ' + esc(CH.label) + ' to inspect one trajectory; the band is the min–max range.' : 'No seed runs embedded; a single track is shown.') + '</span>'
+      + '<b>Seeds</b><span>' + (CH_SEED_IDS.length ? CH_SEED_IDS.length + ' seed runs (ids ' + esc(CH_SEED_IDS.join(', ')) + '). Pick a seed in the seed selector when Policy = ' + esc(CH.label) + ' to inspect one trajectory; the band is the min–max range across individual seed paths. Ensemble averages each seed\'s target weights each week, then compounds one action-ensemble portfolio.' : 'No seed runs embedded; a single track is shown.') + '</span>'
       + '<b>Switch</b><span>Use the <b>Policy</b> selector to switch the snapshot metrics, weight tiles, allocation stack, seed band and relative chart between Adaptive Core and ' + esc(CH.label) + '. The equity chart and leaderboard show both.</span>'
       + '</div>' + extra;
   }

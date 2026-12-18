@@ -58,3 +58,8 @@ htmlcov/
 # PID
 *.pid
 data/historical_fng_price.csv
+
+# CPM replay research inputs / trained artifacts (not redistributed in git)
+scripts/cpm_replay/datasets/
+scripts/cpm_replay/ppo/checkpoints/
+scripts/cpm_replay/ppo_macro/runs/
