@@ -14,22 +14,38 @@ const DashboardSectionNav = ({ items }) => {
   useEffect(() => {
     if (items.length === 0) return undefined;
 
-    const observer = new IntersectionObserver(
-      (entries) => {
-        const visible = entries
-          .filter((entry) => entry.isIntersecting)
-          .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
-        if (visible[0]) setActiveId(visible[0].target.id);
-      },
-      { rootMargin: '-30% 0px -60% 0px', threshold: 0 },
-    );
+    let observer;
+    const createObserver = () => {
+      // IntersectionObserver percentage margins resolve against root width,
+      // so derive the observation band from viewport height in pixels instead.
+      const height = window.innerHeight || 800;
+      const top = Math.round(height * 0.28);
+      const bottom = Math.round(height * 0.55);
+      observer = new IntersectionObserver(
+        (entries) => {
+          const visible = entries
+            .filter((entry) => entry.isIntersecting)
+            .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+          if (visible[0]) setActiveId(visible[0].target.id);
+        },
+        { rootMargin: `-${top}px 0px -${bottom}px 0px`, threshold: 0 },
+      );
+      items.forEach(({ id }) => {
+        const el = document.getElementById(id);
+        if (el) observer.observe(el);
+      });
+    };
 
-    items.forEach(({ id }) => {
-      const el = document.getElementById(id);
-      if (el) observer.observe(el);
-    });
-
-    return () => observer.disconnect();
+    createObserver();
+    const onResize = () => {
+      observer?.disconnect();
+      createObserver();
+    };
+    window.addEventListener('resize', onResize);
+    return () => {
+      window.removeEventListener('resize', onResize);
+      observer?.disconnect();
+    };
   }, [items]);
 
   if (items.length === 0) return null;

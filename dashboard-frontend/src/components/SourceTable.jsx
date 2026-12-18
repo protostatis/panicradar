@@ -22,10 +22,15 @@ const getTypeColor = (type) => {
   }
 };
 
+const isMissing = (value) => value === null || value === undefined;
+
 const compareValues = (a, b) => {
   if (a === b) return 0;
-  if (a === null || a === undefined) return 1;
-  if (b === null || b === undefined) return -1;
+  const aMissing = isMissing(a);
+  const bMissing = isMissing(b);
+  if (aMissing && bMissing) return 0;
+  if (aMissing) return 1;
+  if (bMissing) return -1;
   if (typeof a === 'number' && typeof b === 'number') return a - b;
   return String(a).localeCompare(String(b));
 };
@@ -71,8 +76,11 @@ const SourceTable = ({ sources, lastUpdated }) => {
       }
       if (sort.key === 'accuracy' || sort.key === 'sample_size') {
         // Keep unavailable/low-evidence rows at the bottom regardless of direction.
-        if (av === null || av === undefined) return 1;
-        if (bv === null || bv === undefined) return -1;
+        const aMissing = isMissing(av);
+        const bMissing = isMissing(bv);
+        if (aMissing && bMissing) return 0;
+        if (aMissing) return 1;
+        if (bMissing) return -1;
       }
       const result = compareValues(av, bv);
       return sort.direction === 'asc' ? result : -result;

@@ -44,19 +44,13 @@ const Learn = () => {
             </div>
           </div>
 
-          <aside className="border-t border-slate-800/70 pt-6 lg:border-l lg:border-t-0 lg:pl-7 lg:pt-0">
-            <div className="flex items-center justify-between gap-3">
-              <div className="radar-kicker">Live example</div>
-              {loading && <span className="text-xs text-slate-500">Loading…</span>}
-            </div>
-            <p className="mt-2 text-sm leading-relaxed text-slate-400">
-              Three readings, side by side — each with a different input and window.
-            </p>
-            <div className="mt-4 grid gap-3">
-              {story.signals.map((signal) => (
-                <MarketSignalCard key={signal.key} signal={signal} />
-              ))}
-            </div>
+          <aside className="border-t border-slate-800/70 pt-5 lg:border-l lg:border-t-0 lg:pl-7 lg:pt-0">
+            <div className="radar-kicker">What the guides cover</div>
+            <ul className="mt-3 space-y-2.5 text-sm leading-relaxed text-slate-400">
+              <li className="flex gap-2"><span aria-hidden="true" className="text-cyan-400">•</span><span><span className="text-slate-200">Panic Score:</span> five capped inputs and their limits.</span></li>
+              <li className="flex gap-2"><span aria-hidden="true" className="text-cyan-400">•</span><span><span className="text-slate-200">Fear &amp; Greed:</span> the external index and its overlap with the score.</span></li>
+              <li className="flex gap-2"><span aria-hidden="true" className="text-cyan-400">•</span><span><span className="text-slate-200">Source evidence:</span> samples, labels, and what they cannot prove.</span></li>
+            </ul>
           </aside>
         </div>
       </header>
@@ -96,19 +90,35 @@ const Learn = () => {
         </div>
       </section>
 
-      <section className="radar-panel p-6 sm:p-8">
-        <div className="radar-kicker radar-kicker--tick">Four-question checklist</div>
-        <h2 className="font-display mt-2 text-2xl font-semibold text-slate-50">
-          Before trusting a sentiment number
-        </h2>
-        <div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-          {CHECKLIST.map(([question, answer], index) => (
-            <div key={question}>
-              <div className="font-mono text-xs text-cyan-300">0{index + 1}</div>
-              <h3 className="mt-2 text-base font-semibold text-slate-100">{question}</h3>
-              <p className="mt-1 text-sm leading-relaxed text-slate-400">{answer}</p>
-            </div>
-          ))}
+      <section className="grid gap-5 lg:grid-cols-[2fr_1fr] lg:items-start">
+        <div className="radar-panel p-6 sm:p-8">
+          <div className="radar-kicker radar-kicker--tick">Four-question checklist</div>
+          <h2 className="font-display mt-2 text-2xl font-semibold text-slate-50">
+            Before trusting a sentiment number
+          </h2>
+          <div className="mt-6 grid gap-5 sm:grid-cols-2">
+            {CHECKLIST.map(([question, answer], index) => (
+              <div key={question}>
+                <div className="font-mono text-xs text-cyan-300">0{index + 1}</div>
+                <h3 className="mt-2 text-base font-semibold text-slate-100">{question}</h3>
+                <p className="mt-1 text-sm leading-relaxed text-slate-400">{answer}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+        <div className="radar-panel p-6 sm:p-8">
+          <div className="flex items-center justify-between gap-3">
+            <div className="radar-kicker">Live example</div>
+            {loading && <span className="text-xs text-slate-500">Loading…</span>}
+          </div>
+          <h2 className="font-display mt-2 text-2xl font-semibold text-slate-50">
+            Three readings, side by side
+          </h2>
+          <div className="mt-5 grid gap-3">
+            {story.signals.map((signal) => (
+              <MarketSignalCard key={signal.key} signal={signal} />
+            ))}
+          </div>
         </div>
       </section>
     </div>

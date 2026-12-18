@@ -17,25 +17,40 @@ const BriefingSectionNav = ({ items }) => {
   const { canScrollRight } = useScrollFade(scrollRef, [items]);
 
   useEffect(() => {
-    if (items.length === 0) return;
+    if (items.length === 0) return undefined;
 
-    const observer = new IntersectionObserver(
-      (entries) => {
-        // Pick the topmost intersecting section.
-        const visible = entries
-          .filter((e) => e.isIntersecting)
-          .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
-        if (visible[0]) setActiveId(visible[0].target.id);
-      },
-      { rootMargin: '-30% 0px -60% 0px', threshold: 0 },
-    );
+    let observer;
+    const createObserver = () => {
+      // Percentage rootMargin resolves against root width; use viewport-height
+      // derived pixels so the observation band stays non-empty on wide screens.
+      const height = window.innerHeight || 800;
+      const top = Math.round(height * 0.28);
+      const bottom = Math.round(height * 0.55);
+      observer = new IntersectionObserver(
+        (entries) => {
+          const visible = entries
+            .filter((e) => e.isIntersecting)
+            .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+          if (visible[0]) setActiveId(visible[0].target.id);
+        },
+        { rootMargin: `-${top}px 0px -${bottom}px 0px`, threshold: 0 },
+      );
+      items.forEach(({ id }) => {
+        const el = document.getElementById(id);
+        if (el) observer.observe(el);
+      });
+    };
 
-    items.forEach(({ id }) => {
-      const el = document.getElementById(id);
-      if (el) observer.observe(el);
-    });
-
-    return () => observer.disconnect();
+    createObserver();
+    const onResize = () => {
+      observer?.disconnect();
+      createObserver();
+    };
+    window.addEventListener('resize', onResize);
+    return () => {
+      window.removeEventListener('resize', onResize);
+      observer?.disconnect();
+    };
   }, [items]);
 
   if (items.length === 0) return null;

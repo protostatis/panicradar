@@ -129,7 +129,8 @@ const Dashboard = () => {
   return (
     <ChartSyncProvider>
       <div className="space-y-8 sm:space-y-10">
-        <header id="overview" className="radar-reveal scroll-mt-28 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div id="overview" className="scroll-mt-28 space-y-8 sm:space-y-10">
+        <header className="radar-reveal flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div className="max-w-3xl">
             <div className="text-xs font-medium text-slate-400">Live dashboard</div>
             <h1 className="font-display mt-2 text-3xl font-semibold tracking-tight text-slate-50 sm:text-[2.4rem] sm:leading-none">
@@ -236,6 +237,7 @@ const Dashboard = () => {
             </details>
           </aside>
         </section>
+        </div>
 
         <DashboardSectionNav
           items={[
