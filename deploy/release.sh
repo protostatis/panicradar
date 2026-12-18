@@ -26,6 +26,15 @@ sudo mkdir -p \
   /opt/crypto-sentiment/run/reddit-solver
 sudo chown -R ec2-user:ec2-user /opt/crypto-sentiment
 
+# Serialize with deploy/ensure-reddit-transport.sh, which may reconcile the
+# crawler container from cron when the Reddit solver recovers.
+CRAWLER_RECONCILE_LOCK="${CRAWLER_RECONCILE_LOCK:-/opt/crypto-sentiment/run/crawler-reconcile.lock}"
+exec 9>"$CRAWLER_RECONCILE_LOCK"
+if ! flock -n 9; then
+  echo "ERROR: Another deployment or Reddit transport reconciliation is running"
+  exit 1
+fi
+
 if [ ! -f /opt/crypto-sentiment/.env ]; then
   echo "ERROR: /opt/crypto-sentiment/.env is required for production"
   exit 1
@@ -653,17 +662,28 @@ done
 echo "All 5 containers passed runtime and proxy checks."
 
 # ========== SETUP CRON ==========
-chmod +x deploy/backup-db.sh scripts/daily_traffic_report.sh
+chmod +x \
+  deploy/backup-db.sh \
+  deploy/ensure-reddit-transport.sh \
+  deploy/alert-pipeline-health.sh \
+  scripts/daily_traffic_report.sh
 sudo mkdir -p /opt/crypto-sentiment/reports
 BACKUP_CRON="0 0 * * * /home/ec2-user/crypto_sentiment_crawler/deploy/backup-db.sh >> /opt/crypto-sentiment/logs/backup.log 2>&1"
 TRAFFIC_CRON="5 0 * * * REPORT_EMAIL_TO=protostatis.dev@gmail.com REPORT_EMAIL_FROM=protostatis.dev@gmail.com /home/ec2-user/crypto_sentiment_crawler/scripts/daily_traffic_report.sh >> /opt/crypto-sentiment/logs/traffic_report.log 2>&1"
 MORNING_TRAFFIC_CRON="0 12 * * * REPORT_EMAIL_TO=protostatis.dev@gmail.com REPORT_EMAIL_FROM=protostatis.dev@gmail.com /home/ec2-user/crypto_sentiment_crawler/scripts/daily_traffic_report.sh --date \$(date -u +\%Y-\%m-\%d) >> /opt/crypto-sentiment/logs/traffic_report.log 2>&1"
+TRANSPORT_WATCHDOG_CRON="*/5 * * * * /home/ec2-user/crypto_sentiment_crawler/deploy/ensure-reddit-transport.sh >> /opt/crypto-sentiment/logs/reddit-transport-watchdog.log 2>&1"
+PIPELINE_HEALTH_ALERT_CRON="*/10 * * * * ALERT_EMAIL_TO=protostatis.dev@gmail.com ALERT_EMAIL_FROM=protostatis.dev@gmail.com /home/ec2-user/crypto_sentiment_crawler/deploy/alert-pipeline-health.sh >> /opt/crypto-sentiment/logs/pipeline-health-alert.log 2>&1"
 {
   crontab -l 2>/dev/null | \
-    grep -v "backup-db.sh" | grep -v "daily_traffic_report.sh" || true
+    grep -v "backup-db.sh" | \
+    grep -v "daily_traffic_report.sh" | \
+    grep -v "ensure-reddit-transport.sh" | \
+    grep -v "alert-pipeline-health.sh" || true
   echo "$BACKUP_CRON"
   echo "$TRAFFIC_CRON"
   echo "$MORNING_TRAFFIC_CRON"
+  echo "$TRANSPORT_WATCHDOG_CRON"
+  echo "$PIPELINE_HEALTH_ALERT_CRON"
 } | crontab -
 
 echo "========== DEPLOYMENT COMPLETE =========="

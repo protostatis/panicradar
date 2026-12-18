@@ -799,6 +799,57 @@ def get_ops_health():
         }
         overall_status = "unhealthy"
 
+    # --- Reddit sentiment freshness (drives the 24h panic score) ---
+    try:
+        cursor = conn.execute(
+            "SELECT MAX(uss.timestamp) as ts "
+            "FROM user_sentiment_scores uss "
+            "JOIN sentiment_raw sr ON uss.raw_id = sr.id "
+            "WHERE sr.source LIKE 'reddit_%' "
+            "AND uss.final_score IS NOT NULL"
+        )
+        row = cursor.fetchone()
+        if row and row["ts"]:
+            ts = datetime.fromisoformat(row["ts"])
+            if ts.tzinfo is None:
+                ts = ts.replace(tzinfo=timezone.utc)
+            age = (now - ts).total_seconds()
+            if age > 21600:  # 6 hr → critical
+                checks["reddit_sentiment_freshness"] = {
+                    "status": "critical",
+                    "age_seconds": round(age),
+                    "max_age": 21600,
+                }
+                overall_status = "unhealthy"
+            elif age > 3600:  # 1 hr → warn
+                checks["reddit_sentiment_freshness"] = {
+                    "status": "degraded",
+                    "age_seconds": round(age),
+                    "max_age": 3600,
+                }
+                if overall_status != "unhealthy":
+                    overall_status = "degraded"
+            else:
+                checks["reddit_sentiment_freshness"] = {
+                    "status": "ok",
+                    "age_seconds": round(age),
+                    "max_age": 3600,
+                }
+        else:
+            checks["reddit_sentiment_freshness"] = {
+                "status": "critical",
+                "age_seconds": None,
+                "max_age": 3600,
+            }
+            overall_status = "unhealthy"
+    except Exception:
+        ops_logger.exception("Reddit sentiment freshness health check failed")
+        checks["reddit_sentiment_freshness"] = {
+            "status": "error",
+            "message": "Unable to check Reddit sentiment freshness",
+        }
+        overall_status = "unhealthy"
+
     # --- Belief update freshness ---
     try:
         state_path = Path(STATE_PATH)
