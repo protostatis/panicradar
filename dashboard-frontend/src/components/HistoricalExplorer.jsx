@@ -144,9 +144,14 @@ const HistoricalExplorer = () => {
       resizeObserverRef.current.disconnect();
     }
     if (node) {
+      if (node.clientWidth > 0) {
+        setContainerWidth(node.clientWidth);
+      }
       resizeObserverRef.current = new ResizeObserver((entries) => {
         for (const entry of entries) {
-          setContainerWidth(entry.contentRect.width);
+          if (entry.contentRect.width > 0) {
+            setContainerWidth(entry.contentRect.width);
+          }
         }
       });
       resizeObserverRef.current.observe(node);
@@ -156,11 +161,14 @@ const HistoricalExplorer = () => {
   useEffect(() => {
     let cancelled = false;
     let retryTimerId = null;
+    const retryDelaysMs = [1500, 3500];
     const load = async (showLoading = false, attempt = 0) => {
       const requestId = ++requestSeq.current;
       if (showLoading) setLoading(true);
       try {
-        const result = await fetchHistoryExplorer(rangeDays);
+        const result = await fetchHistoryExplorer(rangeDays, {
+          forceRefresh: attempt > 0 || retryToken > 0,
+        });
         if (cancelled || requestId !== requestSeq.current) return;
         hasLoadedRef.current = true;
         setResponse(result);
@@ -171,10 +179,10 @@ const HistoricalExplorer = () => {
         if (cancelled || requestId !== requestSeq.current) return;
         const status = err?.response?.status;
         const isClientError = typeof status === 'number' && status >= 400 && status < 500;
-        if (!hasLoadedRef.current && attempt === 0 && !isClientError) {
+        if (!hasLoadedRef.current && attempt < retryDelaysMs.length && !isClientError) {
           retryTimerId = setTimeout(() => {
-            if (!cancelled) load(true, 1);
-          }, 1200);
+            if (!cancelled) load(true, attempt + 1);
+          }, retryDelaysMs[attempt]);
           return;
         }
         console.error('Failed to load historical explorer data:', err);

@@ -383,3 +383,33 @@ def test_explorer_range_validation(tmp_path, monkeypatch):
     assert client.get("/api/dashboard/history/explorer?days=730").status_code == 200
     assert client.get("/api/dashboard/history/explorer?days=731").status_code == 422
     assert client.get("/api/dashboard/history/explorer?days=0").status_code == 422
+
+
+def test_explorer_ttl_cache_reuses_result_and_isolates_db_paths(tmp_path, monkeypatch):
+    db_a = tmp_path / "a.db"
+    db_b = tmp_path / "b.db"
+    for path in (db_a, db_b):
+        conn = sqlite3.connect(path)
+        conn.executescript(SCHEMA)
+        conn.commit()
+        conn.close()
+
+    calls: list[int] = []
+    real_query = routes.get_history_explorer
+
+    def counting_query(conn, days=365):
+        calls.append(days)
+        return real_query(conn, days)
+
+    monkeypatch.setattr(routes, "get_history_explorer", counting_query)
+    routes._history_explorer_cache.clear()
+
+    monkeypatch.setattr(routes, "DB_PATH", str(db_a))
+    assert client.get("/api/dashboard/history/explorer?days=30").status_code == 200
+    assert client.get("/api/dashboard/history/explorer?days=30").status_code == 200
+    assert calls == [30]
+
+    # Different DB_PATH misses the cache and computes fresh results.
+    monkeypatch.setattr(routes, "DB_PATH", str(db_b))
+    assert client.get("/api/dashboard/history/explorer?days=30").status_code == 200
+    assert calls == [30, 30]

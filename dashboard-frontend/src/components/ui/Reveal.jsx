@@ -51,7 +51,7 @@ const Reveal = ({
   return (
     <Tag
       ref={ref}
-      className={`${className} transition-[opacity,transform] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-[opacity,transform]`}
+      className={`${className} transition-[opacity,transform] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${shown ? '' : 'will-change-[opacity,transform]'}`.trim()}
       style={style}
       {...rest}
     >
