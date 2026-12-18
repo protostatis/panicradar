@@ -10,6 +10,7 @@ closed and records the failed run rather than inventing an allocation.
 
 - Runs are disabled unless `PANICRADAR_PRIVATE_RUN=1` is set explicitly.
 - `utc_cutoff(now)` selects the most recent completed Monday 00:00 UTC cutoff.
+  Valid snapshots record this exact UTC ISO timestamp in `cutoff`.
   A provider returns inputs with their original availability and capture
   timestamps; timestamps later than the cutoff are rejected (no backdating).
 - A model adapter exposes `version`, explicit `costs` (`cost_bps`,
@@ -48,14 +49,12 @@ never be used in a scheduled job.
 
 A future private scheduler can invoke `run_once` (or the CLI once provider and
 model adapters are wired) weekly after the cutoff, with an operator alert
-channel and backup/restore for the SQLite file. Before activation:
+channel and backup/restore for the SQLite file. Same-cutoff immutability, default
+14-day input freshness, optional `pit-audited` enforcement, and optional approved
+version allowlisting are implemented. Before activation:
 
-- Resolve same-cutoff immutability: a different fingerprint/version at the
-  same cutoff can currently replace the current pointer; M4 publication locks
-  must be the authoritative decision record.
-- Enforce input maximum age and required audit status; validate the model
-  adapter identity against the approved checkpoint manifest instead of trusting
-  a caller-supplied version string.
+- Provision and independently verify provider/checkpoint provenance and approval
+  manifests; policy gates cannot establish the truth of caller-supplied metadata.
 - Make snapshot/event updates a single transaction and ensure failed events
   cannot prevent alert delivery; an older failure must not mask a newer valid
   cutoff, and a recovery must clear failure staleness.
