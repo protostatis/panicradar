@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>How the Strategies Work — A Technical Companion to the Crypto Portfolio Replay</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=STIX+Two+Text:ital,wght@0,400;0,600;0,700;1,400&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/katex.min.css" crossorigin="anonymous">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/katex.min.js" crossorigin="anonymous"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/contrib/auto-render.min.js" crossorigin="anonymous"
+  onload="renderMathInElement(document.body,{delimiters:[{left:'\\[',right:'\\]',display:true},{left:'\\(',right:'\\)',display:false}],throwOnError:false});"></script>
+<style>
+  :root{
+    --ink:#111827; --ink2:#374151; --muted:#5b6472; --rule:#d1d5db; --rule2:#9ca3af;
+    --paper:#fbfaf5; --paper-edge:#e7e2d3; --link:#0e5a8a; --link-hover:#0b3f61;
+    --code-bg:#f1efe7; --note-bg:#f7f3e7; --note-border:#d8c9a3; --accent:#0e7490;
+  }
+  *{box-sizing:border-box}
+  html{background:#0b1322}
+  body{margin:0;background:#0b1322;color:var(--ink);font-family:"STIX Two Text","Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;font-size:16px;line-height:1.62}
+  .screenbar{position:sticky;top:0;z-index:20;background:rgba(9,17,32,.94);backdrop-filter:blur(10px);border-bottom:1px solid #1e2e49;color:#cbd9ee;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;font-size:12px}
+  .screenbar-in{max-width:1120px;margin:0 auto;padding:8px 18px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+  .screenbar a{color:#cbd9ee;text-decoration:none;border:1px solid #2a3d5e;background:#12213a;border-radius:7px;padding:5px 9px}
+  .screenbar a:hover{color:#fff;border-color:#3a5075;background:#182b49}
+  .screenbar .right{display:flex;gap:8px;flex-wrap:wrap}
+  .wrap{max-width:1120px;margin:0 auto;padding:22px 18px 44px}
+  .paper{max-width:860px;margin:0 auto;background:var(--paper);border:1px solid var(--paper-edge);border-radius:3px;box-shadow:0 24px 70px rgba(0,0,0,.45), 0 2px 0 rgba(255,255,255,.05) inset;padding:52px 64px 44px}
+  .paper-head{text-align:center;margin-bottom:26px}
+  .paper-kicker{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;font-size:10px;font-weight:700;letter-spacing:.18em;text-transform:uppercase;color:var(--muted)}
+  h1{font-size:32px;line-height:1.16;letter-spacing:-.01em;margin:10px 0 8px;font-weight:700}
+  .subtitle{font-size:18px;line-height:1.35;color:var(--ink2);margin:0 auto 14px;max-width:700px;font-style:italic}
+  .meta{font-size:13px;color:var(--muted)}
+  .meta .warn{color:#92400e;font-weight:600}
+  .abstract{background:#f6f4ec;border-top:1px solid var(--rule);border-bottom:1px solid var(--rule);padding:14px 18px;margin:24px 0 22px;font-size:14.5px;line-height:1.58}
+  .abstract b{font-variant:small-caps;letter-spacing:.03em}
+  .toc{font-size:13.5px;border:1px solid var(--rule);background:#f8f6ef;padding:12px 18px;margin:0 0 24px;column-count:2;column-gap:28px}
+  .toc div{break-inside:avoid;margin:3px 0}
+  .toc a{color:var(--ink);text-decoration:none}
+  .toc a:hover{color:var(--link);text-decoration:underline}
+  .toc .num{display:inline-block;min-width:1.7em;color:var(--muted)}
+  h2{font-size:21px;line-height:1.25;margin:32px 0 10px;font-weight:700;border-bottom:1px solid var(--rule);padding-bottom:5px}
+  h3{font-size:16.5px;margin:20px 0 6px;font-weight:700}
+  p{margin:8px 0}
+  a{color:var(--link)}
+  a:hover{color:var(--link-hover)}
+  .try{float:right;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;font-size:10px;font-weight:600;letter-spacing:.02em;border:1px solid #b7c7d6;background:#eff6fa;color:#0e5a8a;border-radius:6px;padding:3px 7px;text-decoration:none;position:relative;top:3px}
+  .try:hover{background:#e0f0f7;color:#0b3f61}
+  code,.mono{font-family:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.86em;background:var(--code-bg);border:1px solid #e3dfd2;border-radius:3px;padding:1px 4px}
+  pre.code{font-family:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:11.5px;line-height:1.55;background:#f3f1e9;border:1px solid var(--rule);border-radius:3px;padding:10px 13px;overflow-x:auto;color:#1f2937}
+  .eq{display:grid;grid-template-columns:1fr auto;align-items:center;gap:8px;margin:12px 0}
+  .eqmath{min-width:0;overflow-x:auto;text-align:center;padding:2px 0}
+  .eqno{font-size:13px;color:var(--muted);font-family:"STIX Two Text",serif}
+  .note{border:1px solid var(--note-border);background:var(--note-bg);padding:10px 14px;font-size:13.5px;line-height:1.55;margin:14px 0;border-radius:2px}
+  .note b{color:#7c2d12}
+
+  figure{margin:16px 0 18px;text-align:center}
+  figure svg{max-width:100%;height:auto;display:block;margin:0 auto;background:#fff;border:1px solid #e5e1d5;border-radius:2px}
+  figcaption{font-size:12px;line-height:1.5;color:var(--ink2);text-align:left;margin-top:6px}
+  .figure-source{font-size:11.5px;color:var(--muted);line-height:1.5;margin-top:-6px}
+  .table-wrap{overflow-x:auto;margin:12px 0 6px}
+  table{border-collapse:collapse;width:100%;font-size:13px;line-height:1.42;font-variant-numeric:tabular-nums}
+  caption{caption-side:top;text-align:left;font-size:12.5px;color:var(--ink2);padding-bottom:5px}
+  caption b{font-variant:small-caps}
+  th,td{padding:5px 8px;text-align:right;vertical-align:top}
+  th:first-child,td:first-child{text-align:left}
+  thead th{border-top:1.5px solid var(--ink);border-bottom:1px solid var(--ink);font-weight:600;white-space:nowrap}
+  tbody tr:last-child td{border-bottom:1.5px solid var(--ink)}
+  tbody td{border-bottom:1px solid #e5e1d5}
+  td.l,th.l{text-align:left}
+  .caption-note{font-size:11.5px;color:var(--muted);margin:4px 0 14px;line-height:1.45}
+  ul,ol{margin:8px 0 8px 22px;padding:0}
+  li{margin:4px 0}
+  .kv{display:grid;grid-template-columns:140px 1fr;gap:4px 14px;font-size:13.5px;margin:8px 0}
+  .kv dt{font-weight:600;color:var(--ink2)}
+  .kv dd{margin:0;min-width:0}
+  .refs{font-size:12.5px;line-height:1.5}
+  .refs li{margin:5px 0}
+  .refs code{background:transparent;border:0;padding:0;font-size:.94em}
+  .footnote{font-size:11.5px;color:var(--muted);border-top:1px solid var(--rule);margin-top:28px;padding-top:10px;line-height:1.5}
+  .status-strip{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;font-size:10px;font-weight:600;letter-spacing:.04em}
+  .status-strip span{border:1px solid var(--rule);background:#f6f4ec;border-radius:999px;padding:3px 8px;color:var(--ink2)}
+  @media (max-width:760px){
+    .paper{padding:30px 22px 30px}
+    h1{font-size:26px}
+    .subtitle{font-size:16px}
+    .toc{column-count:1}
+    .kv{grid-template-columns:1fr;gap:0}
+    .kv dt{margin-top:6px}
+    .eq{grid-template-columns:1fr}
+    .eqno{text-align:right}
+    .try{float:none;display:inline-block;margin-bottom:6px}
+  }
+  @media print{
+    html,body{background:#fff}
+    .screenbar{display:none}
+    .wrap{padding:0;max-width:none}
+    .paper{box-shadow:none;border:0;max-width:none;padding:0}
+    a{color:var(--ink);text-decoration:none}
+    .try{display:none}
+    h2{break-after:avoid}
+  }
+</style>
+</head>
+<body>
+<div class="screenbar">
+  <div class="screenbar-in">
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <a href="index.html?noguide=1">← Back to replay</a>
+    </div>
+    <div class="right">
+      <a href="index.html?noguide=1&policy=ai">Replay · Adaptive Core</a>
+      <a href="index.html?noguide=1&policy=ch">Replay · Macro Allocator</a>
+      <a href="#" onclick="window.print();return false;">Print / Save PDF</a>
+    </div>
+  </div>
+</div>
+
+<div class="wrap">
+<article class="paper">
+  <header class="paper-head">
+    <div class="paper-kicker">Research draft · December 2026</div>
+    <h1>How the Strategies Work</h1>
+    <p class="subtitle">A technical companion to the Crypto Portfolio Replay: Adaptive Core, Macro Allocator, and benchmark rules</p>
+    <div class="meta">PanicRadar Research · <span class="mono">crypto_portfolio_manager</span> technical note<br>Data window 2016-05-26 → 2026-12-17 · 552 weekly frames · $1,000 start</div>
+    <div class="status-strip" style="justify-content:center">
+      <span>Research / backtest only</span><span>Not live results</span><span>Not investment advice</span><span>Not pre-registered protocol</span>
+    </div>
+  </header>
+
+  <div class="abstract">
+    <b>Abstract.</b> This note documents the exact mechanics of the seven series plotted in the Crypto Portfolio Replay: Adaptive Core (the CPM weekly GA-LSTM allocator, formerly labelled “AI”), Macro Allocator (a macro-conditioned learned policy, technically PPO, with a declared static warmup), Fixed Mix 60/30/10, Equal weight, 1-week momentum, BTC, and ETH. We specify the input construction and execution convention, the Adaptive Core LSTM architecture and its custom genetic fitness objective (including the turnover and inverse-product concentration penalties), the Macro Allocator feature set, Dirichlet policy and PPO objective, the yearly walk-forward protocol with a four-week embargo, and the exact benchmark rules. We close with replay results, known limitations, and reproducibility pointers. All figures are backtests; none are live performance or investment advice.
+  </div>
+
+  <nav class="toc" aria-label="Contents">
+    <div><span class="num">1</span><a href="#s1">Replay convention and notation</a></div>
+    <div><span class="num">2</span><a href="#s2">Adaptive Core: LSTM + custom fitness</a></div>
+    <div><span class="num">3</span><a href="#s3">Macro Allocator: macro-conditioned PPO</a></div>
+    <div><span class="num">4</span><a href="#s4">Benchmark rules</a></div>
+    <div><span class="num">5</span><a href="#s5">Replay results</a></div>
+    <div><span class="num">6</span><a href="#s6">Limitations and research status</a></div>
+    <div><span class="num">7</span><a href="#s7">Reproducibility and references</a></div>
+  </nav>
+
+  <section id="s1">
+    <h2>1. Replay convention and notation</h2>
+    <p>The replay operates on weekly slices of daily Coinbase Exchange candles (BTC-USD and ETH-USD), merged with the committed base history through 2022-07-30 and extended to 2026-12-17. Each frame \(t\) is the end of a 7-day slice; a frame date labels the decision point. The weekly return of asset \(a\in\{\mathrm{BTC},\mathrm{ETH}\}\) over slice \(t\) is computed open-to-close from daily candles:</p>
+    <div class="eq"><div class="eqmath">\[ W_{t,a}=\prod_{d=1}^{7}\left(\frac{\mathrm{close}^{(d)}_{t,a}}{\mathrm{open}^{(d)}_{t,a}}\right)-1,\qquad W_{t,\mathrm{USD}}=0. \]</div><div class="eqno">(1)</div></div>
+    <p>There are \(N=552\) frames (552 slices; 551 transitions between consecutive frames). Cash is assumed to earn 0%. A target weight vector \(w_t=(w_{t,\mathrm{BTC}},w_{t,\mathrm{ETH}},w_{t,\mathrm{USD}})^\top\) lies on the long-only simplex \(w_{t,a}\ge 0,\ \sum_a w_{t,a}=1\), and is chosen using information through frame \(t\). It is held for the next 7-day slice: frame \(t\) weights earn \(W_{t+1}\). Equity is conventionally rebased to \$1,000 at the first frame of a display range.</p>
+    <p>In prose we renamed the series to describe behaviour rather than model class: <b>Adaptive Core</b> is the CPM GA/LSTM weekly allocator (called “AI” in old files); <b>Macro Allocator</b> is the macro-conditioned learned policy (technically PPO); <b>Fixed Mix 60/30/10</b> is the weekly-rebalanced constant-weight benchmark (formerly “Static 60/30/10”); <b>Price-Only Allocator</b> is a separate price-only research policy.</p>
+  </section>
+
+  <section id="s2">
+    <h2>2. Adaptive Core: LSTM + custom fitness <a class="try" href="index.html?noguide=1&policy=ai">Open in replay ↗</a></h2>
+    <p>Adaptive Core is a weekly walk-forward recipe over BTC, ETH and USD cash, computed by an ensemble of eight independent runs of a genetic-algorithm (GA) search over a small LSTM policy. The mean allocation is typically about two-thirds crypto and one-third cash.</p>
+
+    <h3>2.1 State, network and output</h3>
+    <p>At the end of week \(t\), let \(V_t=(V_{t,\mathrm{BTC}},V_{t,\mathrm{ETH}},V_{t,\mathrm{USD}})^\top\) be the dollar values of the three sleeves after the week's realized move. This 3-vector is the full input to the network; there are no technical indicators or macro features. The network is a stateful, 4-layer LSTM with hidden width 32 and dropout 0.2, followed by a linear map from 32 to 3:</p>
+<pre class="code">x_t = [V_t(BTC), V_t(ETH), V_t(USD)]          # shape (3,)
+h_t, c_t = LSTM_4layer(x_t; h_{t-1}, c_{t-1}) # hidden=32, layers=4, dropout=0.2
+z_t = Linear_32_to_3(h_t)                     # raw scores
+w_t = |z_t| / ||z_t||_1                       # long-only simplex weights</pre>
+    <p>The hidden and cell states are carried across forward calls, as in a sequential recurrent model. The LSTM weights are never trained by gradient descent during the replay: they are evolved by the GA described below.</p>
+
+    <h3>2.2 Weekly genetic search</h3>
+    <p>Each seed initializes a population of 120 parameter vectors via TorchGA. PyGAD runs for 552 generations—one generation per weekly frame—with 12 parents, uniform crossover, and no mutation. At generation \(t\), every candidate parameter vector \(\theta\) is loaded into the same LSTM and scored by the custom fitness function below using the current end-of-week portfolio values. The best candidate's prediction \(w_t\) becomes the target allocation for the following 7 days. The best candidate's portfolio state becomes the state passed into the next week. Eight random seeds produce eight trajectories; the replay charts their mean and min–max band, and the allocation stack shows the mean weights.</p>
+
+    <h3>2.3 The custom fitness function (the “loss”)</h3>
+    <p>Let \(r^{\mathrm{last}}_{t,a}=W_{t,a}\) be the just-completed week's return, \(V_t^{\mathrm{tot}}=\sum_a V_{t,a}\), and \(\tilde w_t\) the normalized prediction. The fitness assumes the just-ended week repeats for the next week and scores a candidate allocation as follows:</p>
+    <div class="eq"><div class="eqmath">\[ \hat V_{t+1,a}=\tilde w_{t,a}\,V_t^{\mathrm{tot}}\,(1+r^{\mathrm{last}}_{t,a}),\qquad \hat V_{t+1}^{\mathrm{tot}}=\sum_{a}\hat V_{t+1,a}. \]</div><div class="eqno">(2)</div></div>
+    <div class="eq"><div class="eqmath">\[ \mathcal F(\theta)=\hat V_{t+1}^{\mathrm{tot}}
+      \;-\;\lambda_{\mathrm{turn}}\,\hat V_{t+1}^{\mathrm{tot}}\,\bigl\|\tilde w_t-\tilde w_{t-1}\bigr\|_1
+      \;-\;\lambda_{\mathrm{conc}}\,\frac{\hat V_{t+1}^{\mathrm{tot}}}{\tilde w_{t,\mathrm{BTC}}\,\tilde w_{t,\mathrm{ETH}}\,\tilde w_{t,\mathrm{USD}}}, \]</div><div class="eqno">(3)</div></div>
+    <p>with \(\lambda_{\mathrm{turn}}=0.1\) and \(\lambda_{\mathrm{conc}}=0.001\). The three terms have distinct jobs:</p>
+    <ul>
+      <li><b>Greedy repetition value</b> \(\hat V_{t+1}^{\mathrm{tot}}\): rewards next-week portfolio value if the week just observed repeats. This is why the strategy behaves as a slow momentum tilt rather than a price forecaster.</li>
+      <li><b>Turnover penalty</b> \(-\lambda_{\mathrm{turn}}\hat V^{\mathrm{tot}}\|\tilde w_t-\tilde w_{t-1}\|_1\): penalizes large week-over-week allocation changes, discouraging whipsaw.</li>
+      <li><b>Concentration penalty</b> \(-\lambda_{\mathrm{conc}}\hat V^{\mathrm{tot}}/(\tilde w_{\mathrm{BTC}}\tilde w_{\mathrm{ETH}}\tilde w_{\mathrm{USD}})\): an inverse-product barrier that grows without bound as any sleeve approaches zero, pushing the search toward diversified weights and creating the characteristic cash cushion.</li>
+    </ul>
+    <div class="note"><b>Important:</b> this is a GA fitness objective, not a differentiable loss. PyGAD ranks candidates and performs crossover with it; there is no backpropagation through the LSTM. Implementation quirks worth knowing: the LSTM hidden/cell state is shared across candidate evaluations and no mutation is applied—the process is a research prototype, and tiny numerical differences can make seeds diverge.</div>
+
+    <h3>2.4 Costs and ensemble</h3>
+    <p>The CPM research replay applies <b>no explicit transaction cost</b> to Adaptive Core (or to the static benchmarks below), so turnover is flattered relative to costed strategies. Seed dispersion is material: the replay shows both the 8-seed mean and the min–max band; the latest allocation is especially seed-sensitive.</p>
+  </section>
+
+  <section id="s3">
+    <h2>3. Macro Allocator: macro-conditioned PPO <a class="try" href="index.html?noguide=1&policy=ch">Open in replay ↗</a></h2>
+    <p>Macro Allocator is a weekly long-only policy over BTC, ETH and USD that adds macro and cross-asset features to price-based ones. From 2016-05-26 through 2018-12-20 it follows a declared <b>Fixed Mix 60/30/10 warmup</b> so that it shares the same starting capital and full timeline; active learned decisions begin at the 2018-12-27 frame (the first active return week ends 2019-01-03). It is a research preview: gates have not all passed and the macro series is reconstructed, not point-in-time vintaged.</p>
+
+    <h3>3.1 Environment, action and reward</h3>
+    <p>At frame \(t\), the action \(w_t\) is a point on the 3-asset long-only simplex (no leverage, no shorting), selected from the policy distribution. The transition computes drift-aware L1 turnover against the drifted previous weights \(w^{\mathrm{drift}}_{t-1}\) and applies a one-way cost \(c=10\) bps per unit of L1 turnover (equivalently \(2c\) per unit of one-way turnover):</p>
+    <div class="eq"><div class="eqmath">\[ r^{\mathrm{net}}_t=w_t^\top(\mathbf 1+W_{t+1})-1-c\,\bigl\|w_t-w^{\mathrm{drift}}_{t-1}\bigr\|_1,\qquad r_t=100\ln\!\bigl(\max(1+r^{\mathrm{net}}_t,10^{-8})\bigr). \]</div><div class="eqno">(4)</div></div>
+    <p>The log-growth reward is scaled by 100 for optimization stability.</p>
+
+    <h3>3.2 Observation: 38 causal features plus previous weights</h3>
+    <p>The observation is 41-dimensional: 38 features plus the current 3 weights. All features at frame \(t\) use data through \(t\) only; standardization parameters are fit on the training fold only. Macro observations are daily closes (VIX, DXY, 10Y yield, S&amp;P 500) forward-filled to the frame date; a separate robustness run shifts macro alignment back one day.</p>
+    <div class="table-wrap">
+    <table>
+      <caption><b>Table 1.</b> Macro Allocator feature groups (38 features + 3 previous weights = 41 inputs).</caption>
+      <thead><tr><th class="l">Group</th><th class="l">Features</th><th class="l">Count</th></tr></thead>
+      <tbody>
+        <tr><td class="l">BTC / ETH each (×2)</td><td class="l">1w return; 4/12/26w momentum; 4/12w realized vol; log vol ratio (4w/12w); 52w drawdown; 12w trend vs mean; 52w vol z-score; risk-adjusted momentum</td><td class="l">11 × 2 = 22</td></tr>
+        <tr><td class="l">Relative</td><td class="l">ETH/BTC 4w &amp; 12w momentum; 12w correlation; average 12w vol; weekly return spread; average 4w return</td><td class="l">6</td></tr>
+        <tr><td class="l">Macro</td><td class="l">VIX 52w z-score; log VIX; 4w VIX change; DXY 4w/12w return; 10Y 4w/12w change; S&amp;P 4w/12w return; \(\text{macro\_risk}=\text{vix\_z}-20\,\text{spx\_r4}+20\,\text{dxy\_r4}\)</td><td class="l">10</td></tr>
+      </tbody>
+    </table>
+    </div>
+
+    <h3>3.3 Policy, value network and PPO objective</h3>
+    <p>Actor and critic are separate 2×64 tanh MLPs (41→64→64→3 and 41→64→64→1; about 13,956 parameters total). The actor produces Dirichlet concentrations</p>
+    <div class="eq"><div class="eqmath">\[ \alpha(s)=\operatorname{softplus}\bigl(f_{\mathrm{actor}}(s)\bigr)+0.1,\qquad \pi_\theta(a\mid s)=\operatorname{Dirichlet}\bigl(\alpha(s)\bigr), \]</div><div class="eqno">(5)</div></div>
+    <p>so samples are points on the simplex. At evaluation the deterministic policy mean is used. Training uses PPO with generalized advantage estimation:</p>
+    <div class="eq"><div class="eqmath">\[ \hat A_t=\sum_{l\ge 0}(\gamma\lambda)^l\delta_{t+l},\quad \delta_t=r_t+\gamma V_\phi(s_{t+1})-V_\phi(s_t),\qquad \mathcal L^{\mathrm{clip}}=\mathbb E_t\!\left[\min\!\bigl(\rho_t\hat A_t,\ \operatorname{clip}(\rho_t,1-\epsilon,1+\epsilon)\hat A_t\bigr)\right], \]</div><div class="eqno">(6)</div></div>
+    <p>with ratio \(\rho_t=\pi_\theta(a_t\mid s_t)/\pi_{\theta_{\mathrm{old}}}(a_t\mid s_t)\), plus value loss, entropy bonus and gradient clipping. Hyperparameters: \(\gamma=0.99\), \(\lambda=0.95\), \(\epsilon=0.2\), entropy coefficient 0.01, value coefficient 0.5, Adam learning rate \(10^{-3}\) with weight decay \(10^{-4}\), 10 epochs per rollout, minibatch 64, 100 iterations, gradient clip 0.5.</p>
+
+
+    <h3>3.3a Visualizing the PPO update</h3>
+    <p>Two standard PPO explainer views are useful for reading the code: the actor–critic data flow over one weekly rollout, and the clipped surrogate objective that limits how far one update can move the policy.</p>
+
+    <figure>
+      <svg viewBox="0 0 760 306" role="img" aria-label="PPO actor-critic training loop: state to actor and critic, action to weekly environment, rollout buffer and GAE, clipped PPO update back to actor and critic">
+        <defs>
+          <marker id="ppoArrow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M0,0 L10,5 L0,10 z" fill="#4b5563"/>
+          </marker>
+          <style>
+            .bx{fill:#faf9f4;stroke:#6b7280;stroke-width:1.1;rx:5}
+            .bx-accent{fill:#eef8fb;stroke:#0e7490;stroke-width:1.2}
+            .bx-act{fill:#fff8ec;stroke:#b45309;stroke-width:1.2}
+            .bx-env{fill:#f4f8ee;stroke:#4d7c0f;stroke-width:1.2}
+            .bt{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;font-size:11.5px;font-weight:650;fill:#111827}
+            .bs{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;font-size:9px;fill:#4b5563}
+            .ar{stroke:#4b5563;stroke-width:1.15;fill:none;marker-end:url(#ppoArrow)}
+            .ar-dash{stroke:#4b5563;stroke-width:1.05;fill:none;stroke-dasharray:4 3;marker-end:url(#ppoArrow)}
+            .lab{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;font-size:8.5px;fill:#4b5563}
+          </style>
+        </defs>
+        <!-- boxes -->
+        <rect class="bx" x="14" y="22" width="112" height="56"/>
+        <text class="bt" x="70" y="45" text-anchor="middle">State s<tspan dy="3" font-size="8">t</tspan></text>
+        <text class="bs" x="70" y="62" text-anchor="middle">38 features + prev weights</text>
+
+        <rect class="bx bx-accent" x="170" y="22" width="130" height="56"/>
+        <text class="bt" x="235" y="44" text-anchor="middle">Actor π<tspan dy="3" font-size="8">θ</tspan><tspan dy="-3">(s)</tspan></text>
+        <text class="bs" x="235" y="62" text-anchor="middle">Dirichlet α over 3 assets</text>
+
+        <rect class="bx bx-act" x="345" y="22" width="128" height="56"/>
+        <text class="bt" x="409" y="44" text-anchor="middle">Action a<tspan dy="3" font-size="8">t</tspan></text>
+        <text class="bs" x="409" y="62" text-anchor="middle">long-only simplex weights</text>
+
+        <rect class="bx bx-env" x="520" y="22" width="224" height="56"/>
+        <text class="bt" x="632" y="44" text-anchor="middle">Weekly environment</text>
+        <text class="bs" x="632" y="62" text-anchor="middle">W<tspan dy="2" font-size="7">t+1</tspan>: return − 10 bps turnover cost</text>
+
+        <rect class="bx" x="170" y="132" width="130" height="56"/>
+        <text class="bt" x="235" y="154" text-anchor="middle">Critic V<tspan dy="3" font-size="8">φ</tspan><tspan dy="-3">(s)</tspan></text>
+        <text class="bs" x="235" y="172" text-anchor="middle">state value</text>
+
+        <rect class="bx" x="345" y="132" width="128" height="56"/>
+        <text class="bt" x="409" y="154" text-anchor="middle">GAE</text>
+        <text class="bs" x="409" y="172" text-anchor="middle">advantages Â<tspan dy="2" font-size="7">t</tspan> and returns</text>
+
+        <rect class="bx" x="520" y="132" width="224" height="56"/>
+        <text class="bt" x="632" y="154" text-anchor="middle">Rollout buffer</text>
+        <text class="bs" x="632" y="172" text-anchor="middle">(s, a, log π_old, r, s′)</text>
+
+        <rect class="bx bx-accent" x="235" y="232" width="250" height="56"/>
+        <text class="bt" x="360" y="254" text-anchor="middle">Clipped PPO update</text>
+        <text class="bs" x="360" y="272" text-anchor="middle">10 epochs · minibatch 64 · clip ε = 0.2</text>
+
+        <!-- arrows -->
+        <path class="ar" d="M126,50 H170"/>
+        <path class="ar" d="M70,78 V160 H170"/>
+        <path class="ar" d="M300,50 H345"/>
+        <path class="ar" d="M473,50 H520"/>
+        <path class="ar" d="M632,78 V132"/>
+        <path class="ar" d="M300,160 H345"/>
+        <path class="ar" d="M520,160 H473"/>
+        <text class="lab" x="496" y="153" text-anchor="middle">r, s′</text>
+        <path class="ar" d="M409,188 V232"/>
+        <path class="ar" d="M632,188 V214 H485 V232"/>
+        <text class="lab" x="556" y="208" text-anchor="middle">sample minibatches</text>
+        <path class="ar-dash" d="M235,260 H105 V50 H170"/>
+        <text class="lab" x="22" y="288">gradient step updates actor &amp; critic</text>
+
+        <text class="lab" x="14" y="14">one weekly rollout over the training transitions</text>
+      </svg>
+      <figcaption><b>Figure 1.</b> Macro Allocator actor–critic loop. The state is 38 causal features plus current weights; the actor emits a Dirichlet distribution over BTC/ETH/USD weights; the environment applies the next weekly slice, 10 bps L1 turnover cost, and log-growth reward; the rollout is scored by GAE and updated with clipped PPO for multiple epochs. Original schematic following standard PPO diagrams (Schulman et al., 2017; Achiam, 2018).</figcaption>
+    </figure>
+
+    <figure>
+      <svg viewBox="0 0 760 344" role="img" aria-label="Clipped surrogate objective plots for positive and negative advantage with clipping range 0.8 to 1.2">
+        <defs>
+          <style>
+            .ax{stroke:#374151;stroke-width:1.1}
+            .grid{stroke:#e5e1d5;stroke-width:.8}
+            .zero{stroke:#9ca3af;stroke-width:.8;stroke-dasharray:3 3}
+            .clipband{fill:#e8f1f5;opacity:.75}
+            .solid{fill:none;stroke:#0e7490;stroke-width:2.2;stroke-linejoin:round}
+            .dash{fill:none;stroke:#6b7280;stroke-width:1.3;stroke-dasharray:5 4}
+            .t{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;font-size:10px;fill:#374151}
+            .ts{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;font-size:8.5px;fill:#4b5563}
+            .tb{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;font-size:11px;font-weight:700;fill:#111827}
+            .dot{fill:#0e7490;stroke:#fff;stroke-width:1.2}
+          </style>
+        </defs>
+
+        <!-- LEFT: A > 0 -->
+        <g>
+          <rect class="clipband" x="141.7" y="70" width="86.7" height="210"/>
+          <line class="grid" x1="50" x2="315" y1="175" y2="175"/>
+          <line class="ax" x1="50" y1="70" x2="50" y2="280"/>
+          <line class="ax" x1="50" y1="280" x2="315" y2="280"/>
+          <g class="t">
+            <text x="50" y="294" text-anchor="middle">0.4</text>
+            <text x="141.7" y="294" text-anchor="middle">0.8</text>
+            <text x="185" y="294" text-anchor="middle">1.0</text>
+            <text x="228.3" y="294" text-anchor="middle">1.2</text>
+            <text x="315" y="294" text-anchor="middle">1.6</text>
+            <text x="42" y="179" text-anchor="end">0</text>
+            <text x="42" y="121" text-anchor="end">1</text>
+            <text x="42" y="179" text-anchor="end" opacity="0">0</text>
+          </g>
+          <text class="ts" x="315" y="310" text-anchor="end">probability ratio ρ = πθ / πold</text>
+          <line x1="185" y1="70" x2="185" y2="280" stroke="#9ca3af" stroke-width=".8" stroke-dasharray="3 3"/>
+          <path class="dash" d="M55,151.7 L315,81.7"/>
+          <path class="solid" d="M55,151.7 L228.3,105 L315,105"/>
+          <circle class="dot" cx="185" cy="116.7" r="3.2"/>
+          <text class="tb" x="55" y="60">A &gt; 0</text>
+          <text class="ts" x="141.7" y="64" text-anchor="middle">1−ε</text>
+          <text class="ts" x="228.3" y="64" text-anchor="middle">1+ε</text>
+          <text class="ts" x="312" y="124" text-anchor="end">flat beyond 1+ε (grad = 0)</text>
+          <text class="ts" x="60" y="136">slope = A</text>
+          <text class="ts" x="52" y="350" opacity="0">.</text>
+        </g>
+
+        <!-- RIGHT: A < 0 -->
+        <g transform="translate(390,0)">
+          <rect class="clipband" x="141.7" y="70" width="86.7" height="210"/>
+          <line class="grid" x1="50" x2="315" y1="175" y2="175"/>
+          <line class="ax" x1="50" y1="70" x2="50" y2="280"/>
+          <line class="ax" x1="50" y1="280" x2="315" y2="280"/>
+          <g class="t">
+            <text x="50" y="294" text-anchor="middle">0.4</text>
+            <text x="141.7" y="294" text-anchor="middle">0.8</text>
+            <text x="185" y="294" text-anchor="middle">1.0</text>
+            <text x="228.3" y="294" text-anchor="middle">1.2</text>
+            <text x="315" y="294" text-anchor="middle">1.6</text>
+            <text x="42" y="179" text-anchor="end">0</text>
+            <text x="42" y="240" text-anchor="end">−1</text>
+          </g>
+          <text class="ts" x="315" y="310" text-anchor="end">probability ratio ρ = πθ / πold</text>
+          <line x1="185" y1="70" x2="185" y2="280" stroke="#9ca3af" stroke-width=".8" stroke-dasharray="3 3"/>
+          <path class="dash" d="M55,198.3 L315,268.3"/>
+          <path class="solid" d="M55,221.7 L141.7,221.7 L315,268.3"/>
+          <circle class="dot" cx="185" cy="233.3" r="3.2"/>
+          <text class="tb" x="55" y="60">A &lt; 0</text>
+          <text class="ts" x="141.7" y="64" text-anchor="middle">1−ε</text>
+          <text class="ts" x="228.3" y="64" text-anchor="middle">1+ε</text>
+          <text class="ts" x="60" y="238">flat below 1−ε</text>
+          <text class="ts" x="312" y="235" text-anchor="end">penalty for ρ &gt; 1+ε</text>
+        </g>
+        <g>
+          <line class="solid" x1="45" y1="330" x2="72" y2="330"/>
+          <text class="ts" x="78" y="333">clipped objective (solid)</text>
+          <line class="dash" x1="176" y1="330" x2="203" y2="330"/>
+          <text class="ts" x="209" y="333">unclipped ρ·A (dashed)</text>
+          <rect class="clipband" x="360" y="324" width="14" height="12"/>
+          <text class="ts" x="380" y="333">clipping band [1−ε, 1+ε], ε = 0.2</text>
+        </g>
+      </svg>
+      <figcaption><b>Figure 2.</b> Clipped surrogate objective for a single transition with ε = 0.2, the standard PPO motivation. Left (A &gt; 0): increasing ρ above 1+ε gives no further gain (gradient zero). Right (A &lt; 0): decreasing ρ below 1−ε gives no further gain, while increasing ρ above 1+ε keeps a linear penalty. Original redraw of the conventional PPO clipping illustration (Schulman et al., 2017; Achiam, 2018; Hugging Face Deep RL Course).</figcaption>
+    </figure>
+    <p class="figure-source">Figures 1–2 are original schematics drawn for this note rather than copied images; they follow the standard PPO formulation and common explainer conventions. If preferred, they can be replaced by CC-licensed figures with attribution.</p>
+
+    <h3>3.4 Walk-forward protocol and warmup</h3>
+    <div class="kv">
+      <dt>Warmup</dt><dd>2016-05-26 → 2018-12-20 follows Fixed Mix 60/30/10; active decisions start 2018-12-27.</dd>
+      <dt>Active OOS</dt><dd>First active return week ends 2019-01-03; runs through 2026-12-17 (416 weekly transitions).</dd>
+      <dt>Retraining</dt><dd>For each year \(Y=2019,\dots,2026\), train on transitions whose outcome date is at least four weeks before 31 Dec \(Y-1\); scaler fit on that training set only.</dd>
+      <dt>Ensemble</dt><dd>Eight seeds (fold seed = base seed + 101·Y); the replay averages weights each week and shows the min–max seed band.</dd>
+      <dt>Costs</dt><dd>10 bps per unit L1 turnover; drift-aware; long-only; no leverage.</dd>
+    </div>
+    <p>The early walk-forward is a new research variant, not the pre-registered frozen protocol: hyperparameters were not validation-frozen, deflated-Sharpe and matched-risk gates have not all been run, and the macro data are reconstructed yfinance history rather than point-in-time vintage observations. Treat it as a research preview.</p>
+  </section>
+
+  <section id="s4">
+    <h2>4. Benchmark rules</h2>
+
+    <h3>4.1 Fixed Mix 60/30/10 <a class="try" href="index.html?noguide=1">Open in replay ↗</a></h3>
+    <p>Despite its former “Static” label, this is a <b>constant-mix</b> rule: every week the target is reset to fixed weights, so drift is traded away weekly.</p>
+    <div class="eq"><div class="eqmath">\[ w_t=(0.60,\ 0.30,\ 0.10)^\top\ \text{(weekly rebalanced)},\qquad r_t=0.60\,W_{t,\mathrm{BTC}}+0.30\,W_{t,\mathrm{ETH}}. \]</div><div class="eqno">(7)</div></div>
+
+    <h3>4.2 Equal weight <a class="try" href="index.html?noguide=1">Open in replay ↗</a></h3>
+    <div class="eq"><div class="eqmath">\[ w_t=\left(\tfrac13,\ \tfrac13,\ \tfrac13\right)^\top\ \text{(weekly rebalanced)},\qquad r_t=\tfrac13\bigl(W_{t,\mathrm{BTC}}+W_{t,\mathrm{ETH}}\bigr). \]</div><div class="eqno">(8)</div></div>
+
+    <h3>4.3 One-week momentum <a class="try" href="index.html?noguide=1&show=mom">Open in replay ↗</a></h3>
+    <p>The signal uses only the prior completed 7-day slice, then holds one crypto asset 100% for the next week:</p>
+    <div class="eq"><div class="eqmath">\[ \text{signal}_t=\arg\max_{a\in\{\mathrm{BTC},\mathrm{ETH}\}}W_{t-1,a},\qquad w_t=\begin{cases}(1,0,0)^\top & \text{if BTC wins}\\(0,1,0)^\top & \text{if ETH wins.}\end{cases} \]</div><div class="eqno">(9)</div></div>
+    <p>It is <b>costless in the replay</b> and has very high turnover (roughly 0.58× one-way per week). The full-period replay value is \$439,412 (+43,841.2%); any figure near \$1.25M is from a different dataset/definition or build, not this replay. Costed implementations would be materially lower.</p>
+
+    <h3>4.4 BTC and ETH <a class="try" href="index.html?noguide=1&show=btc">Open in replay ↗</a></h3>
+    <p>Single-asset buy-and-hold benchmarks: \(w_t=(1,0,0)^\top\) or \((0,1,0)^\top\), returning \(W_{t,\mathrm{BTC}}\) or \(W_{t,\mathrm{ETH}}\) each slice, with no switching and no cash.</p>
+  </section>
+
+  <section id="s5">
+    <h2>5. Replay results</h2>
+    <p>Table 2 reports the committed replay as of 2026-12-17. Figures are backtested and rounded; only Macro Allocator carries an explicit 10 bps cost in the replay, while CPM/benchmark rows follow the replay’s no-explicit-cost convention.</p>
+    <div class="table-wrap">
+    <table>
+      <caption><b>Table 2.</b> Full replay 2016-05-26 → 2026-12-17 (552 frames, \$1,000 start).</caption>
+      <thead><tr><th class="l">Strategy</th><th>Final \$</th><th>CAGR</th><th>Sharpe</th><th>Max DD</th><th class="l">Notes</th></tr></thead>
+      <tbody>
+        <tr><td class="l">Adaptive Core (8 seeds)</td><td>101,698</td><td>54.7%</td><td>1.06</td><td>−66.4%</td><td class="l">~33% avg cash; no explicit cost</td></tr>
+        <tr><td class="l">Macro Allocator (8 seeds)</td><td>157,122</td><td>61.2%</td><td>1.10</td><td>−79.3%</td><td class="l">incl. static warmup; 10 bps</td></tr>
+        <tr><td class="l">Fixed Mix 60/30/10</td><td>146,394</td><td>60.1%</td><td>1.04</td><td>−79.3%</td><td class="l">weekly rebalanced; no explicit cost</td></tr>
+        <tr><td class="l">Equal weight</td><td>70,593</td><td>49.4%</td><td>1.02</td><td>−70.8%</td><td class="l">weekly rebalanced; no explicit cost</td></tr>
+        <tr><td class="l">1wk momentum</td><td>439,412</td><td>77.6%</td><td>1.08</td><td>−79.4%</td><td class="l">costless; ~0.58× turnover/wk</td></tr>
+        <tr><td class="l">BTC</td><td>100,218</td><td>54.5%</td><td>0.96</td><td>−81.2%</td><td class="l">100% BTC</td></tr>
+        <tr><td class="l">ETH</td><td>125,498</td><td>57.8%</td><td>0.88</td><td>−92.6%</td><td class="l">100% ETH</td></tr>
+      </tbody>
+    </table>
+    </div>
+    <p class="caption-note">Macro Allocator active period (2018-12-27 base through 2026-12-17, excluding the warmup): \$14,663, CAGR 39.9%, Sharpe 0.95, max drawdown −55.2%; full-period seed finals range \$98,889–\$219,544. Fixed Mix/Equal weight are weekly-rebalanced constant mixes, not buy-and-hold.</p>
+    <p>Because 1-week momentum is costless in the replay and switches 100% of the portfolio weekly, its high Sharpe and final value should be read as a gross upper bound; at realistic turnover costs it would be materially lower. Adaptive Core, Fixed Mix and Equal weight likewise have no explicit transaction-cost deduction in the CPM replay convention.</p>
+  </section>
+
+  <section id="s6">
+    <h2>6. Limitations and research status</h2>
+    <ul>
+      <li><b>Not validated live performance.</b> All results are backtests. Macro Allocator is a research variant: deflated-Sharpe, block-bootstrap, matched-risk and incrementality gates have not all been satisfied; the pre-registered protocol lives in <code>scripts/cpm_replay/RESEARCH_PROTOCOL.md</code>.</li>
+      <li><b>Macro data provenance.</b> VIX, DXY, 10Y and S&amp;P 500 are reconstructed current history from yfinance, not point-in-time vintage archives; same-date forward-fill is used by default with a one-day-lag robustness check. A PIT audit is required before stronger claims.</li>
+      <li><b>Seed and regime sensitivity.</b> Adaptive Core and Macro Allocator are seed ensembles; dispersion is material (Macro Allocator full-period seed range roughly \$99k–\$220k). The 2024–2026 window is a single test period and the early walk-forward is a new research variant.</li>
+      <li><b>Implementation quirks (Adaptive Core).</b> LSTM hidden/cell state is carried across candidate evaluations; PyGAD uses uniform crossover with no mutation; the GA is chaotic to floating-point differences. No differentiation through the LSTM is used.</li>
+      <li><b>Cost convention.</b> Only Macro Allocator is charged 10 bps per unit L1 turnover in the replay; CPM and benchmarks have no explicit cost. This flatters high-turnover rows such as 1-week momentum.</li>
+      <li><b>Naming.</b> “Adaptive Core”, “Macro Allocator”, “Fixed Mix 60/30/10” and “Price-Only Allocator” are display names; technical reports retain PPO/GA-LSTM/“static 60/30/10” terminology for provenance.</li>
+    </ul>
+  </section>
+
+  <section id="s7">
+    <h2>7. Reproducibility and references</h2>
+    <p>To rebuild the replay and this note's source page:</p>
+<pre class="code">cd scripts/cpm_replay
+uv run --quiet --python 3.11 \
+  --with "pandas&lt;3" --with "numpy&lt;2" --with "pyarrow&lt;18" \
+  python build_replay_dashboard.py \
+  --challenger-json out/ppo_macro_wf_early_replay_data.json</pre>
+    <p>The builder writes <code>out/cpm_replay_data.json</code>, <code>public/replay/index.html</code>, and <code>public/replay/algorithms.html</code>. Challenger exports are produced by <code>ppo_macro/export_wf_early_challenger.py</code> and <code>ppo_macro/export_challenger.py</code>; the price-only research policy is in <code>ppo/</code>.</p>
+    <ol class="refs">
+      <li>Adaptive Core implementation: <code>scripts/cpm_replay/portfolio_model.py</code>, <code>fast_replay.py</code>, <code>replay_today.py</code>, <code>datasets/seed_runs/</code>.</li>
+      <li>Macro Allocator implementation: <code>scripts/cpm_replay/ppo_macro/ppo_lib.py</code>, <code>ppo_walkforward_early.py</code>, <code>export_wf_early_challenger.py</code>, <code>runs/wf_early_macro_s*.pt</code>.</li>
+      <li>Replay builder and UI: <code>scripts/cpm_replay/build_replay_dashboard.py</code>, <code>replay_template.html</code>, <code>algorithms_template.html</code>.</li>
+      <li>Research protocol and findings review: <code>scripts/cpm_replay/RESEARCH_PROTOCOL.md</code>, <code>scripts/cpm_replay/PPO_FINDINGS_REVIEW.md</code>.</li>
+      <li>Market data: Coinbase Exchange daily candles (BTC-USD, ETH-USD) plus committed base history; macro proxies downloaded via yfinance (VIX, DXY, 10Y, S&amp;P 500). Research use only; check redistribution terms before public deployment.</li>
+      <li>J. Schulman, F. Wolski, P. Dhariwal, A. Radford and O. Klimov, “Proximal Policy Optimization Algorithms,” arXiv:1707.06347, 2017.</li>
+      <li>J. Schulman, P. Moritz, S. Levine, M. Jordan and P. Abbeel, “High-Dimensional Continuous Control Using Generalized Advantage Estimation,” arXiv:1506.02438, 2016.</li>
+      <li>J. Achiam, “Proximal Policy Optimization,” OpenAI Spinning Up in Deep RL, 2018; Hugging Face Deep RL Course, “Proximal Policy Optimization (PPO)” unit (explainer visual conventions).</li>
+    </ol>
+  </section>
+
+  <div class="footnote">
+    Prepared as a research companion to the PanicRadar dashboard mock (December 2026). This document is for research and educational use only, is not investment advice, and does not present live trading results. The replay page and Algorithm Explorer are embedded at <span class="mono">/portfolio/replay</span>.
+  </div>
+</article>
+</div>
+</body>
+</html>

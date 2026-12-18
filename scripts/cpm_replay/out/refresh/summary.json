@@ -1,0 +1,422 @@
+{
+  "api_detail": "Coinbase Exchange public candles API reachable; 3264 raw rows fetched across ['BTC-USD', 'ETH-USD'].",
+  "api_status": "ok",
+  "command": "uv run --quiet --python 3.11 --with \"pandas<3\" --with \"numpy<2\" --with \"pyarrow<18\" python scripts/cpm_replay/out/refresh/refresh_market_data.py",
+  "conclusion": "current",
+  "conclusion_detail": "The current `datasets/ticker_daily_extended.pqt` is already current through the last complete UTC day `2026-12-17` (max date `2026-12-17`). The freshly fetched Coinbase candles reproduce the current 2022-07-31\u21922026-12-17 segment exactly (zero OHLC/volume differences on every common date in that range, and across the full dataset; no new dates). A staged refreshed copy was written to `scripts/cpm_replay/out/refresh/ticker_daily_extended.refreshed.pqt`; its data content is identical to the current dataset when aligned by `(time, ticker)` (only within-date BTC/ETH row order differs, so raw `DataFrame.equals` is False). Note: the 2022-07-01\u21922022-07-30 overlap check against `ticker_daily_base.pqt` shows 2 days per ticker with OHLC diff > 0.01 in the raw Coinbase fetch (pre-existing source discrepancy), while the built extended dataset keeps the committed base rows through 2022-07-30 exactly as before. No replay, seed, or dashboard regeneration is required for freshness.",
+  "diff_vs_current": {
+    "aligned_by_time_ticker_equals": true,
+    "columns_equal": true,
+    "current_shape": [
+      8033,
+      6
+    ],
+    "exact_frame_equals": false,
+    "positional_order_mismatch_rows": 3382,
+    "refreshed_shape": [
+      8033,
+      6
+    ],
+    "tickers": {
+      "BTC-USD": {
+        "common_dates": 4169,
+        "current_end": "2026-12-17 00:00:00",
+        "current_rows": 4169,
+        "current_start": "2015-07-20 00:00:00",
+        "dates_in_current_missing_from_refreshed": [],
+        "dates_in_current_missing_from_refreshed_count": 0,
+        "max_abs_diff_common": {
+          "close": 0.0,
+          "high": 0.0,
+          "low": 0.0,
+          "open": 0.0,
+          "volume": 0.0
+        },
+        "new_dates": [],
+        "new_dates_count": 0,
+        "num_diff_gt_0_01_common": {
+          "close": 0,
+          "high": 0,
+          "low": 0,
+          "open": 0,
+          "volume": 0
+        },
+        "refreshed_end": "2026-12-17 00:00:00",
+        "refreshed_rows": 4169,
+        "refreshed_start": "2015-07-20 00:00:00"
+      },
+      "ETH-USD": {
+        "common_dates": 3864,
+        "current_end": "2026-12-17 00:00:00",
+        "current_rows": 3864,
+        "current_start": "2016-05-18 00:00:00",
+        "dates_in_current_missing_from_refreshed": [],
+        "dates_in_current_missing_from_refreshed_count": 0,
+        "max_abs_diff_common": {
+          "close": 0.0,
+          "high": 0.0,
+          "low": 0.0,
+          "open": 0.0,
+          "volume": 0.0
+        },
+        "new_dates": [],
+        "new_dates_count": 0,
+        "num_diff_gt_0_01_common": {
+          "close": 0,
+          "high": 0,
+          "low": 0,
+          "open": 0,
+          "volume": 0
+        },
+        "refreshed_end": "2026-12-17 00:00:00",
+        "refreshed_rows": 3864,
+        "refreshed_start": "2016-05-18 00:00:00"
+      }
+    }
+  },
+  "fetch_by_ticker": {
+    "BTC-USD": {
+      "dropped_dates": [
+        "2026-12-18"
+      ],
+      "dropped_rows": 1,
+      "end": "2026-12-17 00:00:00",
+      "kept_rows": 1631,
+      "raw_rows": 1632,
+      "start": "2022-07-01 00:00:00"
+    },
+    "ETH-USD": {
+      "dropped_dates": [
+        "2026-12-18"
+      ],
+      "dropped_rows": 1,
+      "end": "2026-12-17 00:00:00",
+      "kept_rows": 1631,
+      "raw_rows": 1632,
+      "start": "2022-07-01 00:00:00"
+    }
+  },
+  "fetch_errors": [],
+  "fetch_ok": true,
+  "integrity_base": {
+    "columns": [
+      "low",
+      "high",
+      "open",
+      "close",
+      "volume",
+      "ticker"
+    ],
+    "index_dtype": "datetime64[ms]",
+    "index_monotonic_increasing": false,
+    "index_name": "time",
+    "max_date": "2022-07-30 00:00:00",
+    "min_date": "2015-07-20 00:00:00",
+    "nan_counts": {
+      "close": 0,
+      "high": 0,
+      "low": 0,
+      "open": 0,
+      "ticker": 0,
+      "volume": 0
+    },
+    "shape": [
+      4831,
+      6
+    ],
+    "tickers": {
+      "BTC-USD": {
+        "duplicates": 0,
+        "end": "2022-07-30 00:00:00",
+        "gaps_gt_1_day": 0,
+        "invalid_ohlc_rows": 0,
+        "missing_dates_count": 0,
+        "missing_dates_sample": [],
+        "nan_counts": {
+          "close": 0,
+          "high": 0,
+          "low": 0,
+          "open": 0,
+          "ticker": 0,
+          "volume": 0
+        },
+        "rows": 2568,
+        "start": "2015-07-20 00:00:00"
+      },
+      "ETH-USD": {
+        "duplicates": 0,
+        "end": "2022-07-30 00:00:00",
+        "gaps_gt_1_day": 1,
+        "invalid_ohlc_rows": 0,
+        "missing_dates_count": 2,
+        "missing_dates_sample": [
+          "2016-05-21",
+          "2016-05-22"
+        ],
+        "nan_counts": {
+          "close": 0,
+          "high": 0,
+          "low": 0,
+          "open": 0,
+          "ticker": 0,
+          "volume": 0
+        },
+        "rows": 2263,
+        "start": "2016-05-18 00:00:00"
+      }
+    }
+  },
+  "integrity_current": {
+    "columns": [
+      "low",
+      "high",
+      "open",
+      "close",
+      "volume",
+      "ticker"
+    ],
+    "index_dtype": "datetime64[ns]",
+    "index_monotonic_increasing": true,
+    "index_name": "time",
+    "max_date": "2026-12-17 00:00:00",
+    "min_date": "2015-07-20 00:00:00",
+    "nan_counts": {
+      "close": 0,
+      "high": 0,
+      "low": 0,
+      "open": 0,
+      "ticker": 0,
+      "volume": 0
+    },
+    "shape": [
+      8033,
+      6
+    ],
+    "tickers": {
+      "BTC-USD": {
+        "duplicates": 0,
+        "end": "2026-12-17 00:00:00",
+        "gaps_gt_1_day": 0,
+        "invalid_ohlc_rows": 0,
+        "missing_dates_count": 0,
+        "missing_dates_sample": [],
+        "nan_counts": {
+          "close": 0,
+          "high": 0,
+          "low": 0,
+          "open": 0,
+          "ticker": 0,
+          "volume": 0
+        },
+        "rows": 4169,
+        "start": "2015-07-20 00:00:00"
+      },
+      "ETH-USD": {
+        "duplicates": 0,
+        "end": "2026-12-17 00:00:00",
+        "gaps_gt_1_day": 1,
+        "invalid_ohlc_rows": 0,
+        "missing_dates_count": 2,
+        "missing_dates_sample": [
+          "2016-05-21",
+          "2016-05-22"
+        ],
+        "nan_counts": {
+          "close": 0,
+          "high": 0,
+          "low": 0,
+          "open": 0,
+          "ticker": 0,
+          "volume": 0
+        },
+        "rows": 3864,
+        "start": "2016-05-18 00:00:00"
+      }
+    }
+  },
+  "integrity_staged": {
+    "columns": [
+      "low",
+      "high",
+      "open",
+      "close",
+      "volume",
+      "ticker"
+    ],
+    "index_dtype": "datetime64[ns]",
+    "index_monotonic_increasing": true,
+    "index_name": "time",
+    "max_date": "2026-12-17 00:00:00",
+    "min_date": "2015-07-20 00:00:00",
+    "nan_counts": {
+      "close": 0,
+      "high": 0,
+      "low": 0,
+      "open": 0,
+      "ticker": 0,
+      "volume": 0
+    },
+    "shape": [
+      8033,
+      6
+    ],
+    "tickers": {
+      "BTC-USD": {
+        "duplicates": 0,
+        "end": "2026-12-17 00:00:00",
+        "gaps_gt_1_day": 0,
+        "invalid_ohlc_rows": 0,
+        "missing_dates_count": 0,
+        "missing_dates_sample": [],
+        "nan_counts": {
+          "close": 0,
+          "high": 0,
+          "low": 0,
+          "open": 0,
+          "ticker": 0,
+          "volume": 0
+        },
+        "rows": 4169,
+        "start": "2015-07-20 00:00:00"
+      },
+      "ETH-USD": {
+        "duplicates": 0,
+        "end": "2026-12-17 00:00:00",
+        "gaps_gt_1_day": 1,
+        "invalid_ohlc_rows": 0,
+        "missing_dates_count": 2,
+        "missing_dates_sample": [
+          "2016-05-21",
+          "2016-05-22"
+        ],
+        "nan_counts": {
+          "close": 0,
+          "high": 0,
+          "low": 0,
+          "open": 0,
+          "ticker": 0,
+          "volume": 0
+        },
+        "rows": 3864,
+        "start": "2016-05-18 00:00:00"
+      }
+    }
+  },
+  "last_complete_utc_day": "2026-12-17",
+  "next_steps": [
+    "No refresh needed: current data already includes the last complete UTC day.",
+    "Optional next day after a new UTC day closes: rerun this staged refresh check to confirm new rows, then follow the refresh steps in `scripts/cpm_replay/README.md` (`build_extended_data.py`, `replay_today.py`, `fast_replay.py --seeds 0..7`, `analyze_seeds.py`, `build_replay_dashboard.py`) in a workstream that owns those files.",
+    "If new data is ever staged as available: copy the refreshed parquet to `datasets/ticker_daily_extended.pqt`, then rerun `replay_today.py`, seed ensemble (`run_seeds.sh` / `fast_replay.py --seeds 0..7`), `analyze_seeds.py`, and `build_replay_dashboard.py`, and rebuild the frontend."
+  ],
+  "overlap_current": {
+    "label": "current extended",
+    "tickers": {
+      "BTC-USD": {
+        "base_rows": 30,
+        "common_rows": 30,
+        "daily_return_ratio_max_abs_diff": 0.0,
+        "dataset_rows": 30,
+        "max_abs_diff": {
+          "close": 0.0,
+          "high": 0.0,
+          "low": 0.0,
+          "open": 0.0
+        },
+        "num_diff_gt_0_01": {
+          "close": 0,
+          "high": 0,
+          "low": 0,
+          "open": 0
+        },
+        "only_in_base": [],
+        "only_in_dataset": [],
+        "volume_max_abs_diff": 0.0,
+        "volume_max_rel_diff": 0.0
+      },
+      "ETH-USD": {
+        "base_rows": 30,
+        "common_rows": 30,
+        "daily_return_ratio_max_abs_diff": 0.0,
+        "dataset_rows": 30,
+        "max_abs_diff": {
+          "close": 0.0,
+          "high": 0.0,
+          "low": 0.0,
+          "open": 0.0
+        },
+        "num_diff_gt_0_01": {
+          "close": 0,
+          "high": 0,
+          "low": 0,
+          "open": 0
+        },
+        "only_in_base": [],
+        "only_in_dataset": [],
+        "volume_max_abs_diff": 0.0,
+        "volume_max_rel_diff": 0.0
+      }
+    }
+  },
+  "overlap_refreshed": {
+    "label": "refreshed fetched",
+    "tickers": {
+      "BTC-USD": {
+        "base_rows": 30,
+        "common_rows": 30,
+        "daily_return_ratio_max_abs_diff": 0.036936939209276654,
+        "dataset_rows": 30,
+        "max_abs_diff": {
+          "close": 878.6499999999978,
+          "high": 0.0,
+          "low": 134.88999999999942,
+          "open": 0.0
+        },
+        "num_diff_gt_0_01": {
+          "close": 1,
+          "high": 0,
+          "low": 1,
+          "open": 0
+        },
+        "only_in_base": [],
+        "only_in_dataset": [],
+        "volume_max_abs_diff": 3754.7258850300004,
+        "volume_max_rel_diff": 0.39478747368409406
+      },
+      "ETH-USD": {
+        "base_rows": 30,
+        "common_rows": 30,
+        "daily_return_ratio_max_abs_diff": 0.016267431464300985,
+        "dataset_rows": 30,
+        "max_abs_diff": {
+          "close": 28.019999999999982,
+          "high": 0.0,
+          "low": 5.259999999999991,
+          "open": 0.0
+        },
+        "num_diff_gt_0_01": {
+          "close": 1,
+          "high": 0,
+          "low": 1,
+          "open": 0
+        },
+        "only_in_base": [],
+        "only_in_dataset": [],
+        "volume_max_abs_diff": 45098.24366422999,
+        "volume_max_rel_diff": 0.33252775359660475
+      }
+    }
+  },
+  "probe_command": "curl -sS -m 20 -o /dev/null -w \"http=%{http_code} time=%{time_total}s\\n\" -A \"cpm-replay/1.0\" \"https://api.exchange.coinbase.com/products/BTC-USD/candles?granularity=86400&start=2026-12-15T00:00:00Z&end=2026-12-19T00:00:00Z\"",
+  "repo_root": "/Users/zhiminzou/Projects/crypto_sentiment_crawler",
+  "run_utc": "2026-12-18T17:00:17Z",
+  "staged_eth_gaps_gt_1d": 1,
+  "staged_eth_missing_dates": 2,
+  "staged_eth_rows": 3864,
+  "staged_max": "2026-12-17 00:00:00",
+  "staged_min": "2015-07-20 00:00:00",
+  "staged_parquet_written": true,
+  "staged_shape": [
+    8033,
+    6
+  ]
+}

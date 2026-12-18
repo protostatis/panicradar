@@ -21,6 +21,7 @@ const RadarIcon = ({ className = 'h-10 w-10' }) => (
 const NAV_ITEMS = [
   { path: '/news', label: 'Briefing' },
   { path: '/dashboard', label: 'Dashboard' },
+  { path: '/portfolio', label: 'Portfolio' },
   { path: '/learn', label: 'Learn' },
   { path: '/sources', label: 'Sources' },
   { path: '/blog', label: 'Research' },
