@@ -14,7 +14,10 @@ identical retry is a no-op; reuse with any different immutable field is rejected
 Published rows are never updated. Outcome events are append-only; an identical
 outcome retry is idempotent, while reusing an event ID for a different decision,
 timestamp, reason, or payload is rejected. A later correction requires a new
-event ID and is retained alongside the earlier evaluation.
+event ID and is retained alongside the earlier evaluation. SQLite triggers also
+abort direct UPDATE or DELETE statements against either table, including on
+existing databases when opened by `ForwardLedger`. This makes the ledger
+tamper-evident, not a substitute for database access controls or backups.
 
 Timestamps must be timezone-aware and are normalized to UTC. Publisher must set
 `window_start >= published_at`, `input_cutoff <= published_at`, and start < end.

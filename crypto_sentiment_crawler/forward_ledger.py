@@ -62,6 +62,18 @@ class ForwardLedger:
             );
             CREATE INDEX IF NOT EXISTS outcome_by_decision
               ON outcome_events(decision_id, recorded_at, event_id);
+            CREATE TRIGGER IF NOT EXISTS published_decisions_no_update
+              BEFORE UPDATE ON published_decisions
+              BEGIN SELECT RAISE(ABORT, 'published decisions are immutable'); END;
+            CREATE TRIGGER IF NOT EXISTS published_decisions_no_delete
+              BEFORE DELETE ON published_decisions
+              BEGIN SELECT RAISE(ABORT, 'published decisions cannot be deleted'); END;
+            CREATE TRIGGER IF NOT EXISTS outcome_events_no_update
+              BEFORE UPDATE ON outcome_events
+              BEGIN SELECT RAISE(ABORT, 'outcome events are append-only'); END;
+            CREATE TRIGGER IF NOT EXISTS outcome_events_no_delete
+              BEFORE DELETE ON outcome_events
+              BEGIN SELECT RAISE(ABORT, 'outcome events cannot be deleted'); END;
         """)
 
     def close(self) -> None:
