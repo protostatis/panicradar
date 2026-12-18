@@ -73,7 +73,7 @@ const BriefingHero = ({ data, calendarLabel }) => {
         </div>
 
         {/* Market snapshot — the interpretive read, not vanity metrics */}
-        <div className="rounded-3xl border border-slate-700/70 bg-slate-900/75 p-5 backdrop-blur">
+        <div className="rounded-3xl border border-slate-700/70 bg-slate-900/90 p-5">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-slate-700/70 pb-3">
             <span className="whitespace-nowrap text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">
               Market Read

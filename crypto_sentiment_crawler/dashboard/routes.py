@@ -3,6 +3,8 @@
 import json
 import os
 import sqlite3
+import threading
+import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -68,6 +70,11 @@ TRENDING_PATH = os.environ.get(
     "TRENDING_PATH",
     os.path.join(os.path.dirname(DB_PATH), "trending_today.json"),
 )
+
+_HISTORY_EXPLORER_CACHE_TTL_SECONDS = 60.0
+_HISTORY_EXPLORER_CACHE_MAX_ENTRIES = 32
+_HISTORY_EXPLORER_CACHE_LOCK = threading.Lock()
+_history_explorer_cache: dict[tuple[str, int, str], tuple[float, dict]] = {}
 
 
 @router.get("/portfolio/forward")
@@ -308,11 +315,31 @@ def get_dashboard_history_explorer(
     Missing days are returned explicitly with null values so clients can show
     gaps and report real coverage instead of treating absence as zero.
     """
+    today_utc = datetime.now(timezone.utc).date().isoformat()
+    cache_key = (DB_PATH, days, today_utc)
+    now = time.monotonic()
+    with _HISTORY_EXPLORER_CACHE_LOCK:
+        cached = _history_explorer_cache.get(cache_key)
+        if cached and now - cached[0] < _HISTORY_EXPLORER_CACHE_TTL_SECONDS:
+            return cached[1]
+
     conn = get_db_connection(DB_PATH)
     try:
-        return get_history_explorer(conn, days)
+        result = get_history_explorer(conn, days)
     finally:
         conn.close()
+
+    with _HISTORY_EXPLORER_CACHE_LOCK:
+        if len(_history_explorer_cache) >= _HISTORY_EXPLORER_CACHE_MAX_ENTRIES:
+            cutoff = time.monotonic() - _HISTORY_EXPLORER_CACHE_TTL_SECONDS
+            expired = [k for k, (ts, _) in _history_explorer_cache.items() if ts < cutoff]
+            for k in expired:
+                _history_explorer_cache.pop(k, None)
+            if len(_history_explorer_cache) >= _HISTORY_EXPLORER_CACHE_MAX_ENTRIES:
+                _history_explorer_cache.clear()
+        _history_explorer_cache[cache_key] = (time.monotonic(), result)
+
+    return result
 
 
 @router.get("/dashboard/sources", response_model=SourceRankings)
