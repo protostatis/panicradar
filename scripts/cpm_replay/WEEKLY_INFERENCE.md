@@ -44,15 +44,27 @@ operator alert recording, invalid model weights, idempotent retries, immutable
 conflicts, and concurrent identical publications. Fakes are test-only and must
 never be used in a scheduled job.
 
-## Scheduling and activation gate
+## Scheduling and activation blockers
 
 A future private scheduler can invoke `run_once` (or the CLI once provider and
 model adapters are wired) weekly after the cutoff, with an operator alert
-channel and backup/restore for the SQLite file. Before activation, the
-provider must supply captured, time-stamped, licensing-cleared market and macro
-data, and the model checkpoint must be approved. Macro history is currently
-reconstructed rather than point-in-time vintage; that audit remains required.
-Never commit raw provider datasets, seed runs or trained checkpoints.
+channel and backup/restore for the SQLite file. Before activation:
+
+- Resolve same-cutoff immutability: a different fingerprint/version at the
+  same cutoff can currently replace the current pointer; M4 publication locks
+  must be the authoritative decision record.
+- Enforce input maximum age and required audit status; validate the model
+  adapter identity against the approved checkpoint manifest instead of trusting
+  a caller-supplied version string.
+- Make snapshot/event updates a single transaction and ensure failed events
+  cannot prevent alert delivery; an older failure must not mask a newer valid
+  cutoff, and a recovery must clear failure staleness.
+- Provision durable private storage with WAL-aware backups, restore tests,
+  and an independent failure-alert channel.
+- The provider must supply captured, time-stamped, licensing-cleared market
+  and macro data; the model checkpoint must be approved. Macro history is
+  currently reconstructed rather than point-in-time vintage; that audit remains
+  required. Never commit raw provider datasets, seed runs or checkpoints.
 
 ## Model limits and handoff
 

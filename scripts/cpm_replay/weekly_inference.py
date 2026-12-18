@@ -267,7 +267,7 @@ class SnapshotStore:
         conn = self._connect()
         try:
             latest_event = conn.execute(
-                "SELECT status FROM run_events ORDER BY id DESC LIMIT 1"
+                "SELECT status FROM run_events ORDER BY cutoff DESC, id DESC LIMIT 1"
             ).fetchone()
         finally:
             conn.close()
@@ -337,10 +337,16 @@ def run_once(
     try:
         snapshot = materialize(provider, model, store, now)
     except Exception as exc:  # noqa: BLE001 - recorded job failure boundary
-        store.record_event(cutoff, "failed", str(exc), now)
+        try:
+            store.record_event(cutoff, "failed", str(exc), now)
+        except Exception:  # noqa: BLE001 - alerting must still run if storage fails
+            LOGGER.exception("could not persist weekly portfolio failure event")
         LOGGER.error("weekly portfolio run failed for %s: %s", cutoff.isoformat(), exc)
         if alert is not None:
-            alert(cutoff, exc)
+            try:
+                alert(cutoff, exc)
+            except Exception:  # noqa: BLE001 - never suppress the failed result
+                LOGGER.exception("weekly portfolio failure alert callback failed")
         return {"status": "failed", "cutoff": cutoff.isoformat(), "error": str(exc)}
     store.record_event(cutoff, "published", snapshot["run_id"], now)
     return {"status": "published", "cutoff": cutoff.isoformat(), "snapshot": snapshot}

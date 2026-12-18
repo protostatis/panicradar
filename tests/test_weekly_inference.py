@@ -218,3 +218,15 @@ def test_delayed_older_snapshot_does_not_regress_current(tmp_path, monkeypatch):
     older = materialize(FakeProvider(), FakeModel(), store, older_now)
     assert older["run_id"] != newer["run_id"]
     assert store.current(newer_now)["run_id"] == newer["run_id"]
+
+
+def test_older_failure_does_not_mark_newer_snapshot_stale(tmp_path, monkeypatch):
+    monkeypatch.setenv("PANICRADAR_PRIVATE_RUN", "1")
+    store = SnapshotStore(tmp_path / "state.sqlite")
+    newer_now = datetime(2026, 6, 25, tzinfo=timezone.utc)
+    older_now = datetime(2026, 6, 18, tzinfo=timezone.utc)
+    run_once(FakeProvider(), FakeModel(), store, newer_now)
+    late_old = FakeProvider(available_at="2026-06-19T00:00:00+00:00")
+    failed = run_once(late_old, FakeModel(), store, older_now)
+    assert failed["status"] == "failed"
+    assert store.status(newer_now)["status"] == "available"
