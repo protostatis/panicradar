@@ -7,6 +7,8 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from build_portfolio_models import build_catalog, build_catalog_from_path
+
 HERE = Path(__file__).resolve().parent
 DATASETS_DIR = HERE / "datasets"
 REPO_ROOT = HERE.parent.parent
@@ -275,6 +277,34 @@ tpl = (HERE / "replay_template.html").read_text()
 html = tpl.replace("__DATA__", payload)
 with open(args.html_out, "w") as f:
     f.write(html)
+
+# The dashboard catalog intentionally accepts only the early walk-forward macro
+# challenger. Other supported replay builds (price-only/frozen challengers)
+# must still complete; skip the catalog update instead of failing their build.
+catalog_path = args.html_out.parent / "portfolio_models.json"
+try:
+    catalog = build_catalog_from_path(args.json_out)
+except ValueError as exc:
+    print("portfolio model catalog has unsupported challenger; building adaptive-only catalog:", exc)
+    reduced = {key: value for key, value in DATA.items() if key != "challenger"}
+    try:
+        relative_source = str(args.json_out.resolve().relative_to(REPO_ROOT))
+    except ValueError:
+        relative_source = str(args.json_out)
+    catalog = build_catalog(
+        reduced,
+        source_path=relative_source,
+        source_bytes=args.json_out.read_bytes(),
+    )
+    catalog_path.write_text(
+        json.dumps(catalog, indent=2, ensure_ascii=False, allow_nan=False) + "\n"
+    )
+    print("wrote adaptive-only portfolio model catalog ->", catalog_path)
+else:
+    catalog_path.write_text(
+        json.dumps(catalog, indent=2, ensure_ascii=False, allow_nan=False) + "\n"
+    )
+    print("wrote portfolio model catalog ->", catalog_path)
 
 # Ship the self-contained Algorithm Explorer next to the replay HTML.
 algo_src = HERE / "algorithms_template.html"

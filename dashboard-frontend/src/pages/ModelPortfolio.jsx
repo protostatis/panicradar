@@ -1,1070 +1,836 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Area,
+  AreaChart,
   CartesianGrid,
-  Cell,
-  ComposedChart,
   Line,
-  Pie,
-  PieChart,
-  ReferenceLine,
+  LineChart,
   ResponsiveContainer,
   Tooltip,
   XAxis,
   YAxis,
 } from 'recharts';
-import { SectionHeader, Panel, Kicker, ToneBadge, tone } from '../components/ui';
+import { Kicker, Panel, SectionHeader, ToneBadge } from '../components/ui';
 import useSEO from '../hooks/useSEO';
+import {
+  buildComparisonSeries,
+  computeSeriesStats,
+  formatModelMoney,
+  formatModelSharpe,
+  formatWeightDelta,
+  formatWeightPercent,
+  frameChanges,
+  MODEL_ASSETS,
+  modelWindowLabel,
+  parsePortfolioModels,
+  PORTFOLIO_MODELS_URL,
+} from '../utils/portfolioModels';
 
-/**
- * Model Portfolio — concept mock v2.
- * Goal: show how the model portfolio responds to market panic over time,
- * and why. Allocations, decisions, and figures below are illustrative sample
- * data for evaluating the concept. Not live results or investment advice.
- */
+const MODEL_ORDER = ['macro_allocator', 'adaptive_core'];
+const ASSET_COLORS = ['#fb923c', '#818cf8', '#64748b'];
+const MODEL_COLORS = { macro_allocator: '#f472b6', adaptive_core: '#22c55e' };
 
-const ALLOCATION = [
-  { symbol: 'BTC', key: 'btc', weight: 41, prior: 48, color: '#22d3ee' },
-  { symbol: 'ETH', key: 'eth', weight: 31, prior: 37, color: '#818cf8' },
-  { symbol: 'SOL', key: 'sol', weight: 13, prior: 15, color: '#34d399' },
-  { symbol: 'Cash', key: 'cash', weight: 15, prior: 0, color: '#64748b' },
-];
+const fmtMetricPercent = (value, digits = 1) =>
+  Number.isFinite(value) ? `${value.toFixed(digits)}%` : '—';
 
-const INVESTED_WEIGHT = ALLOCATION.filter((asset) => asset.key !== 'cash').reduce(
-  (sum, asset) => sum + asset.weight,
-  0,
-);
+const fmtEquity = (value) => formatModelMoney(value);
 
-const ALLOCATION_HISTORY_DATES = [
-  'Jun 1', 'Jun 8', 'Jun 15', 'Jun 22', 'Jun 29',
-  'Jul 6', 'Jul 13', 'Jul 20', 'Jul 27',
-  'Aug 3', 'Aug 10', 'Aug 17', 'Aug 24', 'Aug 31',
-  'Sep 7', 'Sep 14', 'Sep 21', 'Sep 28',
-  'Oct 5', 'Oct 12', 'Oct 19', 'Oct 26',
-  'Nov 2', 'Nov 9', 'Nov 16', 'Nov 23', 'Nov 30',
-  'Dec 7', 'Dec 15',
-];
+const tickFormatter = (value) => (typeof value === 'string' ? value.slice(0, 7) : '');
 
-const PANIC_HISTORY = [
-  38, 44, 52, 64, 71, 66, 57, 49, 42, 39,
-  45, 58, 68, 73, 59, 47, 41, 37, 44, 55,
-  63, 67, 58, 46, 40, 38, 45, 55, 68,
-];
-
-const VOLATILITY_HISTORY = [
-  2.8, 3.0, 3.4, 4.6, 5.2, 4.9, 4.1, 3.5, 3.0, 2.8,
-  3.1, 3.8, 4.8, 5.4, 4.3, 3.4, 3.0, 2.7, 2.9, 3.6,
-  4.4, 4.9, 4.0, 3.3, 2.9, 2.7, 3.0, 3.8, 4.8,
-];
-
-const ALLOCATION_HISTORY = ALLOCATION_HISTORY_DATES.map((label, i) => {
-  const panic = PANIC_HISTORY[i];
-  const riskOff = panic > 60;
-  return {
-    label,
-    date: `${label} 2026`,
-    panic,
-    volatility: VOLATILITY_HISTORY[i],
-    riskOff,
-    btc: riskOff ? 41 : 48,
-    eth: riskOff ? 31 : 37,
-    sol: riskOff ? 13 : 15,
-    cash: riskOff ? 15 : 0,
-  };
-});
-
-const RISK_OFF_EPISODES = ALLOCATION_HISTORY.reduce((count, point, i) => {
-  if (!point.riskOff) return count;
-  return i === 0 || !ALLOCATION_HISTORY[i - 1].riskOff ? count + 1 : count;
-}, 0);
-
-const CONTEXT_INPUTS = [
-  {
-    label: 'Panic score',
-    value: '68',
-    unit: '/100',
-    sub: 'Elevated · 7d avg 52',
-    toneKey: 'warn',
-    bar: 68,
-  },
-  {
-    label: 'Volatility regime',
-    value: '4.8%',
-    unit: '7d',
-    sub: 'Realized · High regime',
-    toneKey: 'warn',
-    bar: 76,
-  },
-  {
-    label: 'Crowd read',
-    value: 'Fear',
-    unit: '',
-    sub: 'Fear 31% · Euphoria 8%',
-    toneKey: 'bear',
-    bar: 31,
-  },
-  {
-    label: 'Source coverage',
-    value: '16/43',
-    unit: '',
-    sub: 'Yielding in 7d · low confidence',
-    toneKey: 'neutral',
-    bar: 37,
-  },
-];
-
-const DECISION_LOG = [
-  {
-    date: '15 Dec 2026',
-    action: 'Trim risk · 15% cash',
-    trigger: 'Panic 68 · vol 4.8% · coverage 16/43',
-    weights: 'BTC 41 · ETH 31 · SOL 13 · Cash 15',
-    latest: true,
-  },
-  {
-    date: '07 Dec 2026',
-    action: 'Hold target · fully invested',
-    trigger: 'Panic 55 · vol 3.8% · coverage 23/43',
-    weights: 'BTC 48 · ETH 37 · SOL 15 · Cash 0',
-  },
-  {
-    date: '02 Nov 2026',
-    action: 'Return to fully invested',
-    trigger: 'Panic 58 · vol 4.0% · coverage 21/43',
-    weights: 'BTC 48 · ETH 37 · SOL 15 · Cash 0',
-  },
-  {
-    date: '19 Oct 2026',
-    action: 'Trim risk · 15% cash',
-    trigger: 'Panic 63 · vol 4.4% · coverage 20/43',
-    weights: 'BTC 41 · ETH 31 · SOL 13 · Cash 15',
-  },
-];
-
-const WHY_DRIVERS = [
-  {
-    n: '01',
-    title: 'Panic score crossed 60',
-    reading: 'Panic crossed the 60 threshold in the latest weekly reading',
-    rule: 'Panic > 60 → scale crypto exposure ×0.85 and hold 15% in cash',
-    effect: 'Cash 0 → 15%',
-    effectTone: 'warn',
-  },
-  {
-    n: '02',
-    title: 'Volatility confirms risk-off',
-    reading: '7-day realized volatility is in the high regime',
-    rule: 'Vol > 4.5% → cautious stance; no contrarian add',
-    effect: 'No add',
-    effectTone: 'warn',
-  },
-  {
-    n: '03',
-    title: 'Fear without capitulation',
-    reading: 'Fear readings without a capitulation signal',
-    rule: 'Contrarian add requires panic > 70 plus stable / rising price',
-    effect: 'No buy signal',
-    effectTone: 'neutral',
-  },
-  {
-    n: '04',
-    title: 'Source breadth is thin',
-    reading: 'Source breadth is below the 20-source threshold',
-    rule: 'Below 20-source threshold → no risk add; confidence capped at low',
-    effect: 'Confidence: low',
-    effectTone: 'warn',
-  },
-];
-
-const PPO_ACTIONS = [
-  { label: 'HOLD BTC', prob: 37, selected: true },
-  { label: 'BUY ETH', prob: 29 },
-  { label: 'BUY BTC', prob: 17 },
-  { label: 'SELL SOL', prob: 9 },
-];
-
-const PPO_WEIGHTS = [
-  { symbol: 'BTC', weight: 46, color: '#22d3ee' },
-  { symbol: 'ETH', weight: 28, color: '#818cf8' },
-  { symbol: 'SOL', weight: 11, color: '#34d399' },
-  { symbol: 'CASH', weight: 15, color: '#64748b' },
-];
-
-const PPO_FACTORS = [
-  { label: 'RSI (14)', value: 0.18 },
-  { label: 'MACD', value: 0.11 },
-  { label: 'OBV trend', value: 0.07 },
-  { label: 'BTC 20d trend', value: 0.05 },
-  { label: 'VIX level', value: -0.09 },
-  { label: 'ATR (14)', value: -0.14 },
-  { label: 'Cash ratio', value: -0.04 },
-];
-
-const PPO_FACTOR_MAX = 0.2;
-
-const SectionHeading = ({ kicker, title, description, actions, headingId }) => (
-  <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-    <div className="min-w-0">
-      <Kicker tick>{kicker}</Kicker>
-      <h2
-        id={headingId}
-        className="font-display mt-2 text-xl font-semibold tracking-tight text-slate-50 sm:text-2xl"
-      >
-        {title}
-      </h2>
-      {description && (
-        <p className="mt-1.5 max-w-3xl text-sm leading-relaxed text-slate-400">{description}</p>
-      )}
+const GrowthTooltip = ({ active, payload, label, modelLabel, benchmarkLabel }) => {
+  if (!active || !payload?.length) return null;
+  const values = Object.fromEntries(payload.map((entry) => [entry.dataKey, entry.value]));
+  return (
+    <div className="rounded-lg border border-slate-700 bg-slate-950/95 px-3 py-2 text-xs shadow-xl">
+      <p className="font-semibold text-slate-100">{label}</p>
+      <p className="mt-1 text-cyan-300">
+        {modelLabel}: {fmtEquity(values.model)}
+      </p>
+      <p className="text-sky-300">
+        {benchmarkLabel}: {fmtEquity(values.benchmark)}
+      </p>
     </div>
-    {actions && <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div>}
+  );
+};
+
+const AllocationTooltip = ({ active, payload, label }) => {
+  if (!active || !payload?.length) return null;
+  return (
+    <div className="rounded-lg border border-slate-700 bg-slate-950/95 px-3 py-2 text-xs shadow-xl">
+      <p className="font-semibold text-slate-100">{label}</p>
+      {payload.map((entry) => (
+        <p key={entry.dataKey} style={{ color: entry.color }}>
+          {entry.dataKey}: {Number(entry.value).toFixed(1)}%
+        </p>
+      ))}
+    </div>
+  );
+};
+
+const MetricCard = ({ label, value, sub, tone = 'text-slate-50' }) => (
+  <div className="radar-card min-w-0 p-4">
+    <div className="text-[0.65rem] font-semibold uppercase tracking-[0.16em] text-slate-500">
+      {label}
+    </div>
+    <div className={`radar-tabular mt-2 text-2xl font-semibold leading-none ${tone}`}>{value}</div>
+    {sub && <div className="mt-1.5 text-xs leading-relaxed text-slate-400">{sub}</div>}
   </div>
 );
 
-const AllocationTooltip = ({ active, payload }) => {
-  if (!active || !payload?.length) return null;
-  const item = payload[0]?.payload;
-  if (!item) return null;
+const MetricGrid = ({ metrics, benchmarkMetrics, activeOnly }) => {
+  const rows = [
+    {
+      label: activeOnly ? 'Active-period growth' : 'Full-period growth',
+      value: fmtEquity(metrics.final_value),
+      benchmark: fmtEquity(benchmarkMetrics.final_value),
+    },
+    {
+      label: 'CAGR',
+      value: fmtMetricPercent(metrics.cagr_pct),
+      benchmark: fmtMetricPercent(benchmarkMetrics.cagr_pct),
+    },
+    {
+      label: 'Sharpe',
+      value: formatModelSharpe(metrics.sharpe),
+      benchmark: formatModelSharpe(benchmarkMetrics.sharpe),
+    },
+    {
+      label: 'Max drawdown',
+      value: fmtMetricPercent(metrics.max_drawdown_pct),
+      benchmark: fmtMetricPercent(benchmarkMetrics.max_drawdown_pct),
+    },
+  ];
   return (
-    <div className="rounded-lg border border-slate-700 bg-slate-900/95 px-3 py-2 shadow-xl">
-      <div className="flex items-center gap-2 text-xs font-semibold text-slate-100">
-        <span
-          className="h-2 w-2 rounded-full"
-          style={{ backgroundColor: item.color }}
-          aria-hidden="true"
+    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      {rows.map((row) => (
+        <MetricCard
+          key={row.label}
+          label={row.label}
+          value={row.value}
+          sub={`Fixed Mix 60/30/10: ${row.benchmark}`}
+          tone={row.label === 'Max drawdown' ? 'text-amber-200' : 'text-slate-50'}
         />
-        {item.symbol}
-      </div>
-      <div className="radar-tabular mt-1 text-xs text-slate-400">
-        {item.weight}% · prior {item.prior}%
-      </div>
+      ))}
     </div>
   );
 };
 
-const AllocationHistoryTooltip = ({ active, payload }) => {
-  if (!active || !payload?.length) return null;
-  const point = payload[0]?.payload;
-  if (!point) return null;
-
+const AllocationPanel = ({ model }) => {
+  const frames = model.frames;
+  const latest = frames.at(-1);
+  const prior = frames.at(-2);
+  const weights = latest.weights;
+  const deltas = prior ? weights.map((weight, index) => weight - prior.weights[index]) : null;
+  const color = MODEL_COLORS[model.id] || '#22d3ee';
   return (
-    <div className="rounded-lg border border-slate-700 bg-slate-900/95 p-3 shadow-xl">
-      <p className="text-xs font-medium text-slate-300">{point.date}</p>
-      <div className="mt-2 space-y-1 text-xs">
-        {ALLOCATION.map((asset) => (
-          <div key={asset.symbol} className="flex items-center justify-between gap-6">
-            <span className="flex items-center gap-1.5 text-slate-400">
-              <span
-                className="h-1.5 w-1.5 rounded-full"
-                style={{ backgroundColor: asset.color }}
-                aria-hidden="true"
-              />
-              {asset.symbol}
-            </span>
-            <span className="radar-tabular font-medium text-slate-100">
-              {point[asset.key]}%
-            </span>
-          </div>
-        ))}
-        <div className="mt-2 flex items-center justify-between gap-6 border-t border-slate-700/80 pt-1.5">
-          <span className="text-amber-300">Panic score</span>
-          <span className="radar-tabular font-semibold text-amber-200">{point.panic}</span>
-        </div>
-        <div className="flex items-center justify-between gap-6">
-          <span className="text-slate-400">7-day volatility</span>
-          <span className="radar-tabular text-slate-300">
-            {point.volatility.toFixed(1)}%
-          </span>
-        </div>
-        <div className="flex items-center justify-between gap-6">
-          <span className="text-slate-400">Rule state</span>
-          <span className={point.riskOff ? 'font-medium text-amber-200' : 'text-slate-300'}>
-            {point.riskOff ? 'Risk-off · 15% cash' : 'Fully invested'}
-          </span>
-        </div>
-      </div>
-    </div>
-  );
-};
-
-const MockNotice = () => (
-  <div className="flex items-start gap-2.5 rounded-lg border border-slate-700/70 bg-slate-900/50 px-4 py-3">
-    <span className="mt-0.5 text-xs text-slate-400" aria-hidden="true">i</span>
-    <p className="text-sm leading-relaxed text-slate-300">
-      <span className="font-semibold text-slate-200">Illustrative mock.</span> Allocations,
-      decisions, and figures are sample data built to evaluate this concept. No live results or
-      trading — not financial advice.
-    </p>
-  </div>
-);
-
-const CurrentStancePanel = () => (
-  <Panel accent pad="lg" className="flex h-full flex-col">
-    <div className="flex flex-wrap items-start justify-between gap-3">
-      <div>
-        <Kicker tick>Current stance</Kicker>
-        <div className="mt-2 text-sm text-slate-400">
-          Latest decision · 15 Dec 2026 · 09:00 UTC
-        </div>
-        <h2 className="font-display mt-1 text-2xl font-semibold tracking-tight text-slate-50 sm:text-3xl">
-          15% cash, down from fully invested.
-        </h2>
-      </div>
-      <ToneBadge toneKey="warn" label="Risk-off" />
-    </div>
-
-    <p className="mt-3 max-w-2xl text-base leading-relaxed text-slate-300">
-      The rule raises cash when market panic crosses 60; elevated volatility supports a cautious
-      stance.
-    </p>
-
-    <div className="mt-4 space-y-1.5 border-t border-slate-800/80 pt-3 text-sm leading-relaxed text-slate-400">
-      <p>
-        <span className="font-medium text-slate-300">Would reverse:</span> panic falls to 60 or
-        below → back to fully invested.
-      </p>
-      <p>
-        <span className="font-medium text-slate-300">Tradeoff:</span> cash may cushion a
-        drawdown, but it will miss part of a rebound.
-      </p>
-      <p>
-        <a href="#inputs" className="radar-link text-cyan-300 hover:text-cyan-200">
-          See the readings behind this stance →
-        </a>
-      </p>
-    </div>
-  </Panel>
-);
-
-const AllocationPanel = () => (
-  <Panel pad="lg" className="flex h-full flex-col">
-    <div className="flex flex-wrap items-start justify-between gap-3">
-      <div>
-        <Kicker tick>Target allocation</Kicker>
-        <h2 className="font-display mt-2 text-xl font-semibold tracking-tight text-slate-50">
-          $10,000 paper portfolio
-        </h2>
-        <p className="mt-1 text-sm text-slate-400">Rules-based · reviewed weekly</p>
-      </div>
-      <ToneBadge toneKey="accent" glyph={false} label="v0 · rules" />
-    </div>
-
-    <div className="mt-5 grid flex-1 items-center gap-4 sm:grid-cols-[180px_1fr]">
-      <div
-        className="relative mx-auto h-[180px] w-[180px]"
-        role="img"
-        aria-label="Target allocation donut chart: BTC 41 percent, ETH 31 percent, SOL 13 percent, cash 15 percent"
-      >
-        <ResponsiveContainer width="100%" height="100%">
-          <PieChart>
-            <Pie
-              data={ALLOCATION}
-              dataKey="weight"
-              nameKey="symbol"
-              cx="50%"
-              cy="50%"
-              innerRadius={56}
-              outerRadius={80}
-              paddingAngle={2}
-              startAngle={90}
-              endAngle={-270}
-              stroke="none"
-            >
-              {ALLOCATION.map((asset) => (
-                <Cell key={asset.symbol} fill={asset.color} />
-              ))}
-            </Pie>
-            <Tooltip content={<AllocationTooltip />} />
-          </PieChart>
-        </ResponsiveContainer>
-        <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
-          <div className="text-[0.6rem] font-semibold uppercase tracking-[0.16em] text-slate-500">
-            invested
-          </div>
-          <div className="radar-tabular mt-1 text-2xl font-semibold text-slate-50">
-            {INVESTED_WEIGHT}%
-          </div>
-          <div className="radar-tabular mt-0.5 text-xs text-cyan-300">15% cash</div>
-        </div>
-      </div>
-
-      <div className="min-w-0">
-        {ALLOCATION.map((asset) => {
-          const delta = asset.weight - asset.prior;
-          const deltaLabel =
-            delta === 0 ? 'unchanged' : `${delta > 0 ? '+' : '−'}${Math.abs(delta)} pts`;
-          const deltaCls =
-            delta > 0 ? 'text-slate-300' : delta < 0 ? 'text-amber-300' : 'text-slate-500';
-          return (
-            <div
-              key={asset.symbol}
-              className="border-t border-slate-800/70 py-2.5 first:border-t-0 first:pt-0 last:pb-0"
-            >
-              <div className="flex items-center gap-2">
-                <span
-                  className="h-2 w-2 shrink-0 rounded-full"
-                  style={{ backgroundColor: asset.color }}
-                  aria-hidden="true"
-                />
-                <span className="font-display text-sm font-semibold tracking-wide text-slate-100">
-                  {asset.symbol}
-                </span>
-                <span className="radar-tabular ml-auto text-base font-semibold text-slate-50">
-                  {asset.weight}%
-                </span>
-              </div>
-              <div className="mt-0.5 flex items-center justify-between gap-2 pl-4 text-xs">
-                <span className="text-slate-500">prior {asset.prior}%</span>
-                <span className={`radar-tabular ${deltaCls}`}>{deltaLabel}</span>
-              </div>
-            </div>
-          );
-        })}
-      </div>
-    </div>
-
-    <div className="mt-4 border-t border-slate-800/80 pt-3 text-[0.7rem] text-slate-500">
-      Rebalance band ±3 pts · modeled 10 bps cost · no wallet connection
-    </div>
-  </Panel>
-);
-
-const AllocationHistorySection = () => (
-  <section
-    className="radar-reveal space-y-4"
-    style={{ animationDelay: '40ms' }}
-    aria-labelledby="allocation-history-heading"
-  >
-    <SectionHeading
-      headingId="allocation-history-heading"
-      kicker="Allocation over time"
-      title="Allocation through market conditions"
-      description="When the panic score is above 60, crypto exposure scales to 85% and 15% sits in cash. When it falls back below 60, the portfolio returns to fully invested. Hover any week to see the split, panic score, and volatility."
-      actions={
-        <span className="radar-chip px-2.5 py-1 text-xs">
-          <span className="text-slate-500">weekly · 6M</span>
-          <span className="text-amber-200">mock data</span>
-        </span>
-      }
-    />
-
-    <Panel pad="lg">
-      <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-slate-400">
-        {ALLOCATION.map((asset) => (
-          <span key={asset.symbol} className="inline-flex items-center gap-1.5">
-            <span
-              className="h-2 w-2 rounded-full"
-              style={{ backgroundColor: asset.color }}
-              aria-hidden="true"
-            />
-            {asset.symbol}
-          </span>
-        ))}
-        <span className="hidden h-3 w-px bg-slate-700 sm:inline" aria-hidden="true" />
-        <span className="inline-flex items-center gap-1.5">
-          <span className="h-[2px] w-4 rounded-full bg-amber-400" aria-hidden="true" />
-          <span className="text-amber-200">Panic score (right axis)</span>
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span
-            className="w-4 border-t border-dashed border-amber-400/70"
-            aria-hidden="true"
-          />
-          60 threshold
-        </span>
-      </div>
-
-      <div
-        role="img"
-        aria-label="Stacked allocation over six months alongside weekly panic score. When panic rises above 60, cash rises to 15 percent and crypto weights scale down. The latest reading on 15 December is risk-off."
-      >
-        <ResponsiveContainer width="100%" height={300}>
-          <ComposedChart
-            data={ALLOCATION_HISTORY}
-            margin={{ top: 8, right: 4, left: -8, bottom: 0 }}
-          >
-            <CartesianGrid stroke="rgba(148,163,184,0.10)" vertical={false} />
-            <XAxis
-              dataKey="label"
-              tick={{ fill: '#64748b', fontSize: 11 }}
-              axisLine={false}
-              tickLine={false}
-              minTickGap={36}
-            />
-            <YAxis
-              yAxisId="alloc"
-              domain={[0, 100]}
-              ticks={[0, 50, 100]}
-              width={40}
-              tick={{ fill: '#64748b', fontSize: 11 }}
-              axisLine={false}
-              tickLine={false}
-              tickFormatter={(value) => `${value}%`}
-            />
-            <YAxis
-              yAxisId="panic"
-              orientation="right"
-              domain={[0, 100]}
-              ticks={[0, 100]}
-              width={28}
-              tick={{ fill: '#64748b', fontSize: 11 }}
-              axisLine={false}
-              tickLine={false}
-            />
-            <Tooltip
-              content={<AllocationHistoryTooltip />}
-              cursor={{ stroke: 'rgba(148,163,184,0.25)', strokeDasharray: '3 3' }}
-            />
-            <ReferenceLine
-              yAxisId="panic"
-              y={60}
-              stroke="#fbbf24"
-              strokeOpacity={0.5}
-              strokeDasharray="4 4"
-            />
-            <Area
-              yAxisId="alloc"
-              type="stepAfter"
-              dataKey="btc"
-              stackId="alloc"
-              stroke="#22d3ee"
-              fill="#22d3ee"
-              fillOpacity={0.65}
-              strokeWidth={1.4}
-            />
-            <Area
-              yAxisId="alloc"
-              type="stepAfter"
-              dataKey="eth"
-              stackId="alloc"
-              stroke="#818cf8"
-              fill="#818cf8"
-              fillOpacity={0.6}
-              strokeWidth={1.4}
-            />
-            <Area
-              yAxisId="alloc"
-              type="stepAfter"
-              dataKey="sol"
-              stackId="alloc"
-              stroke="#34d399"
-              fill="#34d399"
-              fillOpacity={0.6}
-              strokeWidth={1.4}
-            />
-            <Area
-              yAxisId="alloc"
-              type="stepAfter"
-              dataKey="cash"
-              stackId="alloc"
-              stroke="#64748b"
-              fill="#64748b"
-              fillOpacity={0.55}
-              strokeWidth={1.4}
-            />
-            <Line
-              yAxisId="panic"
-              type="monotone"
-              dataKey="panic"
-              stroke="#fbbf24"
-              strokeWidth={2}
-              dot={false}
-              activeDot={{ r: 4, strokeWidth: 0, fill: '#fbbf24' }}
-            />
-          </ComposedChart>
-        </ResponsiveContainer>
-      </div>
-
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-slate-800/80 pt-3 text-xs text-slate-400">
-        <span>Weekly mock readings · allocation follows the 60 panic threshold</span>
-        <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <span className="radar-tabular">
-            {RISK_OFF_EPISODES} risk-off episodes · latest active
-          </span>
-          <span className="text-slate-700" aria-hidden="true">·</span>
-          <Link
-            to="/portfolio/replay"
-            className="font-medium text-cyan-300 transition-colors hover:text-cyan-200"
-          >
-            Separate GA/LSTM research replay (552 wk) →
-          </Link>
-        </span>
-      </div>
-    </Panel>
-  </section>
-);
-
-const InputsSection = () => (
-  <section id="inputs" className="radar-reveal scroll-mt-24 space-y-4" style={{ animationDelay: '80ms' }}>
-    <SectionHeading
-      kicker="Inputs"
-      title="Readings at decision time"
-      description="The weekly snapshot behind the latest stance. Timestamped, never backfilled — if coverage is thin, the page says so."
-      actions={
-        <span className="radar-chip px-2.5 py-1 text-xs">
-          <span className="text-slate-500">snapshot</span>
-          <span className="radar-tabular text-slate-300">15 Dec 2026 · 09:00 UTC</span>
-        </span>
-      }
-    />
-
-    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-      {CONTEXT_INPUTS.map((input) => {
-        const t = tone(input.toneKey);
-        return (
-          <div key={input.label} className="radar-card relative p-4">
-            <span
-              aria-hidden="true"
-              className={`absolute bottom-4 left-0 top-4 w-[2px] rounded-full ${t.dot}`}
-            />
-            <div className="pl-3">
-              <div className="flex items-center gap-2">
-                <span aria-hidden="true" className={`text-[0.6rem] leading-none ${t.text}`}>
-                  {t.glyph}
-                </span>
-                <p className="text-[0.7rem] font-semibold uppercase tracking-[0.18em] text-slate-400">
-                  {input.label}
-                </p>
-              </div>
-              <div className="mt-2 flex items-baseline gap-1.5">
-                <span className="radar-tabular text-3xl font-semibold leading-none text-slate-50">
-                  {input.value}
-                </span>
-                {input.unit && (
-                  <span className="radar-tabular text-xs text-slate-500">{input.unit}</span>
-                )}
-              </div>
-              <div className="mt-1.5 text-sm text-slate-400">{input.sub}</div>
-              <div className="mt-3 h-1 overflow-hidden rounded-full bg-slate-800">
-                <div
-                  className={`h-full rounded-full ${t.dot}`}
-                  style={{ width: `${input.bar}%` }}
-                />
-              </div>
-            </div>
-          </div>
-        );
-      })}
-    </div>
-  </section>
-);
-
-const DecisionLogSection = () => (
-  <section className="radar-reveal space-y-4" style={{ animationDelay: '120ms' }}>
-    <SectionHeading
-      kicker="Decision log"
-      title="Every shift, with the trigger that caused it"
-      description="Mock history of the rule in action — each row matches the allocation chart above. No hindsight edits."
-      actions={
-        <span className="radar-chip px-2.5 py-1 text-xs">
-          <span className="text-slate-500">history</span>
-          <span className="radar-tabular text-slate-300">last 4 entries</span>
-        </span>
-      }
-    />
-
-    <Panel pad="none" className="overflow-hidden">
-      <div className="hidden grid-cols-[8.5rem_1.2fr_1.4fr_1.5fr] gap-4 border-b border-slate-800/80 px-5 py-3 text-[0.62rem] font-semibold uppercase tracking-[0.16em] text-slate-500 lg:grid">
-        <span>Date</span>
-        <span>Move</span>
-        <span>Trigger at decision time</span>
-        <span>Allocation after</span>
-      </div>
-      <div className="divide-y divide-slate-800/70">
-        {DECISION_LOG.map((row) => (
-          <div
-            key={`${row.date}-${row.action}`}
-            className="grid gap-2 px-5 py-4 transition-colors hover:bg-slate-800/20 lg:grid-cols-[8.5rem_1.2fr_1.4fr_1.5fr] lg:items-center lg:gap-4"
-          >
-            <div className="radar-tabular text-xs text-slate-400">{row.date}</div>
-            <div className="flex flex-wrap items-center gap-2">
-              {row.latest && (
-                <span className="rounded-full border border-cyan-400/40 bg-cyan-400/10 px-2 py-0.5 text-[0.6rem] font-semibold uppercase tracking-[0.12em] text-cyan-200">
-                  Latest
-                </span>
-              )}
-              <span
-                className={`text-sm ${
-                  row.latest ? 'font-semibold text-slate-100' : 'text-slate-300'
-                }`}
-              >
-                {row.action}
-              </span>
-            </div>
-            <div className="radar-tabular text-xs text-slate-400">{row.trigger}</div>
-            <div className="radar-tabular text-xs text-slate-400">{row.weights}</div>
-          </div>
-        ))}
-      </div>
-    </Panel>
-  </section>
-);
-
-const RulesExplainer = () => (
-  <div className="grid gap-6 xl:grid-cols-[2fr_1fr]">
-    <div>
+    <Panel pad="lg" className="flex min-w-0 flex-col">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <Kicker tick>Published rules</Kicker>
-          <h3 className="font-display mt-1.5 text-lg font-semibold text-slate-100">
-            Latest rebalance · 15 Dec 2026
-          </h3>
+          <Kicker tick>Recorded allocation</Kicker>
+          <h2 className="font-display mt-2 text-xl font-semibold tracking-tight text-slate-50">
+            {model.label}
+          </h2>
+          <p className="mt-1 text-sm text-slate-400">
+            Decision frame <span className="radar-tabular text-slate-200">{latest.date}</span> ·
+            applies to the following 7-day window
+          </p>
         </div>
-        <ToneBadge toneKey="warn" label="Risk-off · 15% cash" />
+        <ToneBadge
+          toneKey={model.id === 'macro_allocator' ? 'warn' : 'neutral'}
+          label={model.status_label}
+        />
       </div>
 
-      <ol className="mt-4 space-y-3">
-        {WHY_DRIVERS.map((driver) => {
-          const t = tone(driver.effectTone);
-          return (
-            <li
-              key={driver.n}
-              className="flex gap-3 border-t border-slate-800/80 pt-3 first:border-t-0 first:pt-0"
-            >
-              <span className="radar-tabular mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-cyan-400/25 bg-cyan-400/10 text-[0.65rem] font-semibold text-cyan-300">
-                {driver.n}
+      <div className="mt-5 space-y-4">
+        {MODEL_ASSETS.map((asset, index) => (
+          <div key={asset} className="min-w-0">
+            <div className="flex items-baseline justify-between gap-3 text-sm">
+              <span className="inline-flex items-center gap-2 font-medium text-slate-200">
+                <span
+                  className="h-2 w-2 rounded-full"
+                  style={{ backgroundColor: ASSET_COLORS[index] }}
+                  aria-hidden="true"
+                />
+                {asset}
               </span>
-              <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5">
-                  <span className="text-sm font-semibold text-slate-100">{driver.title}</span>
-                  <span className={`radar-tabular text-xs font-semibold ${t.text}`}>
-                    {driver.effect}
-                  </span>
-                </div>
-                <div className="radar-tabular mt-0.5 text-xs text-slate-400">
-                  {driver.reading}
-                </div>
-                <div className="mt-1 text-xs leading-relaxed text-slate-500">
-                  <span className="text-slate-400">Rule:</span> {driver.rule}
-                </div>
-              </div>
-            </li>
-          );
-        })}
-      </ol>
-    </div>
-
-    <div className="flex min-w-0 flex-col gap-4 xl:border-l xl:border-slate-800/80 xl:pl-6">
-      <div className="radar-card p-4">
-        <div className="text-sm font-semibold text-slate-100">Decision rule</div>
-        <div className="mt-3 space-y-2 text-sm leading-relaxed text-slate-300">
-          <p>
-            <span className="font-medium text-cyan-200">Panic &gt; 60</span> → scale crypto
-            exposure ×0.85 and hold 15% cash.
-          </p>
-          <p>
-            <span className="font-medium text-cyan-200">Panic ≤ 60</span> → fully invested:
-            BTC 48 / ETH 37 / SOL 15.
-          </p>
-          <p>
-            <span className="font-medium text-cyan-200">Contrarian add</span> → requires panic
-            above 70 with price stable or rising for 72 hours.
-          </p>
-        </div>
-      </div>
-
-      <div className="flex flex-wrap items-center gap-2 border-t border-slate-800/80 pt-3">
-        <ToneBadge toneKey="warn" label="Low confidence" />
-        <span className="text-xs text-slate-500">Source coverage below threshold · see readings above</span>
-      </div>
-    </div>
-  </div>
-);
-
-const PpoExplainer = () => (
-  <div className="grid gap-6 xl:grid-cols-2">
-    <div className="min-w-0">
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div>
-          <Kicker tick>Learned policy output</Kicker>
-          <h3 className="font-display mt-1.5 text-lg font-semibold text-slate-100">
-            Chosen action: HOLD BTC
-          </h3>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <ToneBadge toneKey="neutral" label="argmax · 37%" />
-          <span className="radar-chip px-2.5 py-1 text-xs">
-            <span className="text-slate-500">step</span>
-            <span className="radar-tabular text-slate-300">142</span>
-          </span>
-        </div>
-      </div>
-
-      <div className="mt-4 space-y-2.5">
-        {PPO_ACTIONS.map((action) => (
-          <div key={action.label} className="flex items-center gap-3">
-            <span
-              className={`radar-tabular w-20 shrink-0 text-xs ${
-                action.selected ? 'font-semibold text-cyan-200' : 'text-slate-400'
-              }`}
-            >
-              {action.label}
-            </span>
-            <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-800">
+              <span className="radar-tabular font-semibold text-slate-50">
+                {formatWeightPercent(weights[index])}
+              </span>
+            </div>
+            <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-slate-800">
               <div
-                className={`h-full rounded-full ${action.selected ? 'bg-cyan-400' : 'bg-slate-600'}`}
-                style={{ width: `${action.prob * 2.4}%` }}
+                className="h-full rounded-full"
+                style={{ width: `${weights[index] * 100}%`, backgroundColor: ASSET_COLORS[index] }}
               />
             </div>
-            <span
-              className={`radar-tabular w-9 text-right text-xs ${
-                action.selected ? 'font-semibold text-cyan-200' : 'text-slate-400'
-              }`}
-            >
-              {action.prob}%
-            </span>
+            <div className="radar-tabular mt-1 flex justify-between text-[0.68rem] text-slate-500">
+              <span>
+                {prior
+                  ? `Prior ${formatWeightPercent(prior.weights[index])} · ${formatWeightDelta(deltas[index])}`
+                  : 'No prior frame'}
+              </span>
+              <span>next-week target</span>
+            </div>
           </div>
         ))}
       </div>
-      <div className="mt-2 flex items-center justify-between text-[0.68rem] text-slate-500">
-        <span>Top 4 of 12 discrete actions</span>
-        <span>8% spread across the remaining 8 actions</span>
-      </div>
 
-      <div className="mt-5 border-t border-slate-800/80 pt-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <Kicker>Illustrative target book</Kicker>
-          <span className="text-[0.68rem] text-slate-500">
-            derived from simulated policy actions · mock
-          </span>
-        </div>
-        <div className="mt-3 flex h-2.5 overflow-hidden rounded-full bg-slate-800">
-          {PPO_WEIGHTS.map((asset) => (
-            <div
-              key={asset.symbol}
-              style={{ width: `${asset.weight}%`, backgroundColor: asset.color }}
-              title={`${asset.symbol} ${asset.weight}%`}
-            />
-          ))}
-        </div>
-        <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1.5 sm:grid-cols-4">
-          {PPO_WEIGHTS.map((asset) => (
-            <div key={asset.symbol} className="flex items-center gap-2">
-              <span
-                className="h-1.5 w-1.5 shrink-0 rounded-full"
-                style={{ backgroundColor: asset.color }}
-                aria-hidden="true"
-              />
-              <span className="font-display text-xs font-semibold tracking-wide text-slate-200">
-                {asset.symbol}
-              </span>
-              <span className="radar-tabular ml-auto text-xs text-slate-400">
-                {asset.weight}%
-              </span>
-            </div>
-          ))}
-        </div>
-      </div>
-    </div>
-
-    <div className="min-w-0 xl:border-l xl:border-slate-800/80 xl:pl-6">
-      <Kicker tick>Why the policy chose HOLD BTC</Kicker>
-      <p className="mt-1.5 text-xs text-slate-500">
-        Feature influence on the chosen action · mock attribution values
-      </p>
-
-      <div className="mt-4 space-y-2">
-        {PPO_FACTORS.map((factor) => {
-          const positive = factor.value >= 0;
-          const width = `${Math.min(50, (Math.abs(factor.value) / PPO_FACTOR_MAX) * 50)}%`;
-          return (
-            <div key={factor.label} className="flex items-center gap-3">
-              <span className="w-24 shrink-0 text-xs text-slate-400">{factor.label}</span>
-              <div className="relative h-2 flex-1 overflow-hidden rounded-full bg-slate-800/80">
-                <span
-                  className="absolute inset-y-0 left-1/2 w-px bg-slate-600"
-                  aria-hidden="true"
-                />
-                <span
-                  className={`absolute inset-y-0 rounded-full ${
-                    positive ? 'bg-cyan-400' : 'bg-amber-400'
-                  }`}
-                  style={positive ? { right: '50%', width } : { left: '50%', width }}
-                />
-              </div>
-              <span
-                className={`radar-tabular w-12 shrink-0 text-right text-xs ${
-                  positive ? 'text-cyan-300' : 'text-amber-300'
-                }`}
-              >
-                {positive ? '+' : '−'}
-                {Math.abs(factor.value).toFixed(2)}
-              </span>
-            </div>
-          );
-        })}
-      </div>
-
-      <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 text-[0.68rem] text-slate-500">
-        <span className="inline-flex items-center gap-1.5">
-          <span className="h-1.5 w-1.5 rounded-full bg-cyan-400" aria-hidden="true" />
-          supports chosen action
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span className="h-1.5 w-1.5 rounded-full bg-amber-400" aria-hidden="true" />
-          pushes against it
-        </span>
-      </div>
-
-      <div className="mt-5 rounded-lg border border-amber-400/25 bg-amber-400/[0.06] p-3">
-        <div className="flex items-center gap-2 text-[0.65rem] font-semibold uppercase tracking-[0.16em] text-amber-300">
-          <span aria-hidden="true">◆</span>
-          Research caveat
-        </div>
-        <p className="mt-1.5 text-xs leading-relaxed text-slate-400">
-          Research preview only. The current checkpoint is fixed to SPY / BND / GLD / BTC-USD and
-          used full-series normalization; it must be retrained on PanicRadar’s universe with
-          point-in-time preprocessing and walk-forward validation before this becomes a public
-          allocation. 37% action probability is not confidence in a trade outcome, and mock
-          feature attribution is not causal proof.
+      <div className="mt-5 border-t border-slate-800/80 pt-3 text-xs leading-relaxed text-slate-400">
+        <p>
+          <span className="font-medium text-slate-300">Cost treatment:</span> {model.cost_treatment}
+        </p>
+        <p className="mt-1">
+          <span className="font-medium text-slate-300">Ensemble:</span> {model.ensemble}
         </p>
       </div>
-    </div>
-  </div>
-);
+      <div className="mt-3 h-1 w-16 rounded-full" style={{ backgroundColor: color }} aria-hidden="true" />
+    </Panel>
+  );
+};
 
-const ExplainabilitySection = ({ mode, setMode }) => {
-  const tabClass = (active) =>
-    `rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
-      active
-        ? 'bg-cyan-400/15 text-cyan-100 ring-1 ring-cyan-300/25'
-        : 'text-slate-400 hover:text-slate-200'
-    }`;
+const PerformanceSection = ({ model, benchmark, windowKey, onWindowChange }) => {
+  const comparison = useMemo(
+    () => buildComparisonSeries(model, benchmark, windowKey),
+    [model, benchmark, windowKey],
+  );
+  const activeOnly = windowKey === 'active' && Boolean(model.active_metrics);
+  const benchmarkMetrics = useMemo(() => {
+    if (activeOnly) {
+      const values = comparison.map((row) => row.benchmark);
+      return computeSeriesStats(values) || benchmark?.metrics || null;
+    }
+    return benchmark?.metrics || null;
+  }, [activeOnly, benchmark, comparison]);
+  const metrics = activeOnly ? model.active_metrics : model.metrics;
+
+  if (!comparison.length || !benchmarkMetrics) {
+    return (
+      <Panel pad="lg">
+        <p role="status" className="text-sm text-slate-300">
+          Performance comparison is unavailable because the Fixed Mix 60/30/10 series is missing
+          from this artifact. No substitute benchmark is shown.{' '}
+          <Link className="text-cyan-300 underline" to="/portfolio/replay">
+            Open the research replay
+          </Link>
+        </p>
+      </Panel>
+    );
+  }
 
   return (
-    <section className="radar-reveal space-y-4" style={{ animationDelay: '160ms' }}>
-      <SectionHeading
-        kicker="Explainability"
-        title="How the decision is made"
-        description="Inspect the published rules chain, or switch to the learned-policy lens to see how a model-driven decision could be explained."
-        actions={
+    <section className="space-y-4" aria-labelledby="model-performance-heading">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <Kicker tick>Historical performance</Kicker>
+          <h2
+            id="model-performance-heading"
+            className="font-display mt-2 text-xl font-semibold tracking-tight text-slate-50 sm:text-2xl"
+          >
+            {model.label} vs Fixed Mix 60/30/10
+          </h2>
+          <p className="mt-1 max-w-3xl text-sm leading-relaxed text-slate-400">
+            Both series start at $1,000 at the start of the selected window. Results are
+            historical simulations, not live performance. Cost assumptions differ by series.
+          </p>
+        </div>
+        {model.id === 'macro_allocator' && (
           <div
-            className="inline-flex rounded-lg border border-slate-700/60 bg-slate-900/60 p-1"
+            className="inline-flex shrink-0 rounded-lg border border-slate-700/60 bg-slate-900/60 p-1"
             role="group"
-            aria-label="Decision explainer mode"
+            aria-label="Performance window"
           >
             <button
               type="button"
-              aria-pressed={mode === 'rules'}
-              className={tabClass(mode === 'rules')}
-              onClick={() => setMode('rules')}
+              aria-pressed={windowKey === 'full'}
+              onClick={() => onWindowChange('full')}
+              className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
+                windowKey === 'full'
+                  ? 'bg-cyan-400/15 text-cyan-100 ring-1 ring-cyan-300/25'
+                  : 'text-slate-400 hover:text-slate-200'
+              }`}
             >
-              Rules model
+              Full period
             </button>
             <button
               type="button"
-              aria-pressed={mode === 'ppo'}
-              className={tabClass(mode === 'ppo')}
-              onClick={() => setMode('ppo')}
+              aria-pressed={windowKey === 'active'}
+              onClick={() => onWindowChange('active')}
+              className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
+                windowKey === 'active'
+                  ? 'bg-cyan-400/15 text-cyan-100 ring-1 ring-cyan-300/25'
+                  : 'text-slate-400 hover:text-slate-200'
+              }`}
             >
-              Learned policy
+              Active decisions only
             </button>
           </div>
-        }
+        )}
+      </div>
+
+      {model.id === 'macro_allocator' && (
+        <div className="rounded-lg border border-amber-400/25 bg-amber-400/[0.06] px-4 py-3 text-xs leading-relaxed text-slate-300">
+          <span className="font-semibold text-amber-200">Warmup convention:</span>{' '}
+          {model.window.warmup_end} is the last declared Fixed Mix 60/30/10 warmup frame; active
+          decisions begin {model.window.active_start}. Full-period figures include that warmup.
+          {!activeOnly && model.active_metrics && (
+            <>
+              {' '}
+              Active-only results since {model.window.active_start}:{' '}
+              <span className="radar-tabular text-slate-200">
+                {fmtEquity(model.active_metrics.final_value)} · CAGR{' '}
+                {fmtMetricPercent(model.active_metrics.cagr_pct)} · Sharpe{' '}
+                {formatModelSharpe(model.active_metrics.sharpe)} · Max drawdown{' '}
+                {fmtMetricPercent(model.active_metrics.max_drawdown_pct)}
+              </span>
+              .
+            </>
+          )}
+        </div>
+      )}
+
+      <MetricGrid
+        metrics={metrics}
+        benchmarkMetrics={benchmarkMetrics}
+        activeOnly={activeOnly}
       />
 
-      <Panel accent pad="lg">
-        {mode === 'rules' ? <RulesExplainer /> : <PpoExplainer />}
+      <Panel pad="md">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <h3 className="font-display text-base font-semibold text-slate-100">
+            Growth of $1,000
+          </h3>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-400">
+            <span className="inline-flex items-center gap-1.5">
+              <span
+                className="h-2 w-4 rounded-full"
+                style={{ backgroundColor: MODEL_COLORS[model.id] }}
+                aria-hidden="true"
+              />
+              {model.label}
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-2 w-4 rounded-full bg-sky-400" aria-hidden="true" />
+              Fixed Mix 60/30/10
+            </span>
+          </div>
+        </div>
+        <div
+          role="img"
+          aria-label={`${model.label} versus Fixed Mix 60/30/10 growth of $1,000 over ${
+            activeOnly ? 'the active-decision window' : 'the full replay period'
+          }`}
+        >
+          <ResponsiveContainer width="100%" height={300}>
+            <LineChart data={comparison} margin={{ top: 8, right: 10, left: 0, bottom: 0 }}>
+              <CartesianGrid stroke="rgba(148,163,184,0.12)" vertical={false} />
+              <XAxis
+                dataKey="date"
+                tick={{ fill: '#64748b', fontSize: 11 }}
+                tickFormatter={tickFormatter}
+                minTickGap={48}
+                axisLine={false}
+                tickLine={false}
+              />
+              <YAxis
+                tick={{ fill: '#64748b', fontSize: 11 }}
+                tickFormatter={(value) => `$${Math.round(value).toLocaleString('en-US')}`}
+                width={68}
+                axisLine={false}
+                tickLine={false}
+              />
+              <Tooltip
+                content={
+                  <GrowthTooltip
+                    modelLabel={model.label}
+                    benchmarkLabel="Fixed Mix 60/30/10"
+                  />
+                }
+              />
+              <Line
+                type="monotone"
+                dataKey="benchmark"
+                stroke="#38bdf8"
+                strokeWidth={1.5}
+                dot={false}
+                name="Fixed Mix 60/30/10"
+              />
+              <Line
+                type="monotone"
+                dataKey="model"
+                stroke={MODEL_COLORS[model.id]}
+                strokeWidth={2}
+                dot={false}
+                name={model.label}
+              />
+            </LineChart>
+          </ResponsiveContainer>
+        </div>
       </Panel>
     </section>
   );
 };
 
-const FooterPanel = ({ notified, onNotify }) => (
-  <Panel pad="lg" className="radar-reveal" style={{ animationDelay: '200ms' }}>
-    <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-      <div>
-        <h2 className="font-display text-lg font-semibold text-slate-100">
-          Want to follow this paper portfolio?
-        </h2>
-        <p className="mt-1 text-sm text-slate-400">
-          Mock action — no email or data is collected.
-        </p>
-      </div>
-      <div className="flex flex-col items-start gap-2 sm:items-end">
-        <button
-          type="button"
-          onClick={onNotify}
-          disabled={notified}
-          className="radar-button-primary px-5 py-2.5 text-sm disabled:cursor-default disabled:opacity-90"
-        >
-          {notified
-            ? 'Interest recorded (mock) ✓'
-            : 'Notify me when this paper portfolio launches'}
-        </button>
-        <p className="text-xs text-slate-500" aria-live="polite">
-          {notified
-            ? 'Mock only — no email or data was collected.'
-            : 'No signup backend connected.'}
-        </p>
-      </div>
-    </div>
-
-    <div className="mt-5 grid gap-4 border-t border-slate-800/80 pt-4 text-xs leading-relaxed text-slate-500 md:grid-cols-3">
-      <p>
-        <span className="font-semibold text-slate-400">Illustrative mock.</span> Allocations,
-        decisions, and figures are sample data created to evaluate the concept.
-      </p>
-      <p>
-        <span className="font-semibold text-slate-400">Paper only.</span> No orders are placed
-        and no wallet is connected. The $10,000 notional is simulated.
-      </p>
-      <p>
-        <span className="font-semibold text-slate-400">Not financial advice.</span> Historical
-        risk patterns and mock results do not guarantee future outcomes.
-      </p>
-    </div>
-  </Panel>
-);
-
-const ModelPortfolio = () => {
-  useSEO({
-    title: 'Model Portfolio (Mock Preview)',
-    description:
-      'Illustrative mock of how the PanicRadar model portfolio shifts between fully invested and 15% cash as market panic changes — allocation history, decision triggers, and explainability. Sample data only — not financial advice.',
-    url: 'https://panicradar.ai/portfolio',
-  });
-
-  const [explainerMode, setExplainerMode] = useState('rules');
-  const [notified, setNotified] = useState(false);
-
+const AllocationHistorySection = ({ model }) => {
+  const data = useMemo(
+    () =>
+      model.frames.map((frame) => ({
+        date: frame.date,
+        BTC: frame.weights[0] * 100,
+        ETH: frame.weights[1] * 100,
+        USD: frame.weights[2] * 100,
+      })),
+    [model.frames],
+  );
   return (
-    <div className="space-y-8 sm:space-y-10">
-      <header className="radar-reveal space-y-3">
-        <SectionHeader
-          kicker="Model portfolio · decision science"
-          kickerTick
-          title="How the model portfolio responds to panic"
-          description="A weekly paper portfolio that shifts between fully invested and 15% cash as crowd panic crosses 60. See the current stance, how allocation has moved with market conditions, and why — including the rules and the learned-policy lens behind each decision."
-        />
-        <MockNotice />
-      </header>
-
-      <section
-        className="radar-reveal grid items-stretch gap-4 xl:grid-cols-[2fr_1fr]"
-        style={{ animationDelay: '20ms' }}
-        aria-label="Current stance and target allocation"
-      >
-        <CurrentStancePanel />
-        <AllocationPanel />
-      </section>
-
-      <AllocationHistorySection />
-      <InputsSection />
-      <DecisionLogSection />
-      <ExplainabilitySection mode={explainerMode} setMode={setExplainerMode} />
-      <FooterPanel notified={notified} onNotify={() => setNotified(true)} />
-
-      <div className="flex justify-end">
-        <Link
-          to="/portfolio/full"
-          className="radar-link text-sm text-slate-500 transition-colors hover:text-cyan-300"
+    <section className="space-y-4" aria-labelledby="allocation-history-heading">
+      <div>
+        <Kicker tick>Allocation history</Kicker>
+        <h2
+          id="allocation-history-heading"
+          className="font-display mt-2 text-xl font-semibold tracking-tight text-slate-50 sm:text-2xl"
         >
-          Compare with the earlier full mock →
-        </Link>
+          Weekly targets through the replay
+        </h2>
+        <p className="mt-1 max-w-3xl text-sm leading-relaxed text-slate-400">
+          Recorded BTC, ETH, and USD targets ({model.frames.length} weekly frames). The chart and
+          table show the same history; hover or use the table for exact values.
+        </p>
       </div>
-    </div>
+      <Panel pad="md">
+        <div
+          role="img"
+          aria-label={`${model.label} stacked weekly allocation to BTC, ETH, and USD from ${model.window.start} to ${model.window.end}`}
+        >
+          <ResponsiveContainer width="100%" height={260}>
+            <AreaChart data={data} margin={{ top: 8, right: 10, left: 0, bottom: 0 }}>
+              <CartesianGrid stroke="rgba(148,163,184,0.12)" vertical={false} />
+              <XAxis
+                dataKey="date"
+                tick={{ fill: '#64748b', fontSize: 11 }}
+                tickFormatter={tickFormatter}
+                minTickGap={48}
+                axisLine={false}
+                tickLine={false}
+              />
+              <YAxis
+                domain={[0, 100]}
+                tick={{ fill: '#64748b', fontSize: 11 }}
+                tickFormatter={(value) => `${value}%`}
+                width={44}
+                axisLine={false}
+                tickLine={false}
+              />
+              <Tooltip content={<AllocationTooltip />} />
+              <Area
+                type="monotone"
+                dataKey="BTC"
+                stackId="weights"
+                stroke="#fb923c"
+                fill="#fb923c"
+                fillOpacity={0.55}
+              />
+              <Area
+                type="monotone"
+                dataKey="ETH"
+                stackId="weights"
+                stroke="#818cf8"
+                fill="#818cf8"
+                fillOpacity={0.55}
+              />
+              <Area
+                type="monotone"
+                dataKey="USD"
+                stackId="weights"
+                stroke="#64748b"
+                fill="#64748b"
+                fillOpacity={0.55}
+              />
+            </AreaChart>
+          </ResponsiveContainer>
+        </div>
+        <details className="mt-4 border-t border-slate-800/80 pt-3">
+          <summary className="cursor-pointer text-sm font-medium text-slate-300">
+            Show weekly table ({model.frames.length} rows)
+          </summary>
+          <div className="mt-3 max-h-[26rem] overflow-auto rounded-lg border border-slate-800/80">
+            <table className="w-full min-w-[34rem] border-collapse text-left text-xs">
+              <caption className="sr-only">
+                {model.label} weekly target allocations and equity
+              </caption>
+              <thead className="sticky top-0 bg-slate-900 text-slate-400">
+                <tr>
+                  <th scope="col" className="p-2 font-medium">Date</th>
+                  {MODEL_ASSETS.map((asset) => (
+                    <th scope="col" key={asset} className="p-2 font-medium">
+                      {asset}
+                    </th>
+                  ))}
+                  <th scope="col" className="p-2 font-medium">Equity ($1k start)</th>
+                </tr>
+              </thead>
+              <tbody>
+                {model.frames
+                  .slice()
+                  .reverse()
+                  .map((frame) => (
+                    <tr key={frame.date} className="border-t border-slate-800/70">
+                      <td className="radar-tabular p-2 text-slate-300">{frame.date}</td>
+                      {frame.weights.map((weight, index) => (
+                        <td key={MODEL_ASSETS[index]} className="radar-tabular p-2 text-slate-300">
+                          {formatWeightPercent(weight)}
+                        </td>
+                      ))}
+                      <td className="radar-tabular p-2 text-slate-300">
+                        {fmtEquity(frame.equity)}
+                      </td>
+                    </tr>
+                  ))}
+              </tbody>
+            </table>
+          </div>
+        </details>
+      </Panel>
+    </section>
   );
 };
 
-export default ModelPortfolio;
+const ChangesSection = ({ model }) => {
+  const changes = frameChanges(model.frames, 6).map((change) => {
+    const moves = change.deltas
+      .map((delta, index) => ({ asset: MODEL_ASSETS[index], delta }))
+      .filter(({ delta }) => Math.abs(delta) >= 0.0005)
+      .sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta));
+    return { ...change, moves };
+  });
+  return (
+    <section className="space-y-4" aria-labelledby="allocation-changes-heading">
+      <div>
+        <Kicker tick>What changed</Kicker>
+        <h2
+          id="allocation-changes-heading"
+          className="font-display mt-2 text-xl font-semibold tracking-tight text-slate-50 sm:text-2xl"
+        >
+          Last recorded allocation changes
+        </h2>
+        <p className="mt-1 max-w-3xl text-sm leading-relaxed text-slate-400">
+          Observed target-weight changes between consecutive replay frames. The artifact does not
+          record model rationale or feature attribution, so none is invented here.
+        </p>
+      </div>
+      <Panel pad="md">
+        {changes.length === 0 ? (
+          <p className="text-sm text-slate-400">No allocation changes are recorded in this artifact.</p>
+        ) : (
+          <ol className="divide-y divide-slate-800/70">
+            {changes.map((change) => (
+              <li key={change.date} className="flex flex-col gap-1 py-3 first:pt-0 last:pb-0 sm:flex-row sm:items-baseline sm:justify-between sm:gap-4">
+                <div className="shrink-0">
+                  <span className="radar-tabular text-sm font-semibold text-slate-100">
+                    {change.date}
+                  </span>
+                  <span className="ml-2 text-xs text-slate-500">from {change.previousDate}</span>
+                </div>
+                <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-slate-400">
+                  {change.moves.map(({ asset, delta }) => (
+                    <span key={asset} className="radar-tabular">
+                      {asset}{' '}
+                      <span className={delta > 0 ? 'text-cyan-300' : 'text-amber-300'}>
+                        {formatWeightDelta(delta)}
+                      </span>
+                    </span>
+                  ))}
+                  <span className="text-slate-500">
+                    → BTC {formatWeightPercent(change.weights[0])} · ETH{' '}
+                    {formatWeightPercent(change.weights[1])} · USD {formatWeightPercent(change.weights[2])}
+                  </span>
+                </div>
+              </li>
+            ))}
+          </ol>
+        )}
+      </Panel>
+    </section>
+  );
+};
+
+const ProvenanceSection = ({ catalog, model, benchmark }) => {
+  const digest = catalog.provenance?.source_sha256
+    ? catalog.provenance.source_sha256.slice(0, 12)
+    : 'not recorded';
+  return (
+    <section className="space-y-4" aria-labelledby="model-provenance-heading">
+      <div>
+        <Kicker tick>Provenance</Kicker>
+        <h2
+          id="model-provenance-heading"
+          className="font-display mt-2 text-xl font-semibold tracking-tight text-slate-50 sm:text-2xl"
+        >
+          Where these historical figures come from
+        </h2>
+      </div>
+      <Panel pad="lg" className="space-y-3 text-sm leading-relaxed text-slate-400">
+        <p>
+          <span className="font-medium text-slate-200">{model.label}:</span> {model.method}. Source{' '}
+          <code className="text-xs text-slate-300">{model.source}</code>; coverage{' '}
+          {modelWindowLabel(model)}. {model.status_label}.
+        </p>
+        {model.gates && (
+          <p>
+            <span className="font-medium text-slate-200">Research status:</span> {model.gates}
+          </p>
+        )}
+        <p>
+          <span className="font-medium text-slate-200">Comparison:</span>{' '}
+          {benchmark?.label || 'Fixed Mix 60/30/10'} is a weekly-rebalanced constant-weight
+          benchmark. {benchmark?.cost_treatment || 'Cost treatment is recorded in the replay.'}
+        </p>
+        <p>
+          <span className="font-medium text-slate-200">Artifact:</span> generated from{' '}
+          <code className="text-xs text-slate-300">{catalog.provenance?.source}</code> (source
+          SHA-256 <code className="text-xs text-slate-300">{digest}…</code>) by{' '}
+          <code className="text-xs text-slate-300">
+            {catalog.provenance?.generator || 'scripts/cpm_replay/build_portfolio_models.py'}
+          </code>
+          . Coverage through {catalog.as_of}. This is not a live signal or investment advice.
+        </p>
+        <div className="flex flex-wrap gap-x-4 gap-y-2 pt-1 text-xs">
+          <Link className="text-cyan-300 underline" to="/portfolio/replay">
+            Research replay
+          </Link>
+          <Link className="text-cyan-300 underline" to="/portfolio/full">
+            Illustrative rules concept (separate)
+          </Link>
+          <a
+            className="text-cyan-300 underline"
+            href="/replay/algorithms.html"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Algorithm paper ↗
+          </a>
+        </div>
+      </Panel>
+    </section>
+  );
+};
+
+export default function ModelPortfolio() {
+  useSEO({
+    title: 'Historical Model Portfolio — Research Backtest | PanicRadar',
+    description:
+      'Replay-backed historical allocations and performance for Macro Allocator and Adaptive Core against Fixed Mix 60/30/10. Research backtests only — not live signals or investment advice.',
+    url: 'https://panicradar.ai/portfolio',
+    noindex: true,
+  });
+  const [catalog, setCatalog] = useState(null);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [modelId, setModelId] = useState('macro_allocator');
+  const [windowKey, setWindowKey] = useState('full');
+
+  useEffect(() => {
+    let active = true;
+    const controller = new AbortController();
+    fetch(PORTFOLIO_MODELS_URL, { signal: controller.signal })
+      .then((response) => {
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        return response.json();
+      })
+      .then((raw) => {
+        const parsed = parsePortfolioModels(raw);
+        if (!parsed) throw new Error('invalid model artifact');
+        if (active) setCatalog(parsed);
+      })
+      .catch((error) => {
+        if (error?.name === 'AbortError') return;
+        if (active) setLoadFailed(true);
+      });
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, []);
+
+  const availableModels = useMemo(
+    () =>
+      MODEL_ORDER.map((id) => catalog?.models?.find((model) => model.id === id)).filter(Boolean),
+    [catalog],
+  );
+  const requestedModel = availableModels.find((model) => model.id === modelId);
+  const selectedModel = requestedModel || null;
+  const benchmark = catalog?.benchmarks?.find((item) => item.id === 'static') || null;
+
+  const chooseModel = (nextId) => {
+    setModelId(nextId);
+    setWindowKey('full');
+  };
+
+  return (
+    <div className="mx-auto max-w-6xl space-y-8 sm:space-y-10">
+      <header className="radar-reveal space-y-4">
+        <SectionHeader
+          kicker="Historical model portfolio · research backtests"
+          kickerTick
+          title="Replay-backed model allocations"
+          description="Inspect weekly BTC, ETH, and USD targets and historical outcomes for Macro Allocator and Adaptive Core against Fixed Mix 60/30/10. All figures are historical simulations, not live signals or investment advice."
+          actions={
+            <span className="radar-chip px-2.5 py-1 text-xs">
+              <span className="text-slate-500">coverage</span>
+              <span className="radar-tabular text-slate-300">
+                {catalog?.as_of || 'unavailable'}
+              </span>
+            </span>
+          }
+        />
+        <div className="flex items-start gap-2.5 rounded-lg border border-amber-400/25 bg-amber-400/[0.06] px-4 py-3">
+          <span className="mt-0.5 text-xs text-amber-300" aria-hidden="true">◆</span>
+          <p className="text-sm leading-relaxed text-slate-300">
+            <span className="font-semibold text-amber-200">Research backtests only.</span>{' '}
+            {catalog?.disclaimer ||
+              'Not live signals, not the PanicRadar rules portfolio, and not investment advice. Cost conventions differ by series.'}
+          </p>
+        </div>
+      </header>
+
+      {loadFailed && (
+        <Panel pad="lg" role="alert">
+          <p className="text-sm leading-relaxed text-slate-300">
+            The reviewed replay artifact could not be loaded or failed validation. No model numbers
+            are substituted. <Link className="text-cyan-300 underline" to="/portfolio/replay">Open the research replay</Link> or{' '}
+            <Link className="text-cyan-300 underline" to="/portfolio/full">view the illustrative rules concept</Link>.
+          </p>
+        </Panel>
+      )}
+
+      {!catalog && !loadFailed && (
+        <Panel pad="lg">
+          <p role="status" className="text-sm text-slate-300">
+            Loading the checked replay artifact… This is historical research data, not a live feed.
+          </p>
+        </Panel>
+      )}
+
+      {catalog && (
+        <>
+          <section className="space-y-4" aria-label="Model selection and allocation">
+            <Panel pad="md" className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+              <div className="min-w-0">
+                <Kicker tick>Choose a historical model</Kicker>
+                <div
+                  className="mt-3 inline-flex flex-wrap gap-1 rounded-lg border border-slate-700/60 bg-slate-900/60 p-1"
+                  role="group"
+                  aria-label="Historical model"
+                >
+                  {MODEL_ORDER.map((id) => {
+                    const model = availableModels.find((item) => item.id === id);
+                    return (
+                      <button
+                        key={id}
+                        type="button"
+                        aria-pressed={modelId === id}
+                        disabled={!model}
+                        onClick={() => chooseModel(id)}
+                        className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
+                          modelId === id
+                            ? 'bg-cyan-400/15 text-cyan-100 ring-1 ring-cyan-300/25'
+                            : 'text-slate-400 hover:text-slate-200'
+                        } disabled:cursor-not-allowed disabled:opacity-40`}
+                      >
+                        {id === 'macro_allocator' ? 'Macro Allocator · experimental' : 'Adaptive Core'}
+                      </button>
+                    );
+                  })}
+                </div>
+                {!requestedModel && (
+                  <p className="mt-2 text-xs text-amber-200">
+                    The selected model is not present in this artifact. Choose an available model
+                    or open the replay; no substitute is shown automatically.
+                  </p>
+                )}
+              </div>
+              <div className="flex flex-wrap items-center gap-3 text-xs text-slate-400">
+                <span>
+                  Coverage through <span className="radar-tabular text-slate-200">{catalog.as_of}</span>
+                </span>
+                <Link
+                  className="text-cyan-300 underline"
+                  to={`/portfolio/replay?policy=${modelId === 'macro_allocator' ? 'ch' : 'ai'}`}
+                >
+                  Open corresponding replay →
+                </Link>
+              </div>
+            </Panel>
+
+            {!selectedModel ? (
+              <Panel pad="lg">
+                <p role="status" className="text-sm text-slate-300">
+                  This model is not available in the checked artifact. No substitute model or mock
+                  allocation is shown.{' '}
+                  <Link className="text-cyan-300 underline" to="/portfolio/replay">
+                    Open the research replay
+                  </Link>
+                  .
+                </p>
+              </Panel>
+            ) : (
+              <>
+                <div className="grid gap-4 xl:grid-cols-[1.35fr_1fr]">
+                  <AllocationPanel model={selectedModel} />
+                  <Panel pad="lg" className="flex min-w-0 flex-col justify-between">
+                    <div>
+                      <Kicker tick>Latest recorded frame</Kicker>
+                      <p className="font-display mt-2 text-2xl font-semibold tracking-tight text-slate-50">
+                        {selectedModel.frames.at(-1).date}
+                      </p>
+                      <p className="mt-1 text-sm text-slate-400">
+                        {selectedModel.label} · {selectedModel.status_label}
+                      </p>
+                    </div>
+                    <dl className="mt-5 space-y-2 border-t border-slate-800/80 pt-4 text-xs">
+                      <div className="flex justify-between gap-3">
+                        <dt className="text-slate-500">Coverage</dt>
+                        <dd className="radar-tabular text-right text-slate-300">
+                          {modelWindowLabel(selectedModel)}
+                        </dd>
+                      </div>
+                      <div className="flex justify-between gap-3">
+                        <dt className="text-slate-500">Historical frames</dt>
+                        <dd className="radar-tabular text-slate-300">
+                          {selectedModel.frames.length} weekly dates
+                        </dd>
+                      </div>
+                      <div className="flex justify-between gap-3">
+                        <dt className="text-slate-500">Seeds recorded</dt>
+                        <dd className="radar-tabular text-slate-300">
+                          {selectedModel.seed_count ?? '—'}
+                        </dd>
+                      </div>
+                    </dl>
+                    <p className="mt-4 border-t border-slate-800/80 pt-3 text-xs leading-relaxed text-slate-500">
+                      Each frame is the end of a 7-day window; its target weights apply to the
+                      following week. Nothing on this page is a live allocation.
+                    </p>
+                  </Panel>
+                </div>
+
+                <PerformanceSection
+                  model={selectedModel}
+                  benchmark={benchmark}
+                  windowKey={windowKey}
+                  onWindowChange={setWindowKey}
+                />
+                <AllocationHistorySection model={selectedModel} />
+                <ChangesSection model={selectedModel} />
+                <ProvenanceSection
+                  catalog={catalog}
+                  model={selectedModel}
+                  benchmark={benchmark}
+                />
+              </>
+            )}
+          </section>
+        </>
+      )}
+    </div>
+  );
+}

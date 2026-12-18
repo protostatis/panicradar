@@ -1030,6 +1030,7 @@ const ModelPortfolioFull = () => {
     description:
       'Earlier full mock of the PanicRadar Model Portfolio concept: allocation, decision explainer, illustrative performance, decision log, and learned-policy explainer. Sample data only — not live results or financial advice.',
     url: 'https://panicradar.ai/portfolio/full',
+    noindex: true,
   });
 
   return (

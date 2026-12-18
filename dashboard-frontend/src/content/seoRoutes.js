@@ -43,10 +43,10 @@ export const seoRoutes = [
   {
     path: '/portfolio',
     noindex: true,
-    title: 'PanicRadar Model Portfolio (Mock Preview)',
+    title: 'Historical Model Portfolio — Replay Backtests | PanicRadar',
     description:
-      'Illustrative mock of how the PanicRadar model portfolio shifts between fully invested and 15% cash as market panic changes — allocation history, decision triggers, and explainability. Sample data only — not financial advice.',
-    ogTitle: 'PanicRadar Model Portfolio — mock preview',
+      'Replay-backed historical allocations and performance for Macro Allocator and Adaptive Core against Fixed Mix 60/30/10. Research backtests only — not live signals or investment advice.',
+    ogTitle: 'Historical Model Portfolio — replay backtests | PanicRadar',
     changefreq: 'monthly',
     priority: '0.5',
     lastmod: '2026-12-18',

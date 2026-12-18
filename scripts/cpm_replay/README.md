@@ -31,6 +31,7 @@ frontend at `/portfolio/replay` (static HTML in
 ```
 scripts/cpm_replay/
   build_replay_dashboard.py   # joins datasets + seed runs -> JSON + HTML
+  build_portfolio_models.py   # stdlib-only: reviewed replay JSON -> /portfolio artifact
   replay_template.html        # full HTML/CSS/JS source; __DATA__ placeholder
   algorithms_template.html    # LaTeX-style mini paper -> public/replay/algorithms.html
   fast_replay.py              # vectorized weekly replay for one or more seeds
@@ -105,6 +106,14 @@ Outputs:
 - `dashboard-frontend/public/replay/algorithms.html` — the LaTeX-style
   mini paper (linked from the replay header and `/portfolio/replay` wrapper;
   supports `index.html?policy=ch` / `?show=mom` jump links).
+- `dashboard-frontend/public/replay/portfolio_models.json` — compact,
+  versioned historical artifact consumed by `/portfolio` (Macro Allocator,
+  Adaptive Core, and Fixed Mix comparison). It can be regenerated from the
+  committed replay JSON alone, without provider datasets or model installs:
+
+```bash
+python3 scripts/cpm_replay/build_portfolio_models.py
+```
 
 Then rebuild the frontend with `cd dashboard-frontend && npm run build`.
 The builder is deterministic: with the matching research inputs it reproduces

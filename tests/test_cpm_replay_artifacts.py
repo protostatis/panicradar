@@ -4,6 +4,7 @@ These tests use only the Python standard library so they run in the normal
 backend CI environment without pyarrow/torch.
 """
 
+import importlib.util
 import json
 import re
 from datetime import date
@@ -148,3 +149,112 @@ def test_frontend_routes_and_pages_present():
     assert "/portfolio" in header
     for name in ("ModelPortfolio.jsx", "ModelPortfolioFull.jsx", "PortfolioReplay.jsx"):
         assert (ROOT / "dashboard-frontend" / "src" / "pages" / name).exists()
+
+
+def _portfolio_builder():
+    spec = importlib.util.spec_from_file_location(
+        "build_portfolio_models", REPLAY_DIR / "build_portfolio_models.py"
+    )
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_portfolio_catalog_matches_reviewed_replay():
+    catalog = json.loads((PUBLIC_REPLAY / "portfolio_models.json").read_text())
+    replay = _load("cpm_replay_data.json")
+    frames = replay["frames"]
+    challenger = replay["challenger"]
+    assert catalog["schema"] == "panicradar.portfolio_models.v1"
+    assert catalog["as_of"] == frames[-1]["d"]
+    assert catalog["provenance"]["source"] == "scripts/cpm_replay/out/cpm_replay_data.json"
+    assert len(catalog["provenance"]["source_sha256"]) == 64
+
+    models = {model["id"]: model for model in catalog["models"]}
+    assert set(models) == {"adaptive_core", "macro_allocator"}
+    adaptive = models["adaptive_core"]
+    assert adaptive["variant"] == "cpm_ga_lstm"
+    assert len(adaptive["frames"]) == len(frames) == 552
+    assert [f["date"] for f in adaptive["frames"]] == [f["d"] for f in frames]
+    assert [f["weights"] for f in adaptive["frames"]] == [f["w"] for f in frames]
+    assert [f["equity"] for f in adaptive["frames"]] == [f["eq"]["ai"] for f in frames]
+    assert abs(adaptive["metrics"]["final_value"] - frames[-1]["eq"]["ai"]) < 0.01
+
+    macro = models["macro_allocator"]
+    assert macro["variant"] == "ppo_macro_wf_early"
+    assert len(macro["frames"]) == len(challenger["frames"]) == 552
+    assert [f["date"] for f in macro["frames"]] == [f["d"] for f in challenger["frames"]]
+    assert [f["weights"] for f in macro["frames"]] == [f["w"] for f in challenger["frames"]]
+    assert abs(macro["metrics"]["final_value"] - challenger["frames"][-1]["eq"]) < 0.01
+    assert abs(macro["active_metrics"]["final_value"] - 14663.16) < 0.05
+    assert macro["window"]["warmup_end"] == "2018-12-20"
+    assert macro["window"]["active_start"] == "2018-12-27"
+    by_date = {f["date"]: f for f in macro["frames"]}
+    assert by_date["2018-12-20"]["weights"] == [0.6, 0.3, 0.1]
+    assert by_date["2018-12-27"]["weights"] == challenger["frames"][
+        [f["d"] for f in challenger["frames"]].index("2018-12-27")
+    ]["w"]
+
+    benchmarks = {b["id"]: b for b in catalog["benchmarks"]}
+    assert benchmarks["static"]["label"] == "Fixed Mix 60/30/10"
+    assert [f["equity"] for f in benchmarks["static"]["frames"]] == [
+        f["eq"]["static"] for f in frames
+    ]
+    assert abs(benchmarks["static"]["metrics"]["final_value"] - 146393.72) < 0.05
+
+
+def test_portfolio_catalog_is_reproducible_and_rejects_wrong_variants():
+    builder = _portfolio_builder()
+    source = REPLAY_DIR / "out" / "cpm_replay_data.json"
+    catalog = json.loads((PUBLIC_REPLAY / "portfolio_models.json").read_text())
+    assert builder.build_catalog_from_path(source) == catalog
+
+    replay = _load("cpm_replay_data.json")
+    replay["challenger"]["meta"]["model"] = "ppo_v0"
+    try:
+        builder.build_catalog(replay, source_path="test.json")
+    except ValueError as exc:
+        assert "unsupported challenger model variant" in str(exc)
+    else:
+        raise AssertionError("wrong challenger variant should be rejected")
+
+    replay = _load("cpm_replay_data.json")
+    replay["challenger"]["frames"] = replay["challenger"]["frames"][1:]
+    try:
+        builder.build_catalog(replay, source_path="test.json")
+    except ValueError as exc:
+        assert "full main replay timeline" in str(exc)
+    else:
+        raise AssertionError("partial challenger timeline should be rejected")
+
+    replay = _load("cpm_replay_data.json")
+    reduced = {key: value for key, value in replay.items() if key != "challenger"}
+    adaptive_only = builder.build_catalog(reduced, source_path="test.json")
+    assert [model["id"] for model in adaptive_only["models"]] == ["adaptive_core"]
+
+    replay = _load("cpm_replay_data.json")
+    replay["frames"][10]["w"] = [float("nan"), 0.5, 0.5]
+    try:
+        builder.build_catalog(replay, source_path="test.json")
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("non-finite weight should be rejected")
+
+
+def test_portfolio_page_uses_replay_artifact_not_mock_values():
+    page = (ROOT / "dashboard-frontend" / "src" / "pages" / "ModelPortfolio.jsx").read_text()
+    assert "PORTFOLIO_MODELS_URL" in page
+    assert "parsePortfolioModels" in page
+    for fabricated in ("HOLD BTC", "SOL", "15% cash", "panic score"):
+        assert fabricated not in page
+    assert "/portfolio/full" in page
+
+
+def test_portfolio_seo_is_research_historical_and_noindex():
+    routes = (ROOT / "dashboard-frontend" / "src" / "content" / "seoRoutes.js").read_text()
+    assert "Historical Model Portfolio — Replay Backtests" in routes
+    assert "15% cash as market panic" not in routes.split("path: '/portfolio'")[1].split("path: '/portfolio/replay'")[0]
+    for page in ("ModelPortfolio.jsx", "ModelPortfolioFull.jsx", "PortfolioReplay.jsx"):
+        text = (ROOT / "dashboard-frontend" / "src" / "pages" / page).read_text()
+        assert "noindex: true" in text, page
