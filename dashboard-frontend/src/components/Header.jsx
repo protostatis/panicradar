@@ -8,7 +8,7 @@ const RadarIcon = ({ className = 'h-10 w-10' }) => (
     <circle cx="12" cy="12" r="3" stroke="currentColor" strokeWidth="1" className="text-cyan-400/30" />
     <circle cx="12" cy="12" r="1.5" fill="currentColor" className="text-cyan-300" />
     <line x1="12" y1="12" x2="12" y2="2" stroke="url(#sweepGradient)" strokeWidth="2" strokeLinecap="round" />
-    <circle cx="15" cy="7" r="1.5" fill="currentColor" className="text-rose-400 animate-pulse" />
+    <circle cx="15" cy="7" r="1.5" fill="currentColor" className="text-rose-400" />
     <defs>
       <linearGradient id="sweepGradient" x1="12" y1="12" x2="12" y2="2" gradientUnits="userSpaceOnUse">
         <stop offset="0%" stopColor="#22d3ee" stopOpacity="0.2" />
@@ -94,7 +94,7 @@ const Header = () => {
       </div>
 
       {mobileMenuOpen && (
-        <nav id="mobile-navigation" className="border-t border-slate-800 bg-slate-950/95 backdrop-blur-sm lg:hidden" aria-label="Mobile">
+        <nav id="mobile-navigation" className="border-t border-slate-800 bg-slate-950/95 lg:hidden" aria-label="Mobile">
           <div className="space-y-1 px-4 py-3">
             {NAV_ITEMS.map((item) => {
               const active = isActive(item.path);

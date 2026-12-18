@@ -56,7 +56,7 @@ const BriefingSectionNav = ({ items }) => {
   if (items.length === 0) return null;
 
   return (
-    <nav aria-label="Briefing sections" className="sticky top-16 z-30 -mx-1">
+    <nav aria-label="Briefing sections" className="sticky top-[65px] z-30 -mx-1">
       <div className="relative">
         <div
           ref={scrollRef}

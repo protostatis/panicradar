@@ -50,6 +50,7 @@ CREATE TABLE IF NOT EXISTS on_chain_metrics (
 );
 
 CREATE INDEX IF NOT EXISTS idx_price_data_time ON price_data(timestamp, coin);
+CREATE INDEX IF NOT EXISTS idx_price_data_coin_time ON price_data(coin, timestamp);
 CREATE INDEX IF NOT EXISTS idx_on_chain_time ON on_chain_metrics(timestamp, coin);
 CREATE INDEX IF NOT EXISTS idx_sentiment_raw_time ON sentiment_raw(timestamp, source);
 

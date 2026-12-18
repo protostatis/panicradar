@@ -16,20 +16,29 @@ const client = axios.create({
 const requestCache = new Map();
 const inFlightRequests = new Map();
 
-const cachedRequest = (key, loader, ttlMs) => {
-  const cached = requestCache.get(key);
-  if (cached && Date.now() - cached.at < ttlMs) {
-    return Promise.resolve(cached.value);
+const cachedRequest = (key, loader, ttlMs, { forceRefresh = false, validate = null } = {}) => {
+  if (forceRefresh) {
+    requestCache.delete(key);
+  } else {
+    const cached = requestCache.get(key);
+    if (cached && Date.now() - cached.at < ttlMs) {
+      return Promise.resolve(cached.value);
+    }
+    if (inFlightRequests.has(key)) return inFlightRequests.get(key);
   }
-  if (inFlightRequests.has(key)) return inFlightRequests.get(key);
 
   const promise = loader()
     .then((value) => {
+      if (validate && !validate(value)) {
+        throw new Error(`Invalid response payload for ${key}`);
+      }
       requestCache.set(key, { at: Date.now(), value });
       return value;
     })
     .finally(() => {
-      inFlightRequests.delete(key);
+      if (inFlightRequests.get(key) === promise) {
+        inFlightRequests.delete(key);
+      }
     });
   inFlightRequests.set(key, promise);
   return promise;
@@ -47,7 +56,7 @@ export const fetchDashboardHistory = async (days = 30) => {
   return response.data;
 };
 
-export const fetchHistoryExplorer = (days = 365) =>
+export const fetchHistoryExplorer = (days = 365, { forceRefresh = false } = {}) =>
   cachedRequest(
     `dashboard:history-explorer:${days}`,
     async () =>
@@ -58,6 +67,10 @@ export const fetchHistoryExplorer = (days = 365) =>
         })
       ).data,
     60_000,
+    {
+      forceRefresh,
+      validate: (value) => Boolean(value && Array.isArray(value.data)),
+    },
   );
 
 export const fetchSourceRankings = async () => {

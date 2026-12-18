@@ -643,6 +643,12 @@ if ! curl -ksf -o /dev/null https://localhost/api/dashboard/summary; then
   docker logs crypto-api --tail 100
   exit 1
 fi
+if ! curl -ksf --max-time 30 -o /dev/null "https://localhost/api/dashboard/history/explorer?days=365"; then
+  echo "ERROR: History explorer proxy warmup failed"
+  docker logs crypto-frontend --tail 100
+  docker logs crypto-api --tail 100
+  exit 1
+fi
 
 ROLLBACK_ACTIVE=0
 for service in $PREVIOUS_SERVICES; do

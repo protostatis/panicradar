@@ -75,7 +75,7 @@ code, pre, .font-mono {
     linear-gradient(90deg, rgba(148,163,184,0.04) 1px, transparent 1px);
   background-size: 38px 38px; content: ""; inset: 0;
   mask-image: radial-gradient(ellipse 120% 80% at 50% 0%, #000 35%, transparent 85%);
-  pointer-events: none; position: fixed; z-index: 0;
+  pointer-events: none; position: fixed; transform: translate3d(0, 0, 0); z-index: 0;
 }
 
 /* Surfaces */
@@ -156,7 +156,13 @@ code, pre, .font-mono {
 
 /* Header / footer */
 .radar-header {
-  background: rgba(7,13,24,0.82); backdrop-filter: blur(16px); border-bottom: 1px solid var(--radar-line);
+  background: rgba(7, 13, 24, 0.92);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--radar-line);
+  isolation: isolate;
+  transform: translate3d(0, 0, 0);
+  backface-visibility: hidden;
 }
 .radar-footer {
   background: linear-gradient(180deg, transparent, rgba(3,7,15,0.7)); border-top: 1px solid var(--radar-line);
@@ -173,7 +179,7 @@ code, pre, .font-mono {
   from { opacity: 0; transform: translateY(8px); }
   to { opacity: 1; transform: translateY(0); }
 }
-.radar-reveal { animation: radar-fade-up 0.5s cubic-bezier(0.22,1,0.36,1) both; }
+.radar-reveal { animation: radar-fade-up 0.5s cubic-bezier(0.22,1,0.36,1) backwards; }
 
 @keyframes ticker-scroll {
   0% { transform: translateX(0); }
