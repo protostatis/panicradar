@@ -31,16 +31,18 @@ def _date(value: str) -> datetime:
     return datetime.fromisoformat(value.replace("Z", "+00:00")).astimezone(timezone.utc)
 
 
-def _valid(prices: object) -> bool:
+def _clean_prices(prices: object) -> dict[str, float] | None:
     if not isinstance(prices, Mapping) or tuple(prices) != ASSETS:
-        return False
-    return all(
+        return None
+    if not all(
         not isinstance(prices[a], bool)
         and isinstance(prices[a], (int, float))
         and math.isfinite(prices[a])
         and prices[a] > 0
         for a in ASSETS
-    )
+    ):
+        return None
+    return {a: float(prices[a]) for a in ASSETS}
 
 
 def evaluate_due_decisions(
@@ -74,11 +76,9 @@ def evaluate_due_decisions(
         reason = "price data unavailable"
         try:
             prices = price_provider.window_prices(decision)
-            if (
-                not isinstance(prices, WindowPrices)
-                or not _valid(prices.start)
-                or not _valid(prices.end)
-            ):
+            start = _clean_prices(prices.start) if isinstance(prices, WindowPrices) else None
+            end_prices = _clean_prices(prices.end) if isinstance(prices, WindowPrices) else None
+            if start is None or end_prices is None:
                 prices = None
         except Exception as exc:  # provider errors must not abort the batch
             prices = None
@@ -87,7 +87,8 @@ def evaluate_due_decisions(
         # Stable recording time makes deterministic event retries byte-identical.
         recorded_at = end.isoformat()
         if prices is None:
-            event_id = f"out:{did}:{decision['window_end']}:unavailable"
+            reason_hash = hashlib.sha256(reason.encode()).hexdigest()[:16]
+            event_id = f"out:{did}:{decision['window_end']}:unavailable:{reason_hash}"
             try:
                 inserted = ledger.append_outcome(
                     event_id=event_id, decision_id=did, recorded_at=recorded_at,
@@ -103,13 +104,13 @@ def evaluate_due_decisions(
                 summary["idempotent"] += 1
             results.append({"decision_id": did, "result": "unavailable", "inserted": inserted})
             continue
-        material = json.dumps([prices.start, prices.end], separators=(",", ":"), sort_keys=False)
+        material = json.dumps([start, end_prices], separators=(",", ":"), sort_keys=False)
         digest = hashlib.sha256(material.encode()).hexdigest()
         try:
             inserted = ledger.append_outcome(
                 event_id=f"out:{did}:{decision['window_end']}:realized:{digest}",
                 decision_id=did, recorded_at=recorded_at,
-                prices_start=prices.start, prices_end=prices.end,
+                prices_start=start, prices_end=end_prices,
                 reason="prices recovered" if correction else "", correction=correction,
             )
         except Exception as exc:

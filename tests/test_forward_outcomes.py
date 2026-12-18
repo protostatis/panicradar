@@ -1,4 +1,5 @@
 from datetime import datetime, timezone
+from types import MappingProxyType
 
 import pytest
 
@@ -63,3 +64,26 @@ def test_provider_exception_and_invalid_prices_are_unavailable(tmp_path):
     bad = WindowPrices({"BTC": 0, "ETH": 1, "USD": 1}, {"BTC": 1, "ETH": 1, "USD": 1})
     evaluate_due_decisions(ledger2, Provider(bad), now)
     assert ledger2.get("decision-1")["status"] == "unavailable"
+
+
+def test_changed_unavailable_reason_appends_correction_event(tmp_path):
+    ledger = setup(tmp_path)
+    now = datetime(2027, 1, 2, tzinfo=timezone.utc)
+    first = evaluate_due_decisions(ledger, Provider(RuntimeError("offline")), now)
+    assert first["results"][0]["result"] == "unavailable"
+    second = evaluate_due_decisions(ledger, Provider(WindowPrices(None, None)), now)
+    assert second["results"][0]["result"] == "unavailable"
+    events = ledger.get("decision-1")["outcomes"]
+    assert [event["status"] for event in events] == ["unavailable", "unavailable"]
+    assert len({event["event_id"] for event in events}) == 2
+
+
+def test_mapping_proxy_prices_are_canonicalized(tmp_path):
+    ledger = setup(tmp_path)
+    now = datetime(2027, 1, 2, tzinfo=timezone.utc)
+    prices = WindowPrices(
+        MappingProxyType({"BTC": 100, "ETH": 200, "USD": 1}),
+        MappingProxyType({"BTC": 110, "ETH": 180, "USD": 1}),
+    )
+    result = evaluate_due_decisions(ledger, Provider(prices), now)
+    assert result["results"][0]["result"] == "realized"
