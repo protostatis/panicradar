@@ -224,7 +224,9 @@ def get_dashboard_summary():
 
         return DashboardSummary(
             timestamp=datetime.now(timezone.utc).isoformat(),
-            as_of=_latest_data_timestamp(sentiment_as_of, market_as_of, price_as_of),
+            as_of=_latest_data_timestamp(
+                sentiment_as_of, market_as_of, price_as_of
+            ),
             sentiment_as_of=sentiment_as_of,
             market_as_of=market_as_of,
             price_as_of=price_as_of,
@@ -393,7 +395,9 @@ def get_bayesian_beliefs():
             published_version = state.get("belief_version")
 
         if published_version == state.get("belief_version"):
-            cursor.execute(f"SELECT source, accuracy, is_contrarian FROM {weight_table}")
+            cursor.execute(
+                f"SELECT source, accuracy, is_contrarian FROM {weight_table}"
+            )
             source_weights = {
                 row["source"]: {
                     "accuracy": row["accuracy"],
@@ -405,7 +409,9 @@ def get_bayesian_beliefs():
             source_weights = {}
 
         # Get per-source crawl counts from sentiment_raw (has source column)
-        cursor.execute("SELECT source, COUNT(*) as count FROM sentiment_raw GROUP BY source")
+        cursor.execute(
+            "SELECT source, COUNT(*) as count FROM sentiment_raw GROUP BY source"
+        )
         source_crawl_counts = {row["source"]: row["count"] for row in cursor.fetchall()}
 
         # Get global total from sentiment_raw
@@ -565,18 +571,8 @@ def get_sources_list():
 
 # Stablecoin symbols excluded from coin pickers
 STABLECOINS = {
-    "USDT",
-    "USDC",
-    "DAI",
-    "BUSD",
-    "FRAX",
-    "TUSD",
-    "USDP",
-    "PYUSD",
-    "FDUSD",
-    "USDe",
-    "crvUSD",
-    "USTC",
+    "USDT", "USDC", "DAI", "BUSD", "FRAX", "TUSD", "USDP",
+    "PYUSD", "FDUSD", "USDe", "crvUSD", "USTC",
 }
 
 
@@ -604,21 +600,21 @@ def get_coins_list():
             ORDER BY pd1.market_cap DESC
             """
         )
-        ranked = [
-            row["coin"] for row in cursor.fetchall() if row["coin"].upper() not in STABLECOINS
-        ]
+        ranked = [row["coin"] for row in cursor.fetchall()
+                  if row["coin"].upper() not in STABLECOINS]
 
         # Supplement from configured list so the frontend always
         # has enough slots even before the collector has run
         min_coins = 6
-        cfg_coins = [
-            c for c in settings.coins_list if c.upper() not in STABLECOINS and c not in ranked
-        ]
+        cfg_coins = [c for c in settings.coins_list
+                     if c.upper() not in STABLECOINS
+                     and c not in ranked]
         coins = ranked + cfg_coins
 
         if not coins:
             # Absolute fallback — no DB data at all
-            coins = [c for c in settings.coins_list if c.upper() not in STABLECOINS]
+            coins = [c for c in settings.coins_list
+                     if c.upper() not in STABLECOINS]
 
         return {"coins": coins[:min_coins], "count": len(coins[:min_coins])}
     finally:
@@ -804,7 +800,9 @@ def get_ops_health():
 
     # --- Price freshness ---
     try:
-        cursor = conn.execute("SELECT MAX(timestamp) as ts FROM price_data WHERE coin = 'BTC'")
+        cursor = conn.execute(
+            "SELECT MAX(timestamp) as ts FROM price_data WHERE coin = 'BTC'"
+        )
         row = cursor.fetchone()
         if row and row["ts"]:
             ts = datetime.fromisoformat(row["ts"])
@@ -813,26 +811,14 @@ def get_ops_health():
                 ts = ts.replace(tzinfo=timezone.utc)
             age = (now - ts).total_seconds()
             if age > 1800:  # 30 min → critical
-                checks["price_freshness"] = {
-                    "status": "critical",
-                    "age_seconds": round(age),
-                    "max_age": 1800,
-                }
+                checks["price_freshness"] = {"status": "critical", "age_seconds": round(age), "max_age": 1800}
                 overall_status = "unhealthy"
             elif age > 600:  # 10 min → warn
-                checks["price_freshness"] = {
-                    "status": "degraded",
-                    "age_seconds": round(age),
-                    "max_age": 600,
-                }
+                checks["price_freshness"] = {"status": "degraded", "age_seconds": round(age), "max_age": 600}
                 if overall_status != "unhealthy":
                     overall_status = "degraded"
             else:
-                checks["price_freshness"] = {
-                    "status": "ok",
-                    "age_seconds": round(age),
-                    "max_age": 600,
-                }
+                checks["price_freshness"] = {"status": "ok", "age_seconds": round(age), "max_age": 600}
         else:
             checks["price_freshness"] = {"status": "critical", "age_seconds": None, "max_age": 600}
             overall_status = "unhealthy"
@@ -846,7 +832,9 @@ def get_ops_health():
 
     # --- Sentiment freshness ---
     try:
-        cursor = conn.execute("SELECT MAX(timestamp) as ts FROM user_sentiment_scores")
+        cursor = conn.execute(
+            "SELECT MAX(timestamp) as ts FROM user_sentiment_scores"
+        )
         row = cursor.fetchone()
         if row and row["ts"]:
             ts = datetime.fromisoformat(row["ts"])
@@ -854,32 +842,16 @@ def get_ops_health():
                 ts = ts.replace(tzinfo=timezone.utc)
             age = (now - ts).total_seconds()
             if age > 21600:  # 6 hr → critical
-                checks["sentiment_freshness"] = {
-                    "status": "critical",
-                    "age_seconds": round(age),
-                    "max_age": 21600,
-                }
+                checks["sentiment_freshness"] = {"status": "critical", "age_seconds": round(age), "max_age": 21600}
                 overall_status = "unhealthy"
             elif age > 3600:  # 1 hr → warn
-                checks["sentiment_freshness"] = {
-                    "status": "degraded",
-                    "age_seconds": round(age),
-                    "max_age": 3600,
-                }
+                checks["sentiment_freshness"] = {"status": "degraded", "age_seconds": round(age), "max_age": 3600}
                 if overall_status != "unhealthy":
                     overall_status = "degraded"
             else:
-                checks["sentiment_freshness"] = {
-                    "status": "ok",
-                    "age_seconds": round(age),
-                    "max_age": 3600,
-                }
+                checks["sentiment_freshness"] = {"status": "ok", "age_seconds": round(age), "max_age": 3600}
         else:
-            checks["sentiment_freshness"] = {
-                "status": "critical",
-                "age_seconds": None,
-                "max_age": 3600,
-            }
+            checks["sentiment_freshness"] = {"status": "critical", "age_seconds": None, "max_age": 3600}
             overall_status = "unhealthy"
     except Exception:
         ops_logger.exception("Sentiment freshness health check failed")
@@ -952,32 +924,16 @@ def get_ops_health():
                     ts = ts.replace(tzinfo=timezone.utc)
                 age = (now - ts).total_seconds()
                 if age > 7200:  # 2 hr → critical
-                    checks["belief_update"] = {
-                        "status": "critical",
-                        "age_seconds": round(age),
-                        "max_age": 7200,
-                    }
+                    checks["belief_update"] = {"status": "critical", "age_seconds": round(age), "max_age": 7200}
                     overall_status = "unhealthy"
                 elif age > 2700:  # 45 min → warn
-                    checks["belief_update"] = {
-                        "status": "degraded",
-                        "age_seconds": round(age),
-                        "max_age": 2700,
-                    }
+                    checks["belief_update"] = {"status": "degraded", "age_seconds": round(age), "max_age": 2700}
                     if overall_status != "unhealthy":
                         overall_status = "degraded"
                 else:
-                    checks["belief_update"] = {
-                        "status": "ok",
-                        "age_seconds": round(age),
-                        "max_age": 2700,
-                    }
+                    checks["belief_update"] = {"status": "ok", "age_seconds": round(age), "max_age": 2700}
             else:
-                checks["belief_update"] = {
-                    "status": "unknown",
-                    "age_seconds": None,
-                    "max_age": 2700,
-                }
+                checks["belief_update"] = {"status": "unknown", "age_seconds": None, "max_age": 2700}
                 if overall_status != "unhealthy":
                     overall_status = "degraded"
         else:
@@ -996,7 +952,8 @@ def get_ops_health():
     try:
         cutoff = (now - timedelta(hours=24)).isoformat()
         cursor = conn.execute(
-            "SELECT COUNT(DISTINCT source) as count FROM sentiment_raw WHERE timestamp >= ?",
+            "SELECT COUNT(DISTINCT source) as count "
+            "FROM sentiment_raw WHERE timestamp >= ?",
             (cutoff,),
         )
         row = cursor.fetchone()
@@ -1022,7 +979,9 @@ def get_ops_health():
         ops_logger.warning(
             "Health check: %s — %s",
             overall_status,
-            {k: v.get("status") for k, v in checks.items()},
+            {
+                k: v.get("status") for k, v in checks.items()
+            },
         )
 
     result = {
