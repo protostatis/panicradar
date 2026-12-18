@@ -11,6 +11,13 @@ panic-rule dashboard at `/portfolio` and a separate research replay at
 `/portfolio/replay`. The replay contains 552 weekly frames from 2016-05-26 through
 2026-12-17. These are historical simulations, not decisions published in real time.
 
+## Implementation status (2026-12-18)
+
+- M1 historical model dashboard: PR #138 (replay-backed artifact and `/portfolio` UI).
+- M2 private weekly inference scaffold: PR #141 (inactive until provider/checkpoint/activation gates are met).
+- M3 recorded diagnostics artifact and panel seam: PR #140 (panel integration pending).
+- M4 immutable forward ledger foundation: PR #139 (no publisher/API/production integration yet).
+
 ## M1 — Drive the dashboard from replay artifacts · Next
 
 - Generate a versioned dashboard artifact from the same [replay payload](../scripts/cpm_replay/out/cpm_replay_data.json)
