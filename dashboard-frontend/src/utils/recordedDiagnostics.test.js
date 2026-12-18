@@ -50,6 +50,7 @@ test('valid recorded diagnostics parse without inventing missing evidence', () =
   assert.equal(parsed.allocation.assets.USD, 0.3725);
   assert.equal(parsed.inputs.status, 'unavailable');
   assert.equal(parsed.seed_disagreement.seed_count, 2);
+  assert.equal(parsed.decision_status, 'recorded replay frame');
 });
 
 test('diagnostics parser rejects malformed or non-finite evidence', () => {

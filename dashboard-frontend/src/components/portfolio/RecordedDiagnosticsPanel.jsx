@@ -35,6 +35,7 @@ export default function RecordedDiagnosticsPanel({ diagnostics }) {
           Historical replay evidence, not a causal attribution, confidence estimate, or live signal.
           {' '}Cutoff: {diagnostics.identity.cutoff}.
         </p>
+        <p className="mt-1 text-xs text-amber-200">{diagnostics.decision_status}</p>
       </div>
 
       <div className="grid gap-4 md:grid-cols-2">
