@@ -28,6 +28,8 @@ LOCK_FILE="${LOCK_FILE:-$RUN_DIR/crawler-reconcile.lock}"
 STATE_FILE="${STATE_FILE:-$LOGS_DIR/.reddit-transport-watchdog.state}"
 CANARY_STATE_FILE="${CANARY_STATE_FILE:-$LOGS_DIR/.reddit-transport-watchdog.canary_failed_at}"
 CANARY_COOLDOWN="${CANARY_COOLDOWN:-1800}"
+CANARY_TIMEOUT="${CANARY_TIMEOUT:-180}"
+EXPECTED_SOCKET_METADATA="${EXPECTED_SOCKET_METADATA:-600:$(id -u):$(id -g)}"
 STATE=""
 LAST_STATE=""
 
@@ -56,15 +58,41 @@ if ! flock -n 9; then
   exit 0
 fi
 
-# Socket and solver liveness (cheap, no Chrome launch).
-if [ ! -S "$SOCKET" ] || \
-   ! curl -fsS --max-time 5 --unix-socket "$SOCKET" \
-     http://localhost/healthz >/dev/null 2>&1; then
+# Socket and solver liveness (cheap, no Chrome launch). Match deploy-time
+# permissions so cron never overrides an intentional security fallback.
+SOCKET_METADATA="$(stat -c '%a:%u:%g' "$SOCKET" 2>/dev/null || true)"
+if [ ! -S "$SOCKET" ]; then
   set_state socket_unavailable
   exit 0
 fi
+if [ "$SOCKET_METADATA" != "$EXPECTED_SOCKET_METADATA" ]; then
+  set_state unsafe_socket_metadata
+  exit 0
+fi
+if ! curl -fsS --max-time 5 --unix-socket "$SOCKET" \
+    http://localhost/healthz >/dev/null 2>&1; then
+  set_state socket_unhealthy
+  exit 0
+fi
 
-if [ -z "${CONTAINER:-}" ] || ! docker inspect "$CONTAINER" >/dev/null 2>&1; then
+PREVIOUS="${CONTAINER}-watchdog-previous"
+if docker inspect "$PREVIOUS" >/dev/null 2>&1; then
+  if ! docker inspect "$CONTAINER" >/dev/null 2>&1; then
+    # A prior cutover was interrupted after renaming the original container.
+    if docker rename "$PREVIOUS" "$CONTAINER" >/dev/null 2>&1; then
+      docker start "$CONTAINER" >/dev/null 2>&1 || true
+      set_state restored_interrupted_cutover
+    else
+      set_state restore_interrupted_failed
+    fi
+    exit 0
+  fi
+  # Do not delete an unexplained recovery container; surface it instead.
+  set_state stale_previous_container
+  exit 1
+fi
+
+if ! docker inspect "$CONTAINER" >/dev/null 2>&1; then
   set_state crawler_missing
   exit 0
 fi
@@ -84,7 +112,7 @@ CRAWLER_MOUNTS="$(
 if [ "$CRAWLER_MODE" = "unbrowser" ] && \
    [ "$CRAWLER_SOCKET" = "$CONTAINER_SOCKET" ] && \
    printf '%s\n' "$CRAWLER_MOUNTS" | grep -Fxq "$SOCKET_DIR=>$CONTAINER_SOCKET_DIR"; then
-  set_state healthy
+  set_state configured_unbrowser
   exit 0
 fi
 
@@ -119,8 +147,11 @@ if [ "${#CRAWLER_CMD[@]}" -eq 0 ]; then
 fi
 
 # Prove the solver can actually serve Reddit before stopping the live crawler.
+CANARY_NAME="${CONTAINER}-canary"
+docker rm -f "$CANARY_NAME" >/dev/null 2>&1 || true
 CANARY_OUT="$(
-  docker run --rm \
+  timeout "$CANARY_TIMEOUT" docker run --rm \
+    --name "$CANARY_NAME" \
     --network "$NETWORK" \
     --env-file "$ENV_FILE" \
     -v "$SOCKET_DIR:$CONTAINER_SOCKET_DIR:ro" \
@@ -164,6 +195,7 @@ asyncio.run(main())
 )" || CANARY_STATUS=$?
 CANARY_STATUS="${CANARY_STATUS:-0}"
 if [ "$CANARY_STATUS" -ne 0 ]; then
+  docker rm -f "$CANARY_NAME" >/dev/null 2>&1 || true
   printf '%s\n' "$NOW" > "$CANARY_STATE_FILE"
   set_state canary_failed
   # Show only the last lines, and never cookie values (the canary does not print them).
@@ -172,23 +204,37 @@ if [ "$CANARY_STATUS" -ne 0 ]; then
 fi
 rm -f "$CANARY_STATE_FILE"
 
-PREVIOUS="${CONTAINER}-watchdog-previous"
-docker rm -f "$PREVIOUS" >/dev/null 2>&1 || true
-
 ROLLBACK_ARMED=0
+ROLLBACK_RUNNING=0
 rollback() {
-  ROLLBACK_ARMED=0
+  if [ "$ROLLBACK_RUNNING" -eq 1 ]; then
+    return 0
+  fi
+  ROLLBACK_RUNNING=1
   log "reconcile_rollback"
+  local restored=1
   # If the original was renamed, remove any replacement and restore it. If the
   # rename never completed, the original is still named $CONTAINER (stopped).
   if docker inspect "$PREVIOUS" >/dev/null 2>&1; then
-    docker rm -f "$CONTAINER" >/dev/null 2>&1 || true
-    docker rename "$PREVIOUS" "$CONTAINER" >/dev/null 2>&1 || true
+    docker rm -f "$CONTAINER" >/dev/null 2>&1 || restored=0
+    docker rename "$PREVIOUS" "$CONTAINER" >/dev/null 2>&1 || restored=0
   fi
   if docker inspect "$CONTAINER" >/dev/null 2>&1; then
-    docker start "$CONTAINER" >/dev/null 2>&1 || true
+    docker start "$CONTAINER" >/dev/null 2>&1 || restored=0
+    if [ "$(docker inspect --format '{{.State.Running}}' "$CONTAINER" 2>/dev/null || echo false)" != "true" ]; then
+      restored=0
+    fi
+  else
+    restored=0
   fi
-  set_state rollback
+  ROLLBACK_ARMED=0
+  ROLLBACK_RUNNING=0
+  if [ "$restored" -eq 1 ]; then
+    set_state rollback
+  else
+    log "rollback_failed"
+    set_state rollback_failed
+  fi
 }
 
 restore_on_exit() {

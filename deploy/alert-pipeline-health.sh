@@ -10,6 +10,7 @@ set -euo pipefail
 
 API_URL="${API_URL:-http://localhost:8000/api/ops/health}"
 STATE_FILE="${STATE_FILE:-/opt/crypto-sentiment/logs/.pipeline_health_state}"
+LOCK_FILE="${LOCK_FILE:-$STATE_FILE.lock}"
 AWS_REGION="${AWS_REGION:-us-east-1}"
 ALERT_EMAIL_TO="${ALERT_EMAIL_TO:-}"
 ALERT_EMAIL_FROM="${ALERT_EMAIL_FROM:-}"
@@ -20,6 +21,12 @@ log() {
 }
 
 mkdir -p "$(dirname "$STATE_FILE")"
+if command -v flock >/dev/null 2>&1; then
+  exec 9>"$LOCK_FILE"
+  if ! flock -n 9; then
+    exit 0
+  fi
+fi
 BODY_FILE="$(mktemp)"
 EMAIL_JSON="$(mktemp)"
 trap 'rm -f "$BODY_FILE" "$EMAIL_JSON"' EXIT
@@ -37,22 +44,29 @@ path, http_code = sys.argv[1], sys.argv[2]
 try:
     with open(path, encoding="utf-8") as handle:
         data = json.load(handle)
+    if not isinstance(data, dict):
+        raise ValueError("health response is not an object")
+    payload = data.get("detail") if isinstance(data.get("detail"), dict) else data
+    if not isinstance(payload, dict):
+        raise ValueError("health detail is not an object")
+    status = str(payload.get("status") or "unknown")
+    checks = payload.get("checks")
+    if not isinstance(checks, dict):
+        checks = {}
+    bad = []
+    for name, check in sorted(checks.items()):
+        check_status = check.get("status") if isinstance(check, dict) else check
+        if check_status not in ("ok", None):
+            bad.append(f"{name}={check_status}")
+    reason = ", ".join(bad) or f"http={http_code} status={status}"
 except Exception:
     print("unhealthy")
     print("invalid health response (HTTP %s)" % http_code)
     sys.exit(0)
 
-payload = data.get("detail") if isinstance(data.get("detail"), dict) else data
-status = str(payload.get("status") or "unknown")
-checks = payload.get("checks") or {}
-bad = []
-for name, check in sorted(checks.items()):
-    check_status = check.get("status") if isinstance(check, dict) else check
-    if check_status not in ("ok", None):
-        bad.append(f"{name}={check_status}")
-reason = ", ".join(bad) or f"http={http_code} status={status}"
 if http_code == "200" and status == "healthy":
     print("healthy")
+    print("")
 else:
     print("unhealthy")
     print(reason)
@@ -88,8 +102,9 @@ write_state() {
 
 if [ "$SHOULD_NOTIFY" -eq 1 ]; then
   if [ -z "$ALERT_EMAIL_TO" ] || [ -z "$ALERT_EMAIL_FROM" ]; then
+    # Do not advance notification state on a configuration failure: once the
+    # addresses are fixed, the pending transition must still be delivered.
     log "health=$STATE ($DETAIL); ALERT_EMAIL_TO/FROM not configured"
-    write_state "$STATE" "$NOW"
     exit 0
   fi
   if [ "$STATE" = "healthy" ]; then
@@ -125,7 +140,7 @@ PY
     log "FAILED to send $STATE alert; will retry (detail: $DETAIL)"
     exit 1
   fi
-elif [ "$STATE" != "$PREV_STATE" ]; then
-  # Initial healthy observation or a state change that needs no email.
+elif [ "$STATE" != "$PREV_STATE" ] && [ "$STATE" = "healthy" ]; then
+  # Initial healthy observation (or recovery handled above) needs no email.
   write_state "$STATE" "$NOW"
 fi
