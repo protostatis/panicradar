@@ -9,6 +9,48 @@ const customPosts = {
 };
 
 const posts = {
+  'introducing-model-portfolio': {
+    title: 'Introducing PanicRadar’s Model Portfolio',
+    date: '2026-12-18',
+    category: 'Announcement',
+    cta: {
+      title: 'Try it with a week you remember',
+      description: 'Pick a date in the replay. Before you step forward, check how much each model would have held in cash.',
+      primary: { to: '/portfolio', label: 'Open Model Portfolio' },
+      secondary: { to: '/portfolio/replay', label: 'Explore the replay' },
+    },
+    content: `
+Pause the [Adaptive Core replay](/portfolio/replay?policy=ai) on June 16, 2022. Crypto prices had just plunged, and the model’s target for cash was **57.9%**. Did it see the sell-off coming?
+
+**Step back one week.**
+
+On June 9, Adaptive Core’s cash target was **40.1%**. That’s the figure that mattered during the slide. The jump to 57.9% applied to the *following* week, ending June 23. It couldn’t have cushioned the losses already on the screen.
+
+That one click is why we built [Model Portfolio](/portfolio). You can see what a model would have held going into a week, what it changed afterward, and how it fared against a simple alternative.
+
+## What if we’d just stuck to the same mix?
+
+In [our July audit](/blog/measuring-ourselves), we promised to put baselines before models. Here’s ours: every week, reset the portfolio to **60% bitcoin (BTC), 30% ether (ETH), and 10% cash (USD)**. We call it Fixed Mix 60/30/10.
+
+Switch from **Adaptive Core** to the experimental **Macro Allocator** and look at June 16 again. Its cash target was **33.3%**, nearly 25 percentage points below Adaptive Core’s. Which of the three portfolios gained the most over the next seven days? **Fixed Mix.**
+
+All 552 weekly snapshots, from May 26, 2016 through December 17, 2026, are **historical simulations**. We didn’t publish those decisions at the time. The comparison also uses different trading costs: Macro Allocator (\`ppo_macro_wf_early\`) deducts 0.1% of the total value bought and sold during active weeks. Adaptive Core and Fixed Mix omit trading costs.
+
+## The week we can’t replay yet
+
+The feature we’re most excited to show you is a week with **no result yet**.
+
+We’re building a weekly paper portfolio. We’ll test scheduled runs privately first and publish a new allocation only when the data passes our checks. If a feed arrives late, we’ll flag the last verified allocation as stale and keep its original date visible.
+
+When a cash target jumps, what did the model know? We want you to be able to pick a week and see which inputs were available at the cutoff. For the latest replay date, you can already see how far apart eight runs of the same model landed. That spread measures disagreement, not the odds of making money.
+
+Then we plan to publish each allocation, model version, benchmark, and cost rule **before the week starts**. Come back seven days later and you’ll see the outcome alongside the original decision, even if we’ve since changed the model.
+
+That paper track record will start at **week one, not week 553**.
+
+*Model Portfolio is research, not a live trading signal or investment advice. It doesn’t connect to a wallet or place orders.*
+    `,
+  },
   'measuring-ourselves': {
     title: 'The Day We Realized Our Sentiment Engine Was Measuring Itself',
     date: '2026-07-23',
@@ -560,6 +602,12 @@ const BlogPost = () => {
   // Estimate reading time from word count
   const wordCount = post.content.trim().split(/\s+/).length;
   const readingTime = Math.max(1, Math.round(wordCount / 230));
+  const cta = post.cta ?? {
+    title: 'See the current data—and its limits.',
+    description: 'Explore live crowd readings with timestamps, inputs, and sample counts.',
+    primary: { to: '/dashboard', label: 'Open live dashboard' },
+    secondary: { to: '/learn', label: 'Read the guides' },
+  };
 
   return (
     <div className="mx-auto max-w-3xl">
@@ -582,7 +630,7 @@ const BlogPost = () => {
           {post.title}
         </h1>
 
-        {slug !== 'measuring-ourselves' && (
+        {post.date < posts['measuring-ourselves'].date && (
           <aside className="mb-8 rounded-2xl border border-amber-400/25 bg-amber-400/[0.05] p-4 text-sm leading-relaxed text-slate-300">
             <strong className="font-semibold text-amber-300">Historical research note:</strong> this post predates our July 2026 pipeline audit. Some early framing about predictive accuracy changed in response to that review.{' '}
             <Link to="/blog/measuring-ourselves" className="text-cyan-300 underline decoration-cyan-400/40 underline-offset-2 hover:text-cyan-200">
@@ -620,17 +668,17 @@ const BlogPost = () => {
         <div className="mt-10 border-t border-slate-800 pt-8">
           <div className="radar-card p-6 text-center">
             <p className="font-display text-xl font-semibold text-slate-100">
-              See the current data—and its limits.
+              {cta.title}
             </p>
             <p className="mt-1.5 text-sm text-slate-400">
-              Explore live crowd readings with timestamps, inputs, and sample counts.
+              {cta.description}
             </p>
             <div className="mt-4 flex flex-wrap items-center justify-center gap-3">
-              <Link to="/dashboard" className="radar-button-primary px-5 py-2.5 text-sm">
-                Open live dashboard
+              <Link reloadDocument to={cta.primary.to} className="radar-button-primary px-5 py-2.5 text-sm">
+                {cta.primary.label}
               </Link>
-              <Link to="/learn" className="radar-button-ghost px-5 py-2.5 text-sm">
-                Read the guides
+              <Link reloadDocument to={cta.secondary.to} className="radar-button-ghost px-5 py-2.5 text-sm">
+                {cta.secondary.label}
               </Link>
             </div>
           </div>

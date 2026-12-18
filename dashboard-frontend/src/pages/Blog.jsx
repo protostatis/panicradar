@@ -4,6 +4,14 @@ import { trackEvent, GA_EVENTS } from '../utils/analytics';
 
 const blogPosts = [
   {
+    slug: 'introducing-model-portfolio',
+    title: 'Introducing PanicRadar’s Model Portfolio',
+    date: '2026-12-18',
+    excerpt: 'In our June 2022 replay, one model raised its cash target to 57.9%. Did it get there before the sell-off? Step back one week, then take a first look at the weekly paper portfolio we’re building.',
+    category: 'Announcement',
+    readingTime: '2 min',
+  },
+  {
     slug: 'measuring-ourselves',
     title: 'The Day We Realized Our Sentiment Engine Was Measuring Itself',
     date: '2026-07-23',
@@ -95,6 +103,7 @@ const Blog = () => {
           {announcements.map((post) => (
             <article key={post.slug}>
               <Link
+                reloadDocument
                 to={`/blog/${post.slug}`}
                 onClick={() => trackEvent(GA_EVENTS.BLOG_ARTICLE_CLICK, { label: post.slug, title: post.title })}
                 className="radar-panel flex flex-col gap-3 p-5 transition-all hover:border-cyan-400/40 sm:flex-row sm:items-center sm:justify-between sm:p-6"

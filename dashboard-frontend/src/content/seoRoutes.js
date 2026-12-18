@@ -122,7 +122,18 @@ export const seoRoutes = [
     ogTitle: 'Crypto sentiment research log | PanicRadar',
     changefreq: 'weekly',
     priority: '0.8',
-    lastmod: '2026-07-23',
+    lastmod: '2026-12-18',
+  },
+  {
+    path: '/blog/introducing-model-portfolio',
+    title: 'Introducing PanicRadar’s Model Portfolio',
+    description:
+      'Replay weekly BTC, ETH, and USD allocations from two models, then see how PanicRadar plans to publish paper portfolios before the results are known.',
+    ogTitle: 'Introducing PanicRadar’s Model Portfolio',
+    type: 'article',
+    changefreq: 'monthly',
+    priority: '0.8',
+    lastmod: '2026-12-18',
   },
   {
     path: '/blog/measuring-ourselves',
