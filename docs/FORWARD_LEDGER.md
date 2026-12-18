@@ -1,0 +1,60 @@
+# Forward paper ledger (M4 foundation)
+
+`crypto_sentiment_crawler.forward_ledger.ForwardLedger` stores only decisions
+explicitly published by a future approved publisher. It does not import replay
+frames or initialize a series from historical data. Therefore an empty database
+means **no published forward decisions**, not zero performance. The series begins
+with the first eligible real publication.
+
+## Rules and calculations
+
+The SQLite schema is created idempotently by the module and is separate from the
+crawler's sentiment migrations. `published_decisions.decision_id` is unique. An
+identical retry is a no-op; reuse with any different immutable field is rejected.
+Published rows are never updated. Outcome events are append-only; a later correction
+requires a new event ID and is retained alongside the earlier evaluation.
+
+Timestamps must be timezone-aware and are normalized to UTC. Publisher must set
+`window_start >= published_at`, `input_cutoff <= published_at`, and start < end.
+Weights and benchmark vectors are ordered BTC, ETH, USD, nonnegative and sum to one.
+The return window convention is an explicit half-open interval `[window_start,
+window_end)` provided by the publisher; the weekly UTC cutover is not yet wired to
+an operational publisher. For price endpoints, asset simple return is `end/start-1`.
+Portfolio gross return is target-weighted asset return. Turnover is L1 distance
+from the explicitly recorded pre-decision holdings (avoids assuming target weights
+are prior weights). Cost is `cost_bps/10000 * L1 turnover`, deducted from gross.
+Benchmark return is target-weighted and uncosted; no model costs are charged to it.
+Missing prices append an `unavailable` event, never a zero return. This API expects
+caller-authorized window endpoint prices; it does not fetch or certify price data.
+
+## Offline use
+
+```python
+from crypto_sentiment_crawler.forward_ledger import ForwardLedger
+ledger = ForwardLedger("forward-paper.sqlite")
+# Call publish(...) only after an eligible decision is actually published.
+# append_outcome(...) only after window_end; correction=True appends a correction.
+```
+
+Tests use temporary/in-memory SQLite only. No production database was modified.
+SQLite uniqueness and write transactions cover concurrent retries on a shared file;
+WAL and a busy timeout are enabled. The service currently uses SQLite through its
+own async storage conventions, but this ledger is synchronous and not hooked into
+service startup or migrations to avoid an unreviewed deployment schema change.
+
+## Integration contract / outstanding
+
+* M2 publisher must supply stable decision ID (idempotent for same model/cutoff),
+  exact model+run version, immutable input cutoff/identity, publication time, weights,
+  comparator weights, cost rule, prior holdings, and explicit next-window UTC bounds.
+  Publish transaction must complete before `window_start`; revisions must use a new
+  decision ID only for a distinct publication, never mutate prior record.
+* Outcome job supplies validated, point-in-time endpoint prices and event ID after
+  close. Corrections append and explain their reason. Price source/data identity
+  should be included in a future outcome schema extension before operational use.
+* M1/M3 read `get(decision_id)` or query views from this ledger, label source as
+  forward paper, preserve `pending`/`unavailable`, and never merge with replay.
+* No live model publisher, authorized data provider, weekly scheduling, API/UI
+  integration, production migration, or real forward publication exists yet. This
+  is a foundational persistence/domain implementation, **not operational M4
+  completion**. No schedule was enabled and no production records were written.

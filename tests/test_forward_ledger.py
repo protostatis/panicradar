@@ -1,0 +1,106 @@
+from concurrent.futures import ThreadPoolExecutor
+
+import pytest
+
+from crypto_sentiment_crawler.forward_ledger import ForwardLedger, LedgerError
+
+
+def fixture(path=":memory:"):
+    ledger = ForwardLedger(path)
+    args = dict(
+        decision_id="decision-1",
+        published_at="2026-12-24T00:00:00Z",
+        model_version="model@abc",
+        run_id="run-1",
+        weights={"BTC": 0.5, "ETH": 0.3, "USD": 0.2},
+        benchmark={"BTC": 0.6, "ETH": 0.3, "USD": 0.1},
+        cost_bps=10,
+        cost_rule="10bps-per-unit-L1",
+        input_cutoff="2026-12-23T23:00:00Z",
+        input_identity="sha256:input",
+        window_start="2026-12-25T00:00:00Z",
+        window_end="2027-01-01T00:00:00Z",
+        previous_weights={"BTC": 0.4, "ETH": 0.3, "USD": 0.3},
+    )
+    return ledger, args
+
+
+def test_idempotent_and_immutable_and_pending():
+    db, args = fixture()
+    assert db.publish(**args)
+    assert not db.publish(**args)
+    assert db.get("decision-1")["status"] == "pending"
+    with pytest.raises(LedgerError):
+        db.publish(**{**args, "weights": {"BTC": 0.2, "ETH": 0.3, "USD": 0.5}})
+
+
+def test_outcome_and_correction_are_events():
+    db, args = fixture()
+    db.publish(**args)
+    start = {"BTC": 100, "ETH": 200, "USD": 1}
+    end = {"BTC": 110, "ETH": 180, "USD": 1}
+    assert db.append_outcome(
+        event_id="missing",
+        decision_id="decision-1",
+        recorded_at="2027-01-01T00:00:00Z",
+        prices_start=None,
+        prices_end=None,
+        reason="provider gap",
+    )
+    assert db.get("decision-1")["status"] == "unavailable"
+    with pytest.raises(LedgerError):
+        db.append_outcome(
+            event_id="early",
+            decision_id="decision-1",
+            recorded_at="2026-12-31T23:59:00Z",
+            prices_start=start,
+            prices_end=end,
+        )
+    assert db.append_outcome(
+        event_id="corrected",
+        decision_id="decision-1",
+        recorded_at="2027-01-02T00:00:00Z",
+        prices_start=start,
+        prices_end=end,
+        correction=True,
+        reason="prices recovered",
+    )
+    outcome = db.get("decision-1")["current_outcome"]
+    assert outcome["portfolio_gross"] == pytest.approx(0.5 * 0.1 + 0.3 * -0.1)
+    assert outcome["turnover_l1"] == pytest.approx(0.2)
+    assert outcome["cost_return"] == pytest.approx(0.0002)
+    assert outcome["portfolio_net"] == pytest.approx(0.0198)
+    assert outcome["benchmark_return"] == pytest.approx(0.03)
+    assert len(db.get("decision-1")["outcomes"]) == 2
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"weights": {"BTC": -1, "ETH": 1, "USD": 1}},
+        {"weights": {"BTC": float("nan"), "ETH": 0, "USD": 0}},
+        {"published_at": "2026-12-26T00:00:00Z"},
+        {"model_version": ""},
+    ],
+)
+def test_rejects_invalid_publication(change):
+    db, args = fixture()
+    with pytest.raises(LedgerError):
+        db.publish(**{**args, **change})
+
+
+def test_concurrent_same_publish(tmp_path):
+    path = str(tmp_path / "ledger.sqlite")
+    _, args = fixture(path)
+    ForwardLedger(path).close()
+
+    def insert(_):
+        db = ForwardLedger(path)
+        try:
+            return db.publish(**args)
+        finally:
+            db.close()
+
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        results = list(pool.map(insert, range(6)))
+    assert sum(results) == 1
