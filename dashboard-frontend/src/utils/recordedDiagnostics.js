@@ -65,6 +65,63 @@ const parseSeedDisagreement = (section) => {
   return { ...section, missing_seed_ids: missing, per_asset: perAsset };
 };
 
+
+const parseCompactSeedDisagreement = (section) => {
+  if (!validStatus(section)) return null;
+  if (section.status === 'unavailable') return section;
+  if (!isObject(section.per_asset)) return null;
+  if (!Number.isInteger(section.seed_count) || section.seed_count < 1) return null;
+  const missing = section.missing_seed_ids ?? [];
+  if (!isStringArray(missing)) return null;
+  const perAsset = {};
+  for (const asset of DIAGNOSTIC_ASSETS) {
+    const entry = section.per_asset[asset];
+    if (!isObject(entry)) return null;
+    for (const key of ['min', 'max', 'range', 'mean']) {
+      if (!isWeight(entry[key])) return null;
+    }
+    if (entry.min > entry.max || entry.range < -1e-9 || Math.abs(entry.range - (entry.max - entry.min)) > 1e-6) return null;
+    if (entry.mean < entry.min - 1e-6 || entry.mean > entry.max + 1e-6) return null;
+    perAsset[asset] = { min: entry.min, max: entry.max, range: entry.range, mean: entry.mean };
+  }
+  return { ...section, missing_seed_ids: missing, per_asset: perAsset };
+};
+
+const parseHistoryEntry = (entry) => {
+  if (!isObject(entry) || !isDate(entry.date) || !isString(entry.decision_status)) return null;
+  const allocation = parseAssetValues(entry.allocation, isWeight);
+  if (!allocation) return null;
+  if (
+    allocation.status !== 'unavailable' &&
+    Math.abs(DIAGNOSTIC_ASSETS.reduce((sum, asset) => sum + allocation.assets[asset], 0) - 1) > 0.01
+  ) {
+    return null;
+  }
+  const delta = parseAssetValues(entry.delta, (value) => isFiniteNumber(value) && Math.abs(value) <= 1);
+  if (!delta) return null;
+  const seeds = parseCompactSeedDisagreement(entry.seed_disagreement);
+  if (!seeds) return null;
+  return {
+    date: entry.date,
+    decision_status: entry.decision_status,
+    allocation,
+    delta,
+    seed_disagreement: seeds,
+  };
+};
+
+const parseHistory = (history) => {
+  if (!Array.isArray(history) || history.length < 1) return null;
+  const clean = [];
+  for (const entry of history) {
+    const parsed = parseHistoryEntry(entry);
+    if (!parsed) return null;
+    if (clean.length && parsed.date <= clean[clean.length - 1].date) return null;
+    clean.push(parsed);
+  }
+  return clean;
+};
+
 export const parseRecordedDiagnostics = (raw) => {
   if (!isObject(raw) || raw.schema !== DIAGNOSTICS_SCHEMA) return null;
   if (!isObject(raw.identity) || !isDate(raw.identity.decision_date)) return null;
@@ -137,9 +194,47 @@ export const parseDiagnosticsBundle = (raw) => {
     ) {
       return null;
     }
-    models[slot] = parsed;
+    let history = null;
+    if (raw.models[slot].history !== undefined) {
+      history = parseHistory(raw.models[slot].history);
+      if (!history || history[history.length - 1].date !== raw.as_of) return null;
+    }
+    models[slot] = { ...parsed, history };
   }
   return { ...raw, models };
+};
+
+export const resolveRecordedDiagnostics = (bundle, modelId, decisionDate) => {
+  if (!isObject(bundle?.models) || !hasOwn(bundle.models, modelId)) return null;
+  const model = bundle.models[modelId];
+  if (!Array.isArray(model.history) || !isDate(decisionDate)) return null;
+  const entry = model.history.find((item) => item.date === decisionDate);
+  if (!entry) return null;
+  const allocation = entry.allocation;
+  const delta =
+    entry.delta.status === 'unavailable'
+      ? entry.delta
+      : {
+          ...entry.delta,
+          definition: 'target weight at this frame minus prior frame; not a causal explanation',
+        };
+  const seeds =
+    entry.seed_disagreement.status === 'unavailable'
+      ? entry.seed_disagreement
+      : {
+          ...entry.seed_disagreement,
+          seed_ids: [],
+          definition:
+            'dispersion of recorded seed target weights; not uncertainty or return confidence',
+        };
+  return {
+    ...model,
+    identity: { ...model.identity, decision_date: decisionDate },
+    decision_status: entry.decision_status,
+    allocation,
+    delta_from_prior_frame: delta,
+    seed_disagreement: seeds,
+  };
 };
 
 export const diagnosticsForModel = (bundle, modelId, decisionDate) => {

@@ -15,7 +15,7 @@ import { Kicker, Panel, SectionHeader, ToneBadge } from '../components/ui';
 import RecordedDiagnosticsPanel from '../components/portfolio/RecordedDiagnosticsPanel';
 import ForwardPaperSection from '../components/portfolio/ForwardPaperSection';
 import useSEO from '../hooks/useSEO';
-import { diagnosticsForModel, parseDiagnosticsBundle } from '../utils/recordedDiagnostics';
+import { parseDiagnosticsBundle, resolveRecordedDiagnostics } from '../utils/recordedDiagnostics';
 import {
   buildComparisonSeries,
   computeSeriesStats,
@@ -120,10 +120,14 @@ const MetricGrid = ({ metrics, benchmarkMetrics, activeOnly }) => {
   );
 };
 
-const AllocationPanel = ({ model }) => {
+const AllocationPanel = ({ model, selectedDate }) => {
   const frames = model.frames;
-  const latest = frames.at(-1);
-  const prior = frames.at(-2);
+  const index = Math.max(
+    0,
+    frames.findIndex((frame) => frame.date === selectedDate),
+  );
+  const latest = frames[index] || frames.at(-1);
+  const prior = index > 0 ? frames[index - 1] : null;
   const weights = latest.weights;
   const deltas = prior ? weights.map((weight, index) => weight - prior.weights[index]) : null;
   const color = MODEL_COLORS[model.id] || '#22d3ee';
@@ -499,8 +503,11 @@ const AllocationHistorySection = ({ model }) => {
   );
 };
 
-const ChangesSection = ({ model }) => {
-  const changes = frameChanges(model.frames, 6).map((change) => {
+const ChangesSection = ({ model, selectedDate }) => {
+  const frames = selectedDate
+    ? model.frames.filter((frame) => frame.date <= selectedDate)
+    : model.frames;
+  const changes = frameChanges(frames, 6).map((change) => {
     const moves = change.deltas
       .map((delta, index) => ({ asset: MODEL_ASSETS[index], delta }))
       .filter(({ delta }) => Math.abs(delta) >= 0.0005)
@@ -518,8 +525,9 @@ const ChangesSection = ({ model }) => {
           Last recorded allocation changes
         </h2>
         <p className="mt-1 max-w-3xl text-sm leading-relaxed text-slate-400">
-          Observed target-weight changes between consecutive replay frames. The artifact does not
-          record model rationale or feature attribution, so none is invented here.
+          Observed target-weight changes between consecutive replay frames up to the selected
+          frame. The artifact does not record model rationale or feature attribution, so none is
+          invented here.
         </p>
       </div>
       <Panel pad="md">
@@ -632,6 +640,7 @@ export default function ModelPortfolio() {
   const [diagnosticsBundle, setDiagnosticsBundle] = useState(null);
   const [modelId, setModelId] = useState('macro_allocator');
   const [windowKey, setWindowKey] = useState('full');
+  const [selectedDate, setSelectedDate] = useState(null);
 
   useEffect(() => {
     let active = true;
@@ -689,7 +698,13 @@ export default function ModelPortfolio() {
   const chooseModel = (nextId) => {
     setModelId(nextId);
     setWindowKey('full');
+    setSelectedDate(null);
   };
+  const latestDate = selectedModel?.frames?.at(-1)?.date || null;
+  const activeDate =
+    selectedDate && selectedModel?.frames?.some((frame) => frame.date === selectedDate)
+      ? selectedDate
+      : latestDate;
 
   return (
     <div className="space-y-8 sm:space-y-10">
@@ -778,6 +793,27 @@ export default function ModelPortfolio() {
                 <span>
                   Coverage through <span className="radar-tabular text-slate-200">{catalog.as_of}</span>
                 </span>
+                {selectedModel && (
+                  <label className="inline-flex items-center gap-2 text-xs text-slate-400">
+                    <span>Historical frame</span>
+                    <select
+                      id="portfolio-frame"
+                      value={activeDate || ''}
+                      onChange={(event) => setSelectedDate(event.target.value)}
+                      className="rounded border border-slate-700 bg-slate-900 p-2 text-xs text-slate-100"
+                    >
+                      {selectedModel.frames
+                        .slice()
+                        .reverse()
+                        .map((frame) => (
+                          <option key={frame.date} value={frame.date}>
+                            {frame.date}
+                            {frame.date === latestDate ? ' · latest' : ''}
+                          </option>
+                        ))}
+                    </select>
+                  </label>
+                )}
                 <Link
                   className="text-cyan-300 underline"
                   to={`/portfolio/replay?policy=${modelId === 'macro_allocator' ? 'ch' : 'ai'}`}
@@ -801,12 +837,14 @@ export default function ModelPortfolio() {
             ) : (
               <>
                 <div className="grid gap-4 xl:grid-cols-[1.35fr_1fr]">
-                  <AllocationPanel model={selectedModel} />
+                  <AllocationPanel model={selectedModel} selectedDate={activeDate} />
                   <Panel pad="lg" className="flex min-w-0 flex-col justify-between">
                     <div>
-                      <Kicker tick>Latest recorded frame</Kicker>
+                      <Kicker tick>
+                        {activeDate === latestDate ? 'Latest recorded frame' : 'Selected historical frame'}
+                      </Kicker>
                       <p className="font-display mt-2 text-2xl font-semibold tracking-tight text-slate-50">
-                        {selectedModel.frames.at(-1).date}
+                        {activeDate}
                       </p>
                       <p className="mt-1 text-sm text-slate-400">
                         {selectedModel.label} · {selectedModel.status_label}
@@ -846,14 +884,13 @@ export default function ModelPortfolio() {
                   onWindowChange={setWindowKey}
                 />
                 <AllocationHistorySection model={selectedModel} />
-                <ChangesSection model={selectedModel} />
+                <ChangesSection model={selectedModel} selectedDate={activeDate} />
                 <RecordedDiagnosticsPanel
                   diagnostics={(() => {
-                    const latestDate = selectedModel.frames.at(-1).date;
-                    const candidate = diagnosticsForModel(
+                    const candidate = resolveRecordedDiagnostics(
                       diagnosticsBundle,
                       selectedModel.id,
-                      latestDate,
+                      activeDate,
                     );
                     return candidate && candidate.provenance.source === selectedModel.source
                       ? candidate

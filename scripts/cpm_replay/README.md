@@ -112,8 +112,9 @@ Outputs:
   Adaptive Core, and Fixed Mix comparison). It can be regenerated from the
   committed replay JSON alone, without provider datasets or model installs.
 - `dashboard-frontend/public/replay/portfolio_diagnostics.json` — latest-date
-  recorded diagnostics bundle (allocation deltas, seed disagreement, explicit
-  unavailable reasons) consumed by the `/portfolio` diagnostics panel:
+  recorded diagnostics plus compact per-date history (allocation deltas, seed
+  disagreement, warmup status, explicit unavailable reasons) consumed by the
+  `/portfolio` diagnostics panel and historical frame selector:
 
 ```bash
 python3 scripts/cpm_replay/build_portfolio_models.py

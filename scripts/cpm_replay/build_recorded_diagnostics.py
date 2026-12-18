@@ -7,6 +7,7 @@ import argparse
 import hashlib
 import json
 import math
+from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -22,6 +23,10 @@ MODELS = {
     ),
 }
 ASSETS = ("BTC", "ETH", "USD")
+
+
+def _round6(value):
+    return float(Decimal(str(value)).quantize(Decimal("0.000001"), rounding=ROUND_HALF_UP))
 
 
 def unavailable(reason):
@@ -64,13 +69,16 @@ def _relative_source(source: Path) -> str:
         return str(source)
 
 
-def build(source: Path, model: str, date: str):
+def build(source: Path, model: str, date: str, *, _data=None, _sha256=None):
     if model not in MODELS:
         raise ValueError(f"unsupported model: {model}")
     if not isinstance(date, str) or not date:
         raise ValueError("decision date is required")
-    with source.open(encoding="utf-8") as handle:
-        data = json.load(handle)
+    if _data is None:
+        with source.open(encoding="utf-8") as handle:
+            data = json.load(handle)
+    else:
+        data = _data
     meta, frames = _validate_source(data, model)
     indices = [
         index
@@ -93,7 +101,7 @@ def build(source: Path, model: str, date: str):
         {
             "status": "recorded",
             "assets": {
-                asset: round(current - previous, 6)
+                asset: _round6(Decimal(str(current)) - Decimal(str(previous)))
                 for asset, current, previous in zip(ASSETS, target_weights, prior_weights)
             },
             "definition": "target weight at this frame minus prior frame; not a causal explanation",
@@ -130,10 +138,15 @@ def build(source: Path, model: str, date: str):
             "missing_seed_ids": missing_ids,
             "per_asset": {
                 asset: {
-                    "min": round(min(values), 6),
-                    "max": round(max(values), 6),
-                    "range": round(max(values) - min(values), 6),
-                    "mean": round(sum(values) / len(values), 6),
+                    "min": _round6(min(values)),
+                    "max": _round6(max(values)),
+                    "range": _round6(
+                        Decimal(str(max(values))) - Decimal(str(min(values)))
+                    ),
+                    "mean": _round6(
+                        sum((Decimal(str(value)) for value in values), Decimal(0))
+                        / Decimal(len(values))
+                    ),
                 }
                 for asset, values in per_asset.items()
             },
@@ -185,7 +198,7 @@ def build(source: Path, model: str, date: str):
         },
         "provenance": {
             "source": _relative_source(source),
-            "sha256": hashlib.sha256(source.read_bytes()).hexdigest(),
+            "sha256": _sha256 or hashlib.sha256(source.read_bytes()).hexdigest(),
         },
         "research_status": "historical simulation; not live inference or investment advice",
         "decision_status": (
