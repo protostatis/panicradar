@@ -118,6 +118,24 @@ def test_algorithms_paper_contains_core_mechanics():
     assert "__DATA__" not in html
     assert '<meta name="robots" content="noindex, nofollow" />' in html
     assert "action-ensemble" in html.lower()
+    assert "fonts.googleapis.com" not in html
+    assert "fonts.gstatic.com" not in html
+    assert html.count('integrity="sha384-') == 3
+    for digest in (
+        "Wsr4Nh3yrvMf2KCebJchRJoVo1gTU6kcP05uRSh5NV3sj9+a8IomuJoQzf3sMq4T",
+        "+W9OcrYK2/bD7BmUAk+xeFAyKp0QjyRQUCxeU31dfyTt/FrPsUgaBTLLkVf33qWt",
+        "hCXGrW6PitJEwbkoStFjeJxv+fSOOQKOPbJxSfM6G5sWZjAyWhXiTIIAmQqnlLlh",
+    ):
+        assert digest in html
+    assert "onload=" not in html
+    assert "onclick=" not in html
+    assert 'src="algorithms.js"' in html
+    paper_js = (PUBLIC_REPLAY / "algorithms.js").read_text()
+    assert "renderMathInElement" in paper_js
+    assert "window.print" in paper_js
+    # Print must still bind if KaTeX fails partway through rendering.
+    assert paper_js.index("window.print") < paper_js.rindex("renderMathInElement")
+    assert "catch (error)" in paper_js
     assert len(html) > 20000
 
 

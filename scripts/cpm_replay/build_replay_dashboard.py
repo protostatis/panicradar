@@ -284,6 +284,11 @@ if algo_src.exists():
     with open(algo_out, "w") as f:
         f.write(algo_html)
     print("wrote Algorithm Explorer", len(algo_html), "bytes ->", algo_out)
+    algo_js_src = HERE / "algorithms.js"
+    if algo_js_src.exists():
+        algo_js_out = args.html_out.parent / "algorithms.js"
+        algo_js_out.write_text(algo_js_src.read_text())
+        print("wrote Algorithm Explorer JS ->", algo_js_out)
 
 print("wrote JSON", len(payload), "bytes ->", args.json_out)
 print("wrote HTML", len(html), "bytes ->", args.html_out, "; frames", len(frames))
