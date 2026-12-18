@@ -173,7 +173,7 @@ const BeliefsChart = ({ beliefs, onSourceClick, showInactive = false }) => {
               <select
                 value={filterType}
                 onChange={(e) => setFilterType(e.target.value)}
-                className="bg-slate-700 border border-slate-600 text-slate-200 text-sm rounded-lg px-3 py-1.5 focus:ring-blue-500 focus:border-blue-500"
+                className="bg-slate-700 border border-slate-600 text-slate-200 text-sm rounded-lg px-3 py-1.5 focus:ring-cyan-400 focus:border-cyan-400"
               >
                 <option value="all">All Types</option>
                 <option value="Momentum">Momentum</option>
@@ -185,7 +185,7 @@ const BeliefsChart = ({ beliefs, onSourceClick, showInactive = false }) => {
               <select
                 value={sortBy}
                 onChange={(e) => setSortBy(e.target.value)}
-                className="bg-slate-700 border border-slate-600 text-slate-200 text-sm rounded-lg px-3 py-1.5 focus:ring-blue-500 focus:border-blue-500"
+                className="bg-slate-700 border border-slate-600 text-slate-200 text-sm rounded-lg px-3 py-1.5 focus:ring-cyan-400 focus:border-cyan-400"
               >
                 <option value="accuracy">Sort by Accuracy</option>
                 <option value="samples">Sort by Samples</option>
@@ -199,6 +199,7 @@ const BeliefsChart = ({ beliefs, onSourceClick, showInactive = false }) => {
               <BarChart
                 data={chartData}
                 layout="vertical"
+                aria-label="Observed source accuracy by source"
                 width={containerWidth}
                 height={Math.max(300, chartData.length * 28)}
                 margin={{ top: 5, right: 30, left: 100, bottom: 5 }}

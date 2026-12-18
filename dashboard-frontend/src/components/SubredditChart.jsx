@@ -82,7 +82,7 @@ const SubredditChart = ({ source, data, onClose }) => {
         )}
       </div>
       <ResponsiveContainer width="100%" height={250}>
-        <LineChart data={data} margin={{ top: 5, right: 20, left: 10, bottom: 5 }}>
+        <LineChart data={data} margin={{ top: 5, right: 20, left: 10, bottom: 5 }} aria-label={`Sentiment history for ${formatSourceName(source)}`}>
           <CartesianGrid strokeDasharray="3 3" stroke="#334155" />
           <XAxis
             dataKey="date"
@@ -101,7 +101,7 @@ const SubredditChart = ({ source, data, onClose }) => {
           <Line
             type="monotone"
             dataKey="sentiment_score"
-            stroke="#8b5cf6"
+            stroke="#22d3ee"
             strokeWidth={2}
             dot={false}
             activeDot={{ r: 5 }}

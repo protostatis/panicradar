@@ -1,9 +1,8 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import BeliefsChart from '../components/BeliefsChart';
 import SubredditChart from '../components/SubredditChart';
 import MultiSourceChart from '../components/MultiSourceChart';
 import SourceSimilarityMap from '../components/SourceSimilarityMap';
-import LoadingSpinner from '../components/LoadingSpinner';
 import ErrorMessage from '../components/ErrorMessage';
 import SectionHeader from '../components/ui/SectionHeader';
 import useRouteSEO from '../hooks/useRouteSEO';
@@ -19,37 +18,49 @@ const Beliefs = () => {
   const [beliefs, setBeliefs] = useState(null);
   const [allSourcesHistory, setAllSourcesHistory] = useState(null);
   const [similarity, setSimilarity] = useState(null);
+  const [similarityLoading, setSimilarityLoading] = useState(true);
   const [selectedSource, setSelectedSource] = useState(null);
   const [selectedSourceHistory, setSelectedSourceHistory] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [showInactive, setShowInactive] = useState(false);
 
-  const loadData = async () => {
+  const loadData = useCallback(async () => {
     setLoading(true);
     setError(null);
 
     try {
-      const [beliefsData, historyData, similarityData] = await Promise.all([
+      const [beliefsData, historyData] = await Promise.all([
         fetchBayesianBeliefs(),
         fetchAllSourcesHistory(30),
-        fetchSourceSimilarity().catch(() => null),
       ]);
 
       setBeliefs(beliefsData);
       setAllSourcesHistory(historyData);
-      setSimilarity(similarityData);
     } catch (err) {
       console.error('Failed to load beliefs data:', err);
       setError('Failed to load Bayesian beliefs. Please try again.');
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
+
+  const loadSimilarity = useCallback(async () => {
+    setSimilarityLoading(true);
+    try {
+      setSimilarity(await fetchSourceSimilarity());
+    } catch (err) {
+      console.error('Failed to load source similarity:', err);
+      setSimilarity(null);
+    } finally {
+      setSimilarityLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
     loadData();
-  }, []);
+    loadSimilarity();
+  }, [loadData, loadSimilarity]);
 
   const handleSourceClick = async (source) => {
     if (selectedSource === source) {
@@ -69,11 +80,34 @@ const Beliefs = () => {
   };
 
   if (loading) {
-    return <LoadingSpinner message="Loading Bayesian beliefs..." />;
+    return (
+      <div className="space-y-6" aria-busy="true" role="status">
+        <SectionHeader
+          as="h1"
+          kicker="Bayesian source model"
+          kickerTick
+          title="Source beliefs and sentiment history"
+          description="Explore each source's Beta belief parameters, historical sentiment, and observed accuracy. Labels summarize past data and do not guarantee future alignment."
+        />
+        <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
+          {[0, 1, 2, 3].map((index) => (
+            <div key={index} className="radar-card p-4">
+              <div className="h-7 w-16 animate-pulse rounded bg-slate-800" />
+              <div className="mt-2 h-4 w-24 animate-pulse rounded bg-slate-800/70" />
+            </div>
+          ))}
+        </div>
+        <div className="radar-panel p-6">
+          <div className="h-6 w-56 animate-pulse rounded bg-slate-800" />
+          <div className="mt-5 h-[280px] animate-pulse rounded-xl bg-slate-900/50" />
+        </div>
+        <span className="sr-only">Loading Bayesian beliefs…</span>
+      </div>
+    );
   }
 
   if (error) {
-    return <ErrorMessage message={error} onRetry={loadData} />;
+    return <ErrorMessage message={error} onRetry={() => { loadData(); loadSimilarity(); }} />;
   }
 
   const formatDate = (dateStr) => {
@@ -129,8 +163,16 @@ const Beliefs = () => {
         <MultiSourceChart sourcesData={allSourcesHistory.sources} />
       )}
 
-      {/* Source Similarity Map */}
-      {similarity && <SourceSimilarityMap similarity={similarity} />}
+      {/* Source Similarity Map loads independently so slow GP lookups never block the page */}
+      {similarity ? (
+        <SourceSimilarityMap similarity={similarity} />
+      ) : similarityLoading ? (
+        <div className="radar-panel p-6" aria-busy="true" role="status">
+          <div className="h-6 w-56 animate-pulse rounded bg-slate-800" />
+          <div className="mt-4 h-[260px] animate-pulse rounded-xl bg-slate-900/50" />
+          <span className="sr-only">Loading source similarity map…</span>
+        </div>
+      ) : null}
 
       {/* Selected Source Detail */}
       {selectedSource && selectedSourceHistory && (

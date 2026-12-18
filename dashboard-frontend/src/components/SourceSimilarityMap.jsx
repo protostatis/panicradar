@@ -9,16 +9,16 @@ const formatSourceName = (source) => {
 
 // Interpolate between two colors based on t (0-1)
 const interpolateColor = (t) => {
-  // Purple (similar) -> Slate (different)
-  // Similar (high): #a855f7 (purple-500)
+  // Cyan (similar) -> Slate (different)
+  // Similar (high): #22d3ee (cyan-400)
   // Medium:         #475569 (slate-600)
   // Different (low): #1e293b (slate-800)
   if (t > 0.5) {
-    // Interpolate purple -> slate-600
+    // Interpolate cyan -> slate-600
     const s = (t - 0.5) * 2; // 0..1
-    const r = Math.round(71 + s * (168 - 71));
-    const g = Math.round(85 + s * (85 - 85));
-    const b = Math.round(105 + s * (247 - 105));
+    const r = Math.round(71 + s * (34 - 71));
+    const g = Math.round(85 + s * (211 - 85));
+    const b = Math.round(105 + s * (238 - 105));
     return `rgb(${r}, ${g}, ${b})`;
   } else {
     // Interpolate slate-800 -> slate-600
@@ -45,7 +45,7 @@ const HeatmapTooltip = ({ data, x, y }) => {
         <p className="flex justify-between gap-4">
           <span className="text-slate-400">Similarity</span>
           <span className={`font-medium ${
-            data.similarity > 0.7 ? 'text-purple-400' :
+            data.similarity > 0.7 ? 'text-cyan-400' :
             data.similarity > 0.4 ? 'text-slate-300' : 'text-slate-500'
           }`}>
             {(data.similarity * 100).toFixed(0)}%
@@ -99,7 +99,7 @@ const Heatmap = ({ sources, heatmap }) => {
 
   return (
     <div ref={containerRef} style={{ width: '100%', overflowX: 'auto' }}>
-      <svg width={totalWidth} height={totalHeight}>
+      <svg width={totalWidth} height={totalHeight} role="img" aria-label="Source similarity heatmap">
         {/* Column labels */}
         {sources.map((source, j) => (
           <text
@@ -205,7 +205,7 @@ const SourceSimilarityMap = ({ similarity }) => {
               onClick={() => setView(tab.key)}
               className={`px-3 py-1.5 text-sm rounded-md transition-colors ${
                 view === tab.key
-                  ? 'bg-purple-600 text-white'
+                  ? 'bg-cyan-600 text-white'
                   : 'text-slate-400 hover:text-slate-200'
               }`}
             >
@@ -250,7 +250,7 @@ const SourceSimilarityMap = ({ similarity }) => {
                   className="flex items-center justify-between bg-slate-700/30 rounded-lg px-3 py-2"
                 >
                   <div className="flex items-center gap-2 text-sm">
-                    <span className="text-purple-400 font-mono text-xs font-medium w-5">
+                    <span className="text-cyan-400 font-mono text-xs font-medium w-5">
                       #{i + 1}
                     </span>
                     <span className="text-slate-200">
@@ -287,7 +287,7 @@ const SourceSimilarityMap = ({ similarity }) => {
                   <div className="flex items-center gap-4 mt-1 text-xs">
                     <span className="text-slate-400">
                       Closest:{' '}
-                      <span className="text-purple-400 font-medium">
+                      <span className="text-cyan-400 font-medium">
                         {formatSourceName(item.nearest)}
                       </span>
                       <span className="text-slate-500 ml-1">
@@ -311,7 +311,7 @@ const SourceSimilarityMap = ({ similarity }) => {
                 <div className="flex items-center gap-1 ml-4">
                   <div className="w-16 h-1.5 bg-slate-700 rounded-full overflow-hidden">
                     <div
-                      className="h-full bg-purple-500 rounded-full"
+                      className="h-full bg-cyan-400 rounded-full"
                       style={{
                         width: `${Math.max(5, 100 - (item.nearest_distance || 0) * 15)}%`,
                       }}
@@ -350,7 +350,7 @@ const SourceSimilarityMap = ({ similarity }) => {
                   {feature_names.map((fname) => {
                     const val = row[fname];
                     const color = val > 1
-                      ? 'text-purple-400'
+                      ? 'text-cyan-400'
                       : val > 0.5
                         ? 'text-blue-400'
                         : val < -1
@@ -372,7 +372,7 @@ const SourceSimilarityMap = ({ similarity }) => {
             </tbody>
           </table>
           <p className="text-xs text-slate-500 mt-2">
-            Values are z-scored (mean=0, std=1). Colors: <span className="text-purple-400">strong positive</span>, <span className="text-orange-400">strong negative</span>.
+            Values are z-scored (mean=0, std=1). Colors: <span className="text-cyan-400">strong positive</span>, <span className="text-orange-400">strong negative</span>.
           </p>
         </div>
       )}

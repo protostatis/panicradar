@@ -602,7 +602,7 @@ const TrackRecordSection = () => (
     />
 
     <Panel pad="lg">
-      <div className="grid gap-6 xl:grid-cols-[1.7fr_1fr]">
+      <div className="grid gap-6 xl:grid-cols-[2fr_1fr]">
         <div className="min-w-0">
           <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-slate-400">
             {[
@@ -1057,7 +1057,7 @@ const ModelPortfolioFull = () => {
     </header>
 
     <section
-      className="radar-reveal grid gap-4 xl:grid-cols-[1.25fr_1fr]"
+      className="radar-reveal grid items-stretch gap-4 xl:grid-cols-[2fr_1fr]"
       style={{ animationDelay: '40ms' }}
       aria-label="Current model portfolio and decision explainer"
     >

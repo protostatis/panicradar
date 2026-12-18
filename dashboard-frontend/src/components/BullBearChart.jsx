@@ -188,8 +188,8 @@ const BullBearChart = () => {
           {refreshWarning}
         </p>
       )}
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_210px] lg:gap-0">
-        <div className="min-w-0 lg:pr-7">
+      <div className="grid gap-6 lg:grid-cols-[2fr_1fr]">
+        <div className="min-w-0 lg:pr-2">
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div>
               <h3 className="font-display text-lg font-semibold text-slate-100">Bull vs bear phrase triggers</h3>
@@ -207,6 +207,7 @@ const BullBearChart = () => {
                 width={containerWidth}
                 height={250}
                 margin={{ top: 8, right: 4, left: -22, bottom: 0 }}
+                aria-label="Bull versus bear phrase trigger counts over the last 14 days"
                 barGap={2}
                 onMouseMove={handleMouseMove}
                 onMouseLeave={handleMouseLeave}

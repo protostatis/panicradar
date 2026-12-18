@@ -89,11 +89,11 @@ const SignalsSection = ({ signals, briefingDate }) => {
       </div>
 
       {visible.length > 0 ? (
-        <div className="space-y-4">
+        <div className="grid gap-4 lg:grid-cols-2">
           {visible.map((signal, visibleIndex) => {
             const originalIndex = signals.indexOf(signal);
             return (
-              <Reveal key={`${signal.headline}-${originalIndex}`} delay={Math.min(visibleIndex, 6) * 60}>
+              <Reveal key={`${signal.headline}-${originalIndex}`} delay={Math.min(visibleIndex, 6) * 60} className="h-full">
                 <SignalCard signal={signal} briefingDate={briefingDate} index={originalIndex} />
               </Reveal>
             );

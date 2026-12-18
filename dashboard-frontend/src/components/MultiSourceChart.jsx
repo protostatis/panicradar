@@ -11,13 +11,13 @@ import {
 } from 'recharts';
 
 const COLORS = [
-  '#8b5cf6', // purple
+  '#06b6d4', // cyan
   '#f59e0b', // amber
   '#10b981', // emerald
   '#ef4444', // red
   '#3b82f6', // blue
   '#ec4899', // pink
-  '#16a34a', // teal
+  '#14b8a6', // teal
   '#f97316', // orange
 ];
 
@@ -133,13 +133,15 @@ const MultiSourceChart = ({ sourcesData, selectedSources }) => {
       </h3>
       <div ref={containerRef} style={{ width: '100%', height: 350, minWidth: 0 }}>
         {containerWidth > 0 && (
-          <LineChart data={mergedData} width={containerWidth} height={350} margin={{ top: 5, right: 30, left: 20, bottom: 5 }}>
+          <LineChart data={mergedData} width={containerWidth} height={350} margin={{ top: 5, right: 30, left: 20, bottom: 5 }} aria-label="Sentiment comparison across sources">
           <CartesianGrid strokeDasharray="3 3" stroke="#334155" />
           <XAxis
             dataKey="date"
             tickFormatter={formatDate}
             stroke="#64748b"
             tick={{ fill: '#64748b', fontSize: 11 }}
+            minTickGap={40}
+            interval="preserveStartEnd"
           />
           <YAxis
             domain={yDomain}

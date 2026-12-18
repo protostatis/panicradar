@@ -1,8 +1,5 @@
-import { useRef } from 'react';
-import { useScrollFade } from '../ui/useScrollFade';
-
 const TickerItem = ({ label, value, isPositive, isNegative }) => (
-  <span className="inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full border border-slate-700/70 bg-slate-950/80 px-3 py-1.5">
+  <span className="inline-flex min-w-[8.5rem] flex-1 basis-36 items-center justify-between gap-2 whitespace-nowrap rounded-full border border-slate-700/70 bg-slate-950/80 px-3 py-1.5 sm:justify-center">
     <span className="text-[0.65rem] font-semibold uppercase tracking-[0.18em] text-slate-500">{label}</span>
     <span
       className={
@@ -15,9 +12,6 @@ const TickerItem = ({ label, value, isPositive, isNegative }) => (
 );
 
 const MarketTicker = ({ context }) => {
-  const scrollRef = useRef(null);
-  const { canScrollRight } = useScrollFade(scrollRef, [context]);
-
   if (!context) return null;
 
   const items = [
@@ -53,27 +47,22 @@ const MarketTicker = ({ context }) => {
   if (items.length === 0) return null;
 
   return (
-    <div className="relative rounded-2xl border border-slate-800 bg-slate-950/80 p-2 shadow-lg shadow-slate-950/30">
+    <div className="rounded-2xl border border-slate-800 bg-slate-950/80 p-2 shadow-lg shadow-slate-950/30">
       <div
-        ref={scrollRef}
-        className="flex items-center gap-2 overflow-x-auto font-mono text-xs [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-        role="marquee"
-        aria-label="Live market prices"
+        className="flex flex-wrap items-center gap-2 font-mono text-xs"
+        role="group"
+        aria-label="Daily market snapshot prices"
       >
-        <span className="sticky left-0 z-10 shrink-0 rounded-full border border-emerald-400/20 bg-slate-950 px-3 py-1.5 text-[0.65rem] font-semibold uppercase tracking-[0.18em] text-cyan-300 shadow-lg shadow-slate-950/80">
-          Market Tape
+        <span
+          className="inline-flex shrink-0 items-center rounded-full border border-emerald-400/20 bg-slate-950 px-3 py-1.5 text-[0.65rem] font-semibold uppercase tracking-[0.18em] text-cyan-300"
+          title="Snapshot captured by the daily scan, separate from the live dashboard feed"
+        >
+          Daily snapshot
         </span>
         {items.map((item, i) => (
           <TickerItem key={`${item.label}-${i}`} {...item} />
         ))}
       </div>
-      {/* Scroll-aware fade: only when content overflows (mobile), never on wide desktop */}
-      {canScrollRight && (
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute right-0 top-0 z-20 h-full w-10 rounded-r-2xl bg-gradient-to-l from-slate-950 via-slate-950/60 to-transparent"
-        />
-      )}
     </div>
   );
 };

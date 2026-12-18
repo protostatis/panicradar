@@ -103,9 +103,9 @@ const LearnArticle = () => {
   const t = tone('accent');
 
   return (
-    <div className="mx-auto max-w-6xl space-y-10">
+    <div className="space-y-10">
       <div>
-        <Link to="/learn" className="text-sm text-slate-400 transition-colors hover:text-cyan-300">
+        <Link to="/learn" className="radar-link text-sm text-slate-400 transition-colors hover:text-cyan-300">
           ← All guides
         </Link>
       </div>
@@ -143,7 +143,7 @@ const LearnArticle = () => {
                 {section.heading}
               </h2>
               {section.paragraphs.map((paragraph) => (
-                <p key={paragraph} className="mt-4 text-base leading-relaxed text-slate-300">
+                <p key={paragraph} className="mt-4 max-w-[70ch] text-base leading-relaxed text-slate-300">
                   {paragraph}
                 </p>
               ))}
@@ -186,7 +186,7 @@ const LearnArticle = () => {
               ) : (
                 <LiveComparison summary={summary} panic={panic} />
               )}
-              <Link to="/dashboard" className="mt-4 inline-block text-sm font-medium text-cyan-300 hover:text-cyan-200">
+              <Link to="/dashboard" className="radar-link mt-2 text-sm font-medium text-cyan-300 hover:text-cyan-200">
                 Open dashboard →
               </Link>
             </div>
@@ -203,7 +203,7 @@ const LearnArticle = () => {
               ) : (
                 <LiveAvailability summary={summary} panic={panic} story={story} />
               )}
-              <Link to="/sources" className="mt-4 inline-block text-sm font-medium text-cyan-300 hover:text-cyan-200">
+              <Link to="/sources" className="radar-link mt-2 text-sm font-medium text-cyan-300 hover:text-cyan-200">
                 Inspect source evidence →
               </Link>
             </div>

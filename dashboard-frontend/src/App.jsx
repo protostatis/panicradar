@@ -23,7 +23,7 @@ const footerLinks = [
   { to: '/sources', label: 'Sources' },
   { to: '/beliefs', label: 'Beliefs' },
   { to: '/blog', label: 'Research' },
-  { to: '/about', label: 'Methodology' },
+  { to: '/about', label: 'About & method' },
 ];
 
 function AppContent() {
@@ -82,7 +82,7 @@ function AppContent() {
               </div>
               <nav aria-label="Footer" className="flex max-w-xl flex-wrap gap-x-4 gap-y-2 text-sm">
                 {footerLinks.map((link) => (
-                  <a key={link.to} href={link.to} className="text-slate-400 transition-colors hover:text-cyan-300">
+                  <a key={link.to} href={link.to} className="radar-link text-slate-400 transition-colors hover:text-cyan-300">
                     {link.label}
                   </a>
                 ))}
@@ -90,11 +90,11 @@ function AppContent() {
             </div>
             <div className="flex flex-col gap-3 border-t border-slate-800/80 pt-5 text-xs text-slate-500 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-                <a href="https://t.me/PanicRadarAlerts" target="_blank" rel="noopener noreferrer" className="hover:text-cyan-300">Telegram</a>
-                <a href="https://panicradar.substack.com" target="_blank" rel="noopener noreferrer" className="hover:text-cyan-300">Newsletter</a>
-                <a href="https://x.com/PanicRadar_AI" target="_blank" rel="noopener noreferrer" className="hover:text-cyan-300">Twitter/X</a>
-                <a href="/game/" className="hover:text-cyan-300">BlockCoined game</a>
-                <a href="mailto:protostatis.dev@gmail.com?subject=Partnership%20Inquiry" className="hover:text-cyan-300">Partner with us</a>
+                <a href="https://t.me/PanicRadarAlerts" target="_blank" rel="noopener noreferrer" className="radar-link hover:text-cyan-300">Telegram</a>
+                <a href="https://panicradar.substack.com" target="_blank" rel="noopener noreferrer" className="radar-link hover:text-cyan-300">Newsletter</a>
+                <a href="https://x.com/PanicRadar_AI" target="_blank" rel="noopener noreferrer" className="radar-link hover:text-cyan-300">Twitter/X</a>
+                <a href="/game/" className="radar-link hover:text-cyan-300">BlockCoined game</a>
+                <a href="mailto:protostatis.dev@gmail.com?subject=Partnership%20Inquiry" className="radar-link hover:text-cyan-300">Partner with us</a>
               </div>
               <span>Sources include Reddit and Alternative.me’s Fear &amp; Greed Index.</span>
             </div>

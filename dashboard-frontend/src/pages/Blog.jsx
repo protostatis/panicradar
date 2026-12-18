@@ -39,9 +39,11 @@ const blogPosts = [
 
 const Blog = () => {
   useRouteSEO('/blog');
+  const researchPosts = blogPosts.filter((post) => post.category !== 'Announcement');
+  const announcements = blogPosts.filter((post) => post.category === 'Announcement');
 
   return (
-    <div className="mx-auto max-w-6xl space-y-8">
+    <div className="space-y-8">
       <header className="radar-panel radar-panel--accent p-6 sm:p-8">
         <div className="radar-kicker radar-kicker--tick mb-3">Research Log</div>
         <h1 className="font-display max-w-3xl text-3xl font-semibold tracking-tight text-slate-100 sm:text-4xl">
@@ -54,16 +56,16 @@ const Blog = () => {
         </p>
       </header>
 
-      <div className="grid gap-6 lg:grid-cols-3">
-        {blogPosts.map((post) => (
-          <article key={post.slug}>
+      <div className="grid gap-6 md:grid-cols-3">
+        {researchPosts.map((post) => (
+          <article key={post.slug} className="h-full">
             <Link
               to={`/blog/${post.slug}`}
               onClick={() => trackEvent(GA_EVENTS.BLOG_ARTICLE_CLICK, { label: post.slug, title: post.title })}
-                className="radar-panel block h-full p-6 transition-all hover:-translate-y-0.5 hover:border-cyan-400/40"
+              className="radar-panel flex h-full flex-col p-6 transition-all hover:-translate-y-0.5 hover:border-cyan-400/40"
             >
-              <div className="flex items-center gap-3 mb-3">
-                  <span className="radar-chip px-2 py-1 text-xs font-medium text-cyan-300">
+              <div className="mb-3 flex flex-wrap items-center gap-3">
+                <span className="radar-chip px-2 py-1 text-xs font-medium text-cyan-300">
                   {post.category}
                 </span>
                 <time dateTime={post.date} className="text-sm text-slate-500">
@@ -73,17 +75,51 @@ const Blog = () => {
                   {post.readingTime} read
                 </span>
               </div>
-              <h2 className="text-xl font-semibold text-slate-100 mb-2 leading-snug">
+              <h2 className="mb-2 text-xl font-semibold text-slate-100 leading-snug">
                 {post.title}
               </h2>
               <p className="text-slate-400 leading-relaxed">{post.excerpt}</p>
-              <span className="inline-block mt-4 text-cyan-300 text-sm font-medium">
+              <span className="mt-auto border-t border-slate-800/70 pt-4 text-cyan-300 text-sm font-medium">
                 Read more &rarr;
               </span>
             </Link>
           </article>
         ))}
       </div>
+
+      {announcements.length > 0 && (
+        <section aria-labelledby="announcements-title" className="space-y-3">
+          <h2 id="announcements-title" className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">
+            Announcements
+          </h2>
+          {announcements.map((post) => (
+            <article key={post.slug}>
+              <Link
+                to={`/blog/${post.slug}`}
+                onClick={() => trackEvent(GA_EVENTS.BLOG_ARTICLE_CLICK, { label: post.slug, title: post.title })}
+                className="radar-panel flex flex-col gap-3 p-5 transition-all hover:border-cyan-400/40 sm:flex-row sm:items-center sm:justify-between sm:p-6"
+              >
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-3">
+                    <span className="radar-chip px-2 py-1 text-xs font-medium text-slate-300">
+                      {post.category}
+                    </span>
+                    <time dateTime={post.date} className="text-sm text-slate-500">
+                      {post.date}
+                    </time>
+                    <span className="text-sm text-slate-500">{post.readingTime} read</span>
+                  </div>
+                  <h3 className="mt-2 text-lg font-semibold text-slate-100">{post.title}</h3>
+                  <p className="mt-1 max-w-3xl text-sm leading-relaxed text-slate-400">{post.excerpt}</p>
+                </div>
+                <span className="radar-link shrink-0 text-sm font-medium text-cyan-300">
+                  Read more &rarr;
+                </span>
+              </Link>
+            </article>
+          ))}
+        </section>
+      )}
     </div>
   );
 };

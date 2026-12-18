@@ -6,15 +6,16 @@ const typeToTone = (type) => {
   switch (type) {
     case 'bullish':
     case 'greed':
-    case 'low':
       return 'bull';
     case 'bearish':
     case 'fear':
-    case 'high':
       return 'bear';
-    case 'neutral':
-    case 'moderate':
+    case 'high':
       return 'warn';
+    case 'low':
+    case 'moderate':
+    case 'neutral':
+      return 'neutral';
     default:
       return 'neutral';
   }
@@ -32,7 +33,7 @@ const MetricCard = ({ title, value, subtitle, info, type = 'default', score, cat
   const content = (
     <div className="group flex h-full flex-col px-5 py-5 transition-colors hover:bg-slate-900/35 sm:px-6 sm:py-6">
       <div className="flex items-center justify-between gap-3">
-        <h3 className="text-xs font-medium text-slate-400">{title}</h3>
+        <p className="text-xs font-medium text-slate-400">{title}</p>
         <span aria-hidden="true" className={`text-[0.65rem] leading-none ${t.text}`}>{t.glyph}</span>
       </div>
       <div className="font-display radar-tabular mt-3 text-[2.4rem] font-semibold leading-none tracking-tight text-slate-50">

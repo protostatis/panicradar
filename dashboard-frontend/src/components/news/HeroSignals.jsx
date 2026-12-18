@@ -57,7 +57,7 @@ const HeroSignals = ({ hooks, briefingDate }) => {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           {hooks.map((hook, i) => (
             <article
               key={i}
