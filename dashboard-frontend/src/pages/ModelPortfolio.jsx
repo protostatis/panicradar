@@ -666,7 +666,7 @@ export default function ModelPortfolio() {
   };
 
   return (
-    <div className="mx-auto max-w-6xl space-y-8 sm:space-y-10">
+    <div className="space-y-8 sm:space-y-10">
       <header className="radar-reveal space-y-4">
         <SectionHeader
           kicker="Historical model portfolio · research backtests"

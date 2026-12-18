@@ -68,7 +68,8 @@ const FreshnessChip = ({
     >
       <span className={`radar-live-dot ${stale ? 'radar-live-dot--stale' : ''}`} aria-hidden="true" />
       <span className="text-slate-400">
-        {label} <span className="radar-tabular text-slate-300">{formatClock(date)}</span>
+        {label ? <>{label} </> : null}
+        <span className="radar-tabular text-slate-300">{formatClock(date)}</span>
       </span>
       <span className="text-slate-600" aria-hidden="true">·</span>
       <span className={`radar-tabular ${stale ? 'text-amber-300' : 'text-slate-400'}`}>

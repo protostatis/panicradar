@@ -39,18 +39,18 @@ const Header = () => {
   return (
     <header className="radar-header sticky top-0 z-50">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <div className="flex h-16 items-center justify-between">
-          <Link to="/" className="flex items-center gap-2" aria-label="PanicRadar home">
+        <div className="flex h-16 items-center justify-between gap-4">
+          <Link to="/" className="flex shrink-0 items-center gap-2" aria-label="PanicRadar home">
             <RadarIcon className="h-10 w-10" />
             <span className="font-display text-xl font-semibold tracking-tight text-slate-100">
               PanicRadar<span className="text-cyan-400">.ai</span>
             </span>
           </Link>
 
-          <nav className="hidden items-center gap-0.5 md:flex lg:gap-1" aria-label="Primary">
+          <nav className="hidden items-center gap-0.5 lg:flex xl:gap-1" aria-label="Primary">
             {NAV_ITEMS.map((item) => {
               const active = isActive(item.path);
-              const navClass = `inline-flex min-h-9 items-center rounded-lg px-2.5 py-2 text-sm font-medium transition-colors lg:px-3.5 ${
+              const navClass = `inline-flex min-h-9 items-center whitespace-nowrap rounded-lg px-2.5 py-2 text-sm font-medium transition-colors xl:px-3.5 ${
                 active
                   ? 'bg-cyan-400/10 text-cyan-100 ring-1 ring-cyan-300/25'
                   : 'text-slate-400 hover:bg-slate-800/70 hover:text-slate-100'
@@ -74,7 +74,7 @@ const Header = () => {
 
           <button
             type="button"
-            className="rounded-lg p-2 text-slate-400 transition-colors hover:bg-slate-800 hover:text-slate-200 md:hidden"
+            className="rounded-lg p-2 text-slate-400 transition-colors hover:bg-slate-800 hover:text-slate-200 lg:hidden"
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
             aria-label="Toggle menu"
             aria-expanded={mobileMenuOpen}
@@ -94,7 +94,7 @@ const Header = () => {
       </div>
 
       {mobileMenuOpen && (
-        <nav id="mobile-navigation" className="border-t border-slate-800 bg-slate-950/95 backdrop-blur-sm md:hidden" aria-label="Mobile">
+        <nav id="mobile-navigation" className="border-t border-slate-800 bg-slate-950/95 backdrop-blur-sm lg:hidden" aria-label="Mobile">
           <div className="space-y-1 px-4 py-3">
             {NAV_ITEMS.map((item) => {
               const active = isActive(item.path);

@@ -155,7 +155,8 @@ const HistoricalExplorer = () => {
 
   useEffect(() => {
     let cancelled = false;
-    const load = async (showLoading = false) => {
+    let retryTimerId = null;
+    const load = async (showLoading = false, attempt = 0) => {
       const requestId = ++requestSeq.current;
       if (showLoading) setLoading(true);
       try {
@@ -165,16 +166,24 @@ const HistoricalExplorer = () => {
         setResponse(result);
         setError(null);
         setRefreshWarning(null);
+        setLoading(false);
       } catch (err) {
         if (cancelled || requestId !== requestSeq.current) return;
+        const status = err?.response?.status;
+        const isClientError = typeof status === 'number' && status >= 400 && status < 500;
+        if (!hasLoadedRef.current && attempt === 0 && !isClientError) {
+          retryTimerId = setTimeout(() => {
+            if (!cancelled) load(true, 1);
+          }, 1200);
+          return;
+        }
         console.error('Failed to load historical explorer data:', err);
         if (hasLoadedRef.current) {
           setRefreshWarning('Could not refresh historical data; showing the last loaded window.');
         } else {
           setError('Historical data could not be loaded.');
         }
-      } finally {
-        if (!cancelled && requestId === requestSeq.current) setLoading(false);
+        setLoading(false);
       }
     };
     load(true);
@@ -182,6 +191,7 @@ const HistoricalExplorer = () => {
     return () => {
       cancelled = true;
       requestSeq.current += 1;
+      if (retryTimerId !== null) clearTimeout(retryTimerId);
       clearInterval(interval);
     };
   }, [rangeDays, retryToken]);

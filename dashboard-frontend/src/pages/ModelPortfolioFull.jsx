@@ -353,32 +353,31 @@ const AllocationPanel = () => {
 
       <div className="mt-6 grid flex-1 items-center gap-5 sm:grid-cols-[210px_1fr]">
         <div
-          className="relative mx-auto h-[210px] w-[210px]"
+          className="relative mx-auto h-[210px] w-[210px] min-w-[210px] shrink-0"
           role="img"
           aria-label="Target allocation donut chart: BTC 41 percent, ETH 31 percent, SOL 13 percent, cash 15 percent"
         >
-          <ResponsiveContainer width="100%" height="100%">
-            <PieChart>
-              <Pie
-                data={ASSETS}
-                dataKey="weight"
-                nameKey="symbol"
-                cx="50%"
-                cy="50%"
-                innerRadius={66}
-                outerRadius={92}
-                paddingAngle={2}
-                startAngle={90}
-                endAngle={-270}
-                stroke="none"
-              >
-                {ASSETS.map((asset) => (
-                  <Cell key={asset.symbol} fill={asset.color} />
-                ))}
-              </Pie>
-              <Tooltip content={<AllocationTooltip />} />
-            </PieChart>
-          </ResponsiveContainer>
+          <PieChart width={210} height={210}>
+            <Pie
+              data={ASSETS}
+              dataKey="weight"
+              nameKey="symbol"
+              cx="50%"
+              cy="50%"
+              innerRadius={66}
+              outerRadius={92}
+              paddingAngle={2}
+              startAngle={90}
+              endAngle={-270}
+              stroke="none"
+              isAnimationActive={false}
+            >
+              {ASSETS.map((asset) => (
+                <Cell key={asset.symbol} fill={asset.color} />
+              ))}
+            </Pie>
+            <Tooltip content={<AllocationTooltip />} />
+          </PieChart>
           <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
             <div className="text-[0.6rem] font-semibold uppercase tracking-[0.18em] text-slate-500">
               Paper NAV

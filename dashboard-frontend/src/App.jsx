@@ -71,8 +71,8 @@ function AppContent() {
       <footer className="radar-footer relative z-10 mt-16 py-10">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="flex flex-col gap-7">
-            <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-              <div className="max-w-md">
+            <div className="flex flex-col gap-6 md:flex-row md:items-start md:justify-between">
+              <div className="max-w-md lg:max-w-xs xl:max-w-md">
                 <div className="font-display text-base font-semibold text-slate-200">
                   PanicRadar<span className="text-cyan-400">.ai</span>
                 </div>
@@ -80,9 +80,9 @@ function AppContent() {
                   Crypto crowd-risk intelligence with inputs, timestamps and limits shown. Informational only — not financial advice.
                 </p>
               </div>
-              <nav aria-label="Footer" className="flex max-w-xl flex-wrap gap-x-4 gap-y-2 text-sm">
+              <nav aria-label="Footer" className="flex flex-wrap gap-x-3.5 gap-y-1 text-sm lg:gap-x-3 xl:gap-x-4">
                 {footerLinks.map((link) => (
-                  <a key={link.to} href={link.to} className="radar-link text-slate-400 transition-colors hover:text-cyan-300">
+                  <a key={link.to} href={link.to} className="radar-link whitespace-nowrap text-slate-400 transition-colors hover:text-cyan-300">
                     {link.label}
                   </a>
                 ))}
