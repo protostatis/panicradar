@@ -74,11 +74,16 @@ const BriefingHero = ({ data, calendarLabel }) => {
 
         {/* Market snapshot — the interpretive read, not vanity metrics */}
         <div className="rounded-3xl border border-slate-700/70 bg-slate-900/75 p-5 backdrop-blur">
-          <div className="mb-4 flex items-center justify-between border-b border-slate-700/70 pb-3">
-            <span className="text-xs font-semibold uppercase tracking-[0.22em] text-slate-500">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-slate-700/70 pb-3">
+            <span className="whitespace-nowrap text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">
               Market Read
             </span>
-            <FreshnessChip updatedAt={data.generated_at} staleAfterMs={6 * 60 * 60 * 1000} />
+            <FreshnessChip
+              updatedAt={data.generated_at}
+              staleAfterMs={6 * 60 * 60 * 1000}
+              label=""
+              className="shrink-0 whitespace-nowrap"
+            />
           </div>
 
           {/* Anchor datum: BTC + direction */}

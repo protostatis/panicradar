@@ -54,6 +54,7 @@ export const fetchHistoryExplorer = (days = 365) =>
       (
         await client.get('/api/dashboard/history/explorer', {
           params: { days },
+          timeout: 25000,
         })
       ).data,
     60_000,
