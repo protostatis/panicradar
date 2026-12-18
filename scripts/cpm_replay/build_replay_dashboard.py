@@ -272,15 +272,25 @@ args.html_out.parent.mkdir(parents=True, exist_ok=True)
 payload = json.dumps(DATA, separators=(",", ":"))
 with open(args.json_out, "w") as f:
     json.dump(DATA, f, separators=(",", ":"))
-catalog_path = args.html_out.parent / "portfolio_models.json"
-catalog = build_catalog_from_path(args.json_out)
-catalog_path.write_text(json.dumps(catalog, indent=2, ensure_ascii=False, allow_nan=False) + "\n")
-print("wrote portfolio model catalog ->", catalog_path)
 
 tpl = (HERE / "replay_template.html").read_text()
 html = tpl.replace("__DATA__", payload)
 with open(args.html_out, "w") as f:
     f.write(html)
+
+# The dashboard catalog intentionally accepts only the early walk-forward macro
+# challenger. Other supported replay builds (price-only/frozen challengers)
+# must still complete; skip the catalog update instead of failing their build.
+catalog_path = args.html_out.parent / "portfolio_models.json"
+try:
+    catalog = build_catalog_from_path(args.json_out)
+except ValueError as exc:
+    print("portfolio model catalog skipped for this replay variant:", exc)
+else:
+    catalog_path.write_text(
+        json.dumps(catalog, indent=2, ensure_ascii=False, allow_nan=False) + "\n"
+    )
+    print("wrote portfolio model catalog ->", catalog_path)
 
 # Ship the self-contained Algorithm Explorer next to the replay HTML.
 algo_src = HERE / "algorithms_template.html"

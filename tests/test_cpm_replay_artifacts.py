@@ -219,6 +219,15 @@ def test_portfolio_catalog_is_reproducible_and_rejects_wrong_variants():
         raise AssertionError("wrong challenger variant should be rejected")
 
     replay = _load("cpm_replay_data.json")
+    replay["challenger"]["frames"] = replay["challenger"]["frames"][1:]
+    try:
+        builder.build_catalog(replay, source_path="test.json")
+    except ValueError as exc:
+        assert "full main replay timeline" in str(exc)
+    else:
+        raise AssertionError("partial challenger timeline should be rejected")
+
+    replay = _load("cpm_replay_data.json")
     replay["frames"][10]["w"] = [float("nan"), 0.5, 0.5]
     try:
         builder.build_catalog(replay, source_path="test.json")

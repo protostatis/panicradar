@@ -129,6 +129,11 @@ def _validate_challenger(challenger, main_dates):
         previous = position
         _weights(frame.get("w"), f"{where}.w")
         _equity(frame.get("eq"), f"{where}.eq")
+    ch_dates = [frame["d"] for frame in frames]
+    if ch_dates != main_dates:
+        raise ValueError(
+            "challenger frames must match the full main replay timeline for the dashboard catalog"
+        )
     start = date_to_index[frames[0]["d"]]
     end = date_to_index[frames[-1]["d"]]
     return meta, frames, start, end
