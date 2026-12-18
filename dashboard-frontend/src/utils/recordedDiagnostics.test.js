@@ -1,0 +1,84 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  diagnosticStatusLabel,
+  DIAGNOSTIC_MODELS,
+  DIAGNOSTICS_SCHEMA,
+  formatDiagnosticDelta,
+  formatDiagnosticWeight,
+  parseRecordedDiagnostics,
+} from './recordedDiagnostics.js';
+
+const recorded = (assets) => ({ status: 'recorded', assets });
+const unavailable = (reason = 'not recorded') => ({ status: 'unavailable', reason });
+
+const fixture = {
+  schema: DIAGNOSTICS_SCHEMA,
+  identity: {
+    model: 'adaptive_core',
+    label: 'Adaptive Core',
+    decision_date: '2026-12-17',
+    cutoff: 'not recorded in replay artifact',
+    framing: 'weights at this decision apply to the following week',
+  },
+  provenance: { source: 'scripts/cpm_replay/out/cpm_replay_data.json', sha256: 'a'.repeat(64) },
+  research_status: 'historical simulation; not live inference or investment advice',
+  decision_status: 'recorded replay frame',
+  inputs: unavailable(),
+  allocation: recorded({ BTC: 0.334, ETH: 0.2935, USD: 0.3725 }),
+  delta_from_prior_frame: recorded({ BTC: -0.0033, ETH: 0.0082, USD: -0.0049 }),
+  seed_disagreement: {
+    status: 'recorded',
+    seed_count: 2,
+    seed_ids: ['0', '1'],
+    missing_seed_ids: [],
+    per_asset: {
+      BTC: { min: 0.2, max: 0.4, range: 0.2, mean: 0.3 },
+      ETH: { min: 0.25, max: 0.35, range: 0.1, mean: 0.3 },
+      USD: { min: 0.3, max: 0.5, range: 0.2, mean: 0.4 },
+    },
+  },
+  policy_sensitivity: unavailable(),
+  feature_attribution: unavailable(),
+  costs: unavailable('Adaptive Core cost rule absent'),
+};
+
+test('valid recorded diagnostics parse without inventing missing evidence', () => {
+  const parsed = parseRecordedDiagnostics(fixture);
+  assert.ok(parsed);
+  assert.equal(parsed.identity.label, DIAGNOSTIC_MODELS.adaptive_core);
+  assert.equal(parsed.allocation.assets.USD, 0.3725);
+  assert.equal(parsed.inputs.status, 'unavailable');
+  assert.equal(parsed.seed_disagreement.seed_count, 2);
+});
+
+test('diagnostics parser rejects malformed or non-finite evidence', () => {
+  assert.equal(parseRecordedDiagnostics(null), null);
+  assert.equal(parseRecordedDiagnostics({ ...fixture, schema: 'wrong' }), null);
+  assert.equal(parseRecordedDiagnostics({ ...fixture, identity: { ...fixture.identity, model: 'price_only' } }), null);
+  assert.equal(
+    parseRecordedDiagnostics({
+      ...fixture,
+      allocation: recorded({ BTC: 0.5, ETH: Number.NaN, USD: 0.5 }),
+    }),
+    null,
+  );
+  assert.equal(
+    parseRecordedDiagnostics({
+      ...fixture,
+      identity: { ...fixture.identity, model: 'ppo_macro_wf_early' },
+      seed_disagreement: { ...fixture.seed_disagreement, per_asset: { BTC: { min: 0, max: 1, range: 1, mean: 0.5 } } },
+    }),
+    null,
+  );
+});
+
+test('diagnostic formatting keeps unavailable values explicit', () => {
+  assert.equal(formatDiagnosticWeight(0.334), '33.4%');
+  assert.equal(formatDiagnosticWeight(undefined), '—');
+  assert.equal(formatDiagnosticDelta(-0.0033), '−0.3 pts');
+  assert.equal(formatDiagnosticDelta(0.0001), '0.0 pts');
+  assert.equal(formatDiagnosticDelta(null), '—');
+  assert.equal(diagnosticStatusLabel(unavailable()), 'Unavailable');
+  assert.equal(diagnosticStatusLabel(recorded({})), 'Recorded');
+});

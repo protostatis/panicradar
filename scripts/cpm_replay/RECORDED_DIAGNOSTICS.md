@@ -12,4 +12,20 @@ The artifact includes schema version, model/date, source SHA-256, target weights
 
 Macro proxy snapshots are not committed; PPO mean-action feature sensitivities were not retained. Adaptive Core has no recorded attribution and committed per-seed weights are evidence of dispersion only, not a feature attribution or uncertainty estimate. Adaptive Core omits an explicit cost field; don't interpret that as zero costs. `cutoff` is not recorded. The model output JSONs are historical simulations, not live decisions or investment advice. No provider data is downloaded or duplicated.
 
-M1 can call `build(source, model, date)` or consume its output JSON. It can embed the resulting object in a diagnostics panel without changing the portfolio artifact schema. M2 needs to capture versioned input snapshots and cutoffs; a future additive schema can supply those snapshots and explicitly computed, documented perturbation tests. M4 publication/forward-ledger traceability is separate and not asserted by this replay-derived artifact. These deliverables are integration-ready, not a claim that roadmap M3 is complete in the UI.
+## Frontend integration seam
+
+The branch also includes `dashboard-frontend/src/utils/recordedDiagnostics.js`
+(validated parser/formatters) and
+`dashboard-frontend/src/components/portfolio/RecordedDiagnosticsPanel.jsx` (a
+responsive, accessible panel that renders recorded evidence and explicitly
+labels unavailable fields). They are tested with `npm test` in
+`dashboard-frontend/` but are not yet mounted on `/portfolio`: M1's dashboard
+artifact/page and M3's component should be connected in the integration PR so
+the selected model and decision date are shared explicitly.
+
+M1 can call `build(source, model, date)` or consume its output JSON. M2 needs
+to capture versioned input snapshots and cutoffs; a future additive schema can
+supply those snapshots and explicitly computed, documented perturbation tests.
+M4 publication/forward-ledger traceability is separate and not asserted by
+this replay-derived artifact. These deliverables are integration-ready, not a
+claim that roadmap M3 is complete in the UI.
