@@ -21,6 +21,8 @@ class LedgerError(ValueError):
 
 
 def _date(value: str) -> datetime:
+    if not isinstance(value, str) or not value:
+        raise LedgerError(f"invalid ISO timestamp: {value!r}")
     try:
         result = datetime.fromisoformat(value.replace("Z", "+00:00"))
     except (TypeError, ValueError) as exc:
@@ -190,9 +192,12 @@ class ForwardLedger:
         if prices_start is not None and prices_end is not None:
 
             def valid(p: Mapping[str, float]) -> dict[str, float]:
-                if tuple(p.keys()) != ASSETS:
+                if not isinstance(p, Mapping) or tuple(p.keys()) != ASSETS:
                     raise LedgerError("price asset order must be BTC, ETH, USD")
-                out = {k: float(p[k]) for k in ASSETS}
+                try:
+                    out = {k: float(p[k]) for k in ASSETS}
+                except (TypeError, ValueError) as exc:
+                    raise LedgerError("prices must be numeric") from exc
                 if any(not math.isfinite(v) or v <= 0 for v in out.values()):
                     raise LedgerError("prices must be finite and positive")
                 return out
@@ -231,6 +236,13 @@ class ForwardLedger:
                 (event_id, decision_id, rec.isoformat(), status, encoded, reason),
             )
         return True
+
+    def list_decisions(self) -> list[dict[str, Any]]:
+        """Return published decisions in publication order with outcome state."""
+        rows = self.db.execute(
+            "SELECT decision_id FROM published_decisions ORDER BY rowid"
+        ).fetchall()
+        return [self.get(row["decision_id"]) for row in rows]
 
     def get(self, decision_id: str) -> dict[str, Any] | None:
         row = self.db.execute(

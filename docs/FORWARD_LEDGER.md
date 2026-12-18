@@ -52,8 +52,9 @@ service startup or migrations to avoid an unreviewed deployment schema change.
 * Outcome job supplies validated, point-in-time endpoint prices and event ID after
   close. Corrections append and explain their reason. Price source/data identity
   should be included in a future outcome schema extension before operational use.
-* M1/M3 read `get(decision_id)` or query views from this ledger, label source as
-  forward paper, preserve `pending`/`unavailable`, and never merge with replay.
+* M1/M3 read `get(decision_id)` or `list_decisions()` (publication order) from this
+  ledger, label source as forward paper, preserve `pending`/`unavailable`, and
+  never merge with replay.
 * No live model publisher, authorized data provider, weekly scheduling, API/UI
   integration, production migration, or real forward publication exists yet. This
   is a foundational persistence/domain implementation, **not operational M4

@@ -104,3 +104,35 @@ def test_concurrent_same_publish(tmp_path):
     with ThreadPoolExecutor(max_workers=6) as pool:
         results = list(pool.map(insert, range(6)))
     assert sum(results) == 1
+
+
+def test_list_decisions_and_rejects_bad_prices_and_dates():
+    db, args = fixture()
+    z = {**args, "decision_id": "decision-2", "run_id": "run-2"}
+    db.publish(**args)
+    db.publish(**z)
+    assert [row["decision_id"] for row in db.list_decisions()] == ["decision-1", "decision-2"]
+    with pytest.raises(LedgerError):
+        db.append_outcome(
+            event_id="bad-prices",
+            decision_id="decision-1",
+            recorded_at="2027-01-01T00:00:00Z",
+            prices_start={"BTC": "bad", "ETH": 1, "USD": 1},
+            prices_end={"BTC": 2, "ETH": 1, "USD": 1},
+        )
+    with pytest.raises(LedgerError):
+        db.append_outcome(
+            event_id="naive-time",
+            decision_id="decision-1",
+            recorded_at="2027-01-01T00:00:00",
+            prices_start=None,
+            prices_end=None,
+        )
+    with pytest.raises(LedgerError):
+        db.append_outcome(
+            event_id="unknown",
+            decision_id="missing",
+            recorded_at="2027-01-01T00:00:00Z",
+            prices_start=None,
+            prices_end=None,
+        )
