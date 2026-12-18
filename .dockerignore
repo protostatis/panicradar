@@ -54,6 +54,9 @@ tests/
 test_*.py
 *_test.py
 
+# Research artifacts (not needed in runtime images)
+scripts/cpm_replay/
+
 # Node (for frontend, handled separately)
 node_modules/
 

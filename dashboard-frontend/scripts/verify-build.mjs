@@ -38,6 +38,12 @@ for (const route of seoRoutes) {
     html.includes(`<meta property="og:type" content="${route.type === 'article' ? 'article' : 'website'}" />`),
     `og:type mismatch for ${route.path}`,
   );
+  if (route.noindex) {
+    expect(
+      html.includes('<meta name="robots" content="noindex, nofollow" />'),
+      `missing noindex robots meta for ${route.path}`,
+    );
+  }
 
   const structuredMatch = html.match(
     /<script id="structured-data" type="application\/ld\+json">([\s\S]*?)<\/script>/,
@@ -74,10 +80,17 @@ expect(existsSync(sitemapPath), 'missing dist/sitemap.xml');
 if (existsSync(sitemapPath)) {
   const sitemap = readFileSync(sitemapPath, 'utf-8');
   for (const route of seoRoutes) {
-    expect(
-      sitemap.includes(`<loc>${canonicalUrl(route.path)}</loc>`),
-      `sitemap missing ${route.path}`,
-    );
+    if (route.noindex) {
+      expect(
+        !sitemap.includes(`<loc>${canonicalUrl(route.path)}</loc>`),
+        `sitemap should exclude noindex route ${route.path}`,
+      );
+    } else {
+      expect(
+        sitemap.includes(`<loc>${canonicalUrl(route.path)}</loc>`),
+        `sitemap missing ${route.path}`,
+      );
+    }
   }
 }
 

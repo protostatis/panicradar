@@ -47,6 +47,14 @@ test('previously missing SEO routes are present', () => {
   }
 });
 
+test('research portfolio previews are marked noindex', () => {
+  for (const path of ['/portfolio', '/portfolio/replay', '/portfolio/full']) {
+    const route = seoRoutes.find((r) => r.path === path);
+    assert.ok(route, `missing SEO route ${path}`);
+    assert.equal(route.noindex, true, `${path} should be noindex while research preview`);
+  }
+});
+
 test('unknown or prototype-like guide slugs do not resolve', () => {
   assert.equal(learnPageMap.constructor, undefined);
   assert.equal(learnPageMap.toString, undefined);

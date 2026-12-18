@@ -60,6 +60,15 @@ const replaceMeta = (html, route, template) => {
     `<link rel="canonical" href="${url}" />`,
   );
 
+  if (route.noindex) {
+    const robotsTag = '<meta name="robots" content="noindex, nofollow" />';
+    if (/<meta name="robots"[^>]*>/.test(result)) {
+      result = result.replace(/<meta name="robots"[^>]*>/, robotsTag);
+    } else {
+      result = result.replace('</head>', `    ${robotsTag}\n  </head>`);
+    }
+  }
+
   const structured = JSON.stringify(routeStructuredData(route)).replace(/</g, '\\u003c');
   replaceFirst(
     /<script[^>]*id="structured-data"[^>]*>[\s\S]*?<\/script>/,
@@ -116,6 +125,7 @@ function renderLearnFallback(slug) {
 
 function buildSitemap() {
   const urls = seoRoutes
+    .filter((route) => !route.noindex)
     .map(
       (route) => `  <url>
     <loc>${escapeHtml(canonicalUrl(route.path))}</loc>

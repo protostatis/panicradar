@@ -1,0 +1,1793 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="robots" content="noindex, nofollow" />
+<title>Crypto Portfolio Replay — weekly walk-forward</title>
+<style>
+  :root{
+    --bg:#08101d; --bg2:#0b1526; --panel:#101b2f; --panel2:#0c1628; --line:#1e2e49; --line2:#2a3d5e;
+    --txt:#e8eef8; --muted:#8fa1bb; --dim:#6b7d98; --grid:#182640;
+    --ai:#22c55e; --static:#38bdf8; --equal:#a78bfa; --mom:#f59e0b; --btc:#fb923c; --eth:#818cf8; --usd:#64748b;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--txt);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;overflow-x:hidden}
+  body{background:radial-gradient(1100px 500px at 15% -10%, #10223d 0%, transparent 60%),radial-gradient(900px 500px at 100% 0%, #0f1e35 0%, transparent 55%),var(--bg)}
+  .num{font-variant-numeric:tabular-nums}
+  .app{max-width:1920px;margin:0 auto;padding:14px 18px 16px;height:100vh;display:grid;grid-template-rows:auto auto minmax(0,1fr) 190px;gap:10px}
+  /* header */
+  .top{display:flex;align-items:center;justify-content:space-between;gap:16px;min-width:0}
+  .brand{min-width:0}
+  h1{font-size:18px;line-height:1.2;margin:0;font-weight:660;letter-spacing:.1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .sub{color:var(--muted);font-size:11.5px;margin-top:3px;line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .top-actions{display:flex;align-items:center;gap:8px;flex:0 0 auto}
+  .pill{display:inline-flex;align-items:center;gap:8px;font-size:11.5px;color:#cbd9ee;background:rgba(18,32,54,.8);border:1px solid var(--line);border-radius:999px;padding:5px 10px;white-space:nowrap}
+  .pill .dot{width:7px;height:7px}
+  .pill b{color:#fff;font-weight:600}
+  .ghostbtn{display:inline-flex;align-items:center;gap:6px;background:#15233c;border:1px solid var(--line2);color:var(--txt);border-radius:8px;padding:6px 11px;font-size:12px;cursor:pointer;white-space:nowrap}
+  .ghostbtn:hover{background:#1b2c4a;border-color:#3a5075}
+  .info{display:inline-flex;align-items:center;justify-content:center;width:14px;height:14px;border-radius:50%;border:1px solid #3a4e70;color:#9db0cc;font-size:9px;font-weight:700;margin-left:4px;cursor:help;vertical-align:middle;flex:0 0 auto;line-height:1;background:rgba(255,255,255,.02)}
+  .info:hover{color:#fff;border-color:#9db0cc;background:#1d2f4f}
+  /* panels */
+  .panel{background:linear-gradient(180deg,#101b2f 0%,#0e182b 100%);border:1px solid var(--line);border-radius:12px;box-shadow:0 4px 18px rgba(0,0,0,.18);min-width:0}
+  .panel{padding:10px 12px}
+  /* timebar */
+  .timebar{display:flex;align-items:center;gap:12px;padding:8px 12px;flex-wrap:wrap}
+  .tb-left{display:flex;align-items:center;gap:6px;flex:0 0 auto}
+  .btn-group{display:inline-flex;gap:0;border:1px solid var(--line2);border-radius:8px;overflow:hidden;background:#142139}
+  .btn-group button{border:none;border-radius:0;background:transparent;padding:6px 8px;font-size:12px}
+  .btn-group button + button{border-left:1px solid var(--line)}
+  button{background:#15243e;color:var(--txt);border:1px solid var(--line2);border-radius:8px;padding:6px 10px;font-size:12px;cursor:pointer;line-height:1.25;white-space:nowrap}
+  button:hover{background:#1c2e4d;border-color:#3a5075}
+  button.primary{background:#1b7a4b;border-color:#23985f;grid-column:auto}
+  button.primary:hover{background:#218c58;border-color:#34b574}
+  .tb-mid{display:flex;align-items:center;gap:10px;flex:1 1 280px;min-width:220px}
+  .date-wrap{display:flex;align-items:baseline;gap:8px;flex:0 0 auto}
+  .datebig{font-size:14px;font-weight:650;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .frameidx{font-size:11px;color:var(--dim);font-variant-numeric:tabular-nums;white-space:nowrap}
+  input[type=range]{flex:1 1 200px;min-width:140px;accent-color:#38bdf8;height:4px}
+  .tb-right{display:flex;align-items:center;gap:8px;flex:0 0 auto;flex-wrap:wrap}
+  .riskbar{flex:0 0 100%;display:flex;align-items:flex-start;gap:8px;border-top:1px solid #3a2f1f;color:#e8d9b5;font-size:10.5px;line-height:1.45;padding-top:6px;margin-top:2px}
+  .riskbar b{color:#fde68a}
+  .riskbar .warnmark{color:#fbbf24;flex:0 0 auto}
+  select{background:#142139;color:var(--txt);border:1px solid var(--line2);border-radius:8px;padding:5px 7px;font-size:12px}
+  select:disabled{opacity:.55}
+  .selwrap{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;color:var(--muted)}
+  .chip{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;padding:4px 8px;border:1px solid var(--line);border-radius:999px;cursor:pointer;user-select:none;background:var(--panel2);color:#cbd9ee;white-space:nowrap}
+  .chip input{margin:0;accent-color:#38bdf8}
+  /* main layout */
+  .main-grid{display:grid;grid-template-columns:minmax(0,1fr) clamp(310px,25.5vw,390px);gap:10px;min-height:0}
+  .right-col{min-height:0;overflow:auto;display:flex;flex-direction:column}
+  .bottom-grid{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) minmax(0,.86fr);gap:10px;min-height:0}
+  .panel.chart-panel,.bottom-grid .panel,.right-col .panel{display:flex;flex-direction:column;min-height:0;overflow:hidden}
+  .ph{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:4px;min-height:22px}
+  .ptitle{font-size:12px;color:#c6d4e8;font-weight:600;letter-spacing:.15px;display:flex;align-items:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:0 0 auto;max-width:100%}
+  .framesub{font-size:10.5px;color:var(--dim);white-space:nowrap}
+  .chartbox{position:relative;flex:1;min-height:0;width:100%}
+  /* legend in equity header */
+  .legend{display:flex;gap:5px;flex-wrap:wrap;align-items:center;justify-content:flex-end}
+  .lchip{display:inline-flex;align-items:center;gap:5px;font-size:11px;padding:3px 7px;border:1px solid var(--line);border-radius:7px;background:var(--panel2);cursor:pointer;user-select:none;white-space:nowrap;color:#cbd9ee}
+  .lchip:hover{border-color:#3a5075}
+  .lchip.off{opacity:.38}
+  .lchip .lval{font-weight:650;color:#fff;font-variant-numeric:tabular-nums}
+  .dot{width:8px;height:8px;border-radius:50%;display:inline-block;flex:0 0 auto}
+  /* snapshot */
+  .snapshot{flex:1}
+  .snapshot .hero{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:2px 0 6px;border-bottom:1px solid var(--line);margin-bottom:5px}
+  .seedline{font-size:10.5px;color:var(--muted);margin:0 0 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+  .seedline b{color:#cbd9ee;font-weight:600}
+  .k{font-size:10px;text-transform:uppercase;letter-spacing:.65px;color:var(--muted);display:flex;align-items:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .hero-v{font-size:27px;font-weight:700;line-height:1.12;margin-top:3px;font-variant-numeric:tabular-nums;letter-spacing:-.3px}
+  .hero-s{font-size:11px;color:var(--muted);margin-top:2px;white-space:nowrap}
+  .gapbox{text-align:right;flex:0 0 auto}
+  .gap-v{font-size:20px;font-weight:700;line-height:1.2;margin-top:4px;font-variant-numeric:tabular-nums}
+  .gap-s{font-size:10.5px;color:var(--dim);margin-top:2px;white-space:nowrap}
+  .pos{color:#4ade80}.neg{color:#f87171}
+  .metric-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:7px}
+  .metric{background:rgba(10,20,36,.6);border:1px solid var(--line);border-radius:9px;padding:6px 8px;min-width:0}
+  .mv{font-size:16px;font-weight:650;margin-top:2px;font-variant-numeric:tabular-nums;line-height:1.2}
+  .ms{font-size:10px;color:var(--dim);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .alloc{margin-top:auto;padding-top:4px}
+  .alloc-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:5px}
+  .allocbar{display:flex;height:10px;border-radius:6px;overflow:hidden;background:#0a1424;border:1px solid var(--line);margin-bottom:6px}
+  .allocbar .seg{height:100%;transition:width .12s linear}
+  .wtiles{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+  .wtile{background:rgba(10,20,36,.6);border:1px solid var(--line);border-radius:8px;padding:4px 8px;min-width:0}
+  .wtile .k{font-size:10px;letter-spacing:.4px;gap:4px}
+  .wtile .v{font-size:14.5px;font-weight:650;font-variant-numeric:tabular-nums;margin-top:1px}
+  .wtile .wr{font-size:9px;color:var(--dim);margin-top:1px;white-space:nowrap;font-variant-numeric:tabular-nums;overflow:hidden;text-overflow:ellipsis}
+  /* leaderboard */
+  .leader{overflow:hidden}
+  .ltable{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;justify-content:flex-start}
+  .lrow{display:grid;grid-template-columns:minmax(0,1.25fr) auto auto auto;gap:7px;align-items:center;padding:3.5px 1px;font-size:11px;border-top:1px solid rgba(30,46,73,.55);font-variant-numeric:tabular-nums}
+  .lrow:first-child{border-top:none}
+  .lrow.head{color:var(--dim);font-size:9px;text-transform:uppercase;letter-spacing:.45px;padding-top:0;padding-bottom:2px;border-top:none}
+  .lname{display:flex;align-items:center;gap:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#cbd9ee}
+  .lrow.me .lname{color:#fff;font-weight:650}
+  .lval{text-align:right;color:#e8eef8;white-space:nowrap}
+  .lret{text-align:right;white-space:nowrap;min-width:58px}
+  .lvsai{text-align:right;white-space:nowrap;min-width:62px}
+  .lrow.head .lval,.lrow.head .lret,.lrow.head .lvsai{color:var(--dim)}
+  .leader-note{font-size:9.5px;line-height:1.35;color:var(--dim);padding:4px 2px 0;flex:0 0 auto}
+  /* bottom charts */
+  .rellegend{display:flex;gap:10px;align-items:center;font-size:10.5px;color:var(--muted);flex-wrap:wrap}
+  /* guide drawer */
+  .backdrop{position:fixed;inset:0;background:rgba(3,8,16,.6);backdrop-filter:blur(2px);opacity:0;pointer-events:none;transition:opacity .16s;z-index:40}
+  .backdrop.show{opacity:1;pointer-events:auto}
+  .drawer{position:fixed;top:0;right:0;height:100%;width:min(470px,92vw);background:#0d182b;border-left:1px solid #2a3d5e;box-shadow:-16px 0 40px rgba(0,0,0,.45);transform:translateX(102%);transition:transform .2s ease;z-index:50;display:flex;flex-direction:column}
+  .drawer.show{transform:translateX(0)}
+  .drawer-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;padding:16px 18px 12px;border-bottom:1px solid var(--line)}
+  .drawer-title{font-size:16px;font-weight:650}
+  .drawer-sub{font-size:11.5px;color:var(--muted);margin-top:2px}
+  .drawer-body{padding:14px 18px 24px;overflow:auto;font-size:12.5px;line-height:1.65;color:#c6d4e8}
+  .drawer-body h3{font-size:12.5px;color:#fff;margin:16px 0 4px;letter-spacing:.2px}
+  .drawer-body h3:first-child{margin-top:0}
+  .drawer-body p{margin:4px 0}
+  .drawer-body ul{margin:4px 0 0 17px;padding:0}
+  .drawer-body li{margin:3px 0}
+  .drawer-body b{color:#fff}
+  .drawer-body .callout{background:#12233c;border:1px solid #2a3d5e;border-radius:9px;padding:9px 11px;margin:10px 0;color:#cfe0f5}
+  .drawer-body .term{display:grid;grid-template-columns:86px 1fr;gap:3px 10px;font-size:12px;margin-top:4px}
+  .drawer-body .term b{color:#fff;white-space:nowrap}
+  .closebtn{background:transparent;border:1px solid var(--line2);border-radius:8px;padding:4px 8px;font-size:13px;color:var(--muted)}
+  .closebtn:hover{color:#fff;background:#1b2c4a}
+  /* tooltip */
+  #tip{position:fixed;z-index:99;pointer-events:none;background:#0a1322;border:1px solid #2a3d5e;border-radius:9px;padding:8px 10px;font-size:12px;line-height:1.45;color:#e6edf7;max-width:370px;box-shadow:0 12px 34px rgba(0,0,0,.55);opacity:0;transition:opacity .06s}
+  #tip.show{opacity:1}
+  #tip b{color:#fff}
+  #tip .trow{display:flex;justify-content:space-between;gap:16px;font-variant-numeric:tabular-nums;white-space:nowrap}
+  #tip .tdot{width:8px;height:8px;border-radius:50%;display:inline-block;margin-right:5px}
+  #tip .tsub{color:#93a4bd;margin-top:5px;font-size:11px;line-height:1.4}
+  .footer{font-size:10.5px;color:var(--dim);padding:0 2px;display:flex;justify-content:space-between;gap:12px;align-items:center;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+  .eyebrow{font-size:9.5px;letter-spacing:1.05px;text-transform:uppercase;color:#7dd3fc;font-weight:700;margin-bottom:2px}
+  .minibtn{background:#14233b;border:1px solid #2a3d5e;color:#cbd9ee;border-radius:7px;padding:3px 8px;font-size:10.5px;cursor:pointer;white-space:nowrap}
+  .minibtn:hover{background:#1c2f4d;color:#fff;border-color:#3a5075}
+  .linkbtn{background:none;border:none;color:#7dd3fc;font-size:11.5px;padding:0;cursor:pointer;text-decoration:underline;text-underline-offset:2px}
+  .modal-backdrop{position:fixed;inset:0;background:rgba(3,8,16,.74);backdrop-filter:blur(4px);z-index:70;display:flex;align-items:center;justify-content:center;padding:18px;opacity:0;pointer-events:none;transition:opacity .16s}
+  .modal-backdrop.show{opacity:1;pointer-events:auto}
+  .modal{width:min(680px,100%);max-height:calc(100vh - 36px);overflow:auto;background:linear-gradient(180deg,#12213a,#0d182b);border:1px solid #2f4568;border-radius:16px;box-shadow:0 30px 80px rgba(0,0,0,.62);transform:translateY(8px) scale(.99);transition:transform .16s}
+  .modal-backdrop.show .modal{transform:none}
+  .modal-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:18px 20px 0}
+  .modal-kicker{font-size:10px;letter-spacing:.85px;text-transform:uppercase;color:#7dd3fc;font-weight:700}
+  .modal-title{font-size:21px;font-weight:680;line-height:1.25;margin-top:4px;letter-spacing:-.2px}
+  .modal-body{padding:10px 20px 2px;font-size:13px;line-height:1.68;color:#c6d4e8}
+  .modal-body p{margin:6px 0}
+  .modal-body ul{margin:6px 0 0 18px;padding:0}
+  .modal-body li{margin:4px 0}
+  .modal-body b{color:#fff}
+  .modal-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 20px 18px}
+  .dots{display:flex;gap:6px;align-items:center}
+  .dots .dotbtn{width:7px;height:7px;border-radius:99px;background:#2a3d5e;border:none;padding:0;min-width:0;cursor:pointer;transition:all .15s}
+  .dots .dotbtn.active{background:#38bdf8;width:22px}
+  .modal-nav{display:flex;gap:8px;align-items:center}
+  .modal-nav button:disabled{opacity:.35;cursor:default}
+  .flow{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:12px 0}
+  .flowstep{background:#0c1729;border:1px solid #24385a;border-radius:10px;padding:9px 10px;font-size:11.5px;line-height:1.45;color:#b9c9e0}
+  .flowstep b{display:block;font-size:9.5px;color:#7dd3fc;letter-spacing:.7px;text-transform:uppercase;margin-bottom:3px}
+  .legendgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+  .lgitem{background:#0c1729;border:1px solid #24385a;border-radius:9px;padding:8px 10px;font-size:12px;line-height:1.5}
+  .lgitem b{display:flex;align-items:center;gap:6px;color:#fff;margin-bottom:2px;font-size:12px}
+  .takeaway{background:#102a24;border:1px solid #1f6f4a;color:#d1fae5;border-radius:10px;padding:10px 12px;margin:10px 0;font-size:12.5px;line-height:1.6}
+  .takeaway.warn{background:#2a2212;border-color:#6b5320;color:#fde8b0}
+  .explain-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}
+  .explain-card{background:#0c1729;border:1px solid #24385a;border-radius:10px;padding:9px 11px;font-size:12px;line-height:1.55}
+  .explain-card .k{font-size:9.5px;letter-spacing:.6px;text-transform:uppercase;color:#7dd3fc;margin-bottom:3px}
+  .explain-card .big{font-size:17px;font-weight:650;color:#fff;font-variant-numeric:tabular-nums}
+  .explain-card .sub{color:var(--muted);font-size:11px;margin-top:2px}
+  @media (max-width:640px){.flow{grid-template-columns:1fr 1fr}.legendgrid,.explain-grid{grid-template-columns:1fr}}
+  /* responsive */
+  @media (min-width:1101px) and (max-height:740px){
+    html,body{height:auto}
+    body{min-height:100vh}
+    .app{height:auto;min-height:100vh;grid-template-rows:auto auto 430px 190px}
+    .right-col{overflow:visible}
+  }
+  @media (max-width:1100px){
+    html,body{height:auto}
+    .app{height:auto;display:flex;flex-direction:column;padding:12px;gap:10px}
+    .sub{white-space:normal}
+    .top{flex-wrap:wrap;align-items:flex-start}
+    .main-grid,.bottom-grid{grid-template-columns:1fr;min-height:auto}
+    .right-col{display:flex;flex-direction:column;overflow:visible}
+    #eq-wrap{height:320px;flex:none}
+    #w-wrap{height:180px;flex:none}
+    #rel-wrap{height:180px;flex:none}
+    .chart-panel,.bottom-grid .panel{overflow:visible}
+    .timebar{gap:8px}
+    .tb-mid{flex-basis:100%;order:3}
+    .footer{display:none}
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <div class="brand">
+      <div class="eyebrow">crypto_portfolio_manager · research replay</div>
+      <h1 id="h1">Crypto Portfolio Replay</h1>
+      <div class="sub" id="sub"></div>
+    </div>
+    <div class="top-actions">
+      <span class="pill" id="latest-pill" data-tip="Final backtest allocation chosen at the last replay frame, held for the next 7 days in the backtest. Not a live signal or advice."></span>
+      <button class="ghostbtn" id="btn-tour" data-tip="Open the 5-step starter guide again.">✨ Starter guide</button>
+      <button class="ghostbtn" id="btn-guide" data-tip="Open the glossary: definitions of every metric and chart in plain English.">📖 Glossary</button>
+      <a class="ghostbtn" href="algorithms.html" target="_blank" rel="noopener noreferrer" data-tip="Open the LaTeX-style mini paper: exact rules, equations, custom loss/fitness, costs and limitations for each strategy.">📄 Algorithm paper ↗</a>
+    </div>
+  </header>
+
+  <section class="timebar panel">
+    <div class="tb-left">
+      <button class="primary" id="btn-play" data-tip="<b>Play the replay.</b><br>Advances automatically one frame (one week) at a time. At 1× speed that is about 12 weeks per second. Press again to pause; Space also toggles play/pause.">▶ Play</button>
+      <div class="btn-group">
+        <button id="btn-prev" data-tip="Step back one frame (one week).">◀ 1w</button>
+        <button id="btn-next" data-tip="Step forward one frame (one week).">1w ▶</button>
+      </div>
+      <div class="btn-group">
+        <button id="btn-yr-prev" data-tip="Jump back about one year (52 weekly frames).">−1y</button>
+        <button id="btn-yr-next" data-tip="Jump forward about one year (52 weekly frames).">+1y</button>
+      </div>
+      <div class="btn-group">
+        <button id="btn-start" data-tip="Jump to the first frame (2016-05-26, everything starts at $1,000).">⏮</button>
+        <button id="btn-end" data-tip="Jump to the latest frame (2026-12-17).">⏭</button>
+      </div>
+    </div>
+    <div class="tb-mid">
+      <div class="date-wrap">
+        <span class="datebig" id="cur-date">—</span>
+        <span class="frameidx" id="frame-count">—</span>
+      </div>
+      <input type="range" id="slider" min="0" max="0" value="0" step="1" data-tip="<b>Frame scrubber.</b><br>Drag to jump to any weekly frame. Keyboard: ←/→ step one week, Space plays/pauses. You can also click or drag on any chart." />
+    </div>
+    <div class="tb-right">
+      <label class="selwrap" id="policy-wrap" style="display:none" data-tip="<b>Primary policy.</b>"><span id="policy-label">Policy</span> <select id="policy-sel"></select></label>
+      <label class="selwrap" id="seed-wrap" data-tip="<b>Which Adaptive Core path to show.</b><br><b>Ensemble (8 seeds)</b> averages 8 seeded GA runs (seeds 0–7). Pick a single seed to inspect one trajectory. The green band on the chart is always the min–max range across seeds. The model's path — especially the latest allocation — is seed-sensitive; the risk profile is stable."><span id="seed-label">Adaptive Core</span> <select id="seed-sel"></select></label>
+      <label class="selwrap" data-tip="<b>Playback speed.</b><br>How fast frames advance when you press Play. 1× ≈ 12 weeks per second; 0.5× is slower, 4×/8× faster.">Speed <select id="speed">
+        <option value="1">0.5×</option>
+        <option value="2" selected>1×</option>
+        <option value="4">2×</option>
+        <option value="8">4×</option>
+        <option value="16">8×</option>
+      </select></label>
+      <label class="chip" data-tip="<b>Log scale (logarithmic y-axis).</b><br>On a normal axis, early years look flat because $1,000 → $2,000 is tiny next to $100,000. On a log scale, equal vertical distance = equal percentage gain: a 2× gain is the same height whether you have $1k or $100k. Turn it off to see raw dollar amounts."><input type="checkbox" id="chk-log" checked> Log scale <span class="info">?</span></label>
+      <label class="chip" data-tip="<b>Ghost future.</b><br>When on, the part of each line after the selected frame is shown faintly so you keep context. Turn it off to see only what was known up to the selected frame (no peeking ahead)."><input type="checkbox" id="chk-ghost" checked> Ghost <span class="info">?</span></label>
+    </div>
+    <div class="riskbar" role="note" aria-label="Research backtest disclosures">
+      <span class="warnmark" aria-hidden="true">◆</span>
+      <span><b>Research backtest only — historical simulation, not live signals or investment advice.</b> Macro Allocator is experimental (not validated; macro history reconstructed, not PIT-vintage). Cost assumptions differ: Macro Allocator pays 10 bps per L1 turnover; Adaptive Core and benchmarks are gross of explicit costs. 1wk momentum is costless and high turnover — a gross upper bound.</span>
+    </div>
+  </section>
+
+  <main class="main-grid">
+    <section class="panel chart-panel">
+      <div class="ph">
+        <div class="ptitle">Equity curves · $1k start <span class="info" id="eq-info" data-tip="<b>How $1,000 would have grown under each rule.</b><br>Bold lines = path up to the selected frame; faint lines = future (if Ghost is on). All start at $1,000 on the first frame. The green band is the min–max range across 8 seeds (GA randomness); the bold green line is the 8-seed mean unless you pick one seed above. Hover any chart to see exact values for that week. Click legend chips to toggle series.">?</span></div>
+        <div class="legend" id="legend"></div>
+      </div>
+      <div class="chartbox" id="eq-wrap"></div>
+    </section>
+
+    <aside class="right-col">
+      <section class="panel snapshot">
+        <div class="ph">
+          <div class="ptitle">Frame snapshot <span class="info" id="snap-info" data-tip="<b>Everything as of the selected weekly frame.</b><br>Values and stats on this card are computed using only data up to this frame (start → frame). The 'next-week allocation' is the recipe chosen at this frame for the following 7 days.">?</span></div>
+          <button class="minibtn" id="btn-explain" data-tip="Open a plain-English explanation of everything on screen at this frame, using the current numbers.">✨ Explain frame</button>
+        </div>
+        <div class="hero">
+          <div style="min-width:0">
+            <div class="k"><span id="m-val-label">Adaptive Core value (from $1,000)</span> <span class="info" id="val-info" data-tip="<b>What $1,000 became.</b><br>If you had started with $1,000 on the first frame and followed the Adaptive Core's weekly allocation recipe ever since, this is your portfolio value at this frame. All strategies start at $1,000 so they can be compared fairly. It is split between BTC, ETH, and cash.">?</span></div>
+            <div class="hero-v" id="m-ai">—</div>
+            <div class="hero-s" id="m-ai-sub">—</div>
+          </div>
+          <div class="gapbox">
+            <div class="k">vs Fixed Mix 60/30/10 <span class="info" data-tip="<b>Is the Adaptive Core beating the simple baseline?</b><br>Compares the Adaptive Core's value with a boring benchmark: 60% BTC, 30% ETH, 10% USD, rebalanced back to those weights every week. +10% means the Adaptive Core is 10% ahead; −10% means it is 10% behind. This is the key 'does the clever part actually help?' number.">?</span></div>
+            <div class="gap-v" id="m-gap">—</div>
+            <div class="gap-s" id="m-gap-sub">—</div>
+          </div>
+        </div>
+        <div class="seedline" id="m-seedline">—</div>
+        <div class="metric-grid">
+          <div class="metric"><div class="k"><span id="m-cagr-label">Adaptive Core CAGR</span> <span class="info" data-tip="<b>CAGR = Compound Annual Growth Rate.</b><br>The steady yearly return that would turn the starting $1,000 into the current value if growth happened smoothly. Example: 50% CAGR means money grew about 1.5× per year on average. It hides the bumps — check Max Drawdown for how painful the ride was. Measured from the first frame to the selected frame.">?</span></div><div class="mv" id="m-cagr">—</div><div class="ms" id="m-cagr-sub">—</div></div>
+          <div class="metric"><div class="k"><span id="m-sharpe-label">Adaptive Core Sharpe</span> <span class="info" data-tip="<b>Sharpe ratio = a rough 'smoothness / risk-adjusted return' score.</b><br>It divides average weekly return by how much weekly returns bounce around (volatility), scaled to a yearly basis. Higher is better: more return for less bumpiness. Rough guide: below 1 = meh, around 1 = decent, above 2 = very smooth. It does not measure how deep a crash went — that is Max Drawdown.">?</span></div><div class="mv" id="m-sharpe">—</div><div class="ms" id="m-sharpe-sub">—</div></div>
+          <div class="metric"><div class="k"><span id="m-dd-label">Max drawdown</span> <span class="info" data-tip="<b>Max drawdown = the worst peak-to-valley drop so far.</b><br>If it says −50%, it means at some point your portfolio fell 50% from its previous high before recovering (or before this frame). It answers: 'what is the worst temporary loss I would have had to sit through?' Smaller negative number = gentler ride.">?</span></div><div class="mv" id="m-dd">—</div><div class="ms" id="m-dd-sub">—</div></div>
+          <div class="metric"><div class="k"><span id="m-1y-label">1-year return</span> <span class="info" data-tip="<b>How much the Adaptive Core made over the last 52 weekly frames.</b><br>The cumulative return from 52 frames before the selected frame to the selected frame. Good for seeing recent conditions instead of the whole 10-year average. Compares with Fixed Mix 60/30/10.">?</span></div><div class="mv" id="m-1y">—</div><div class="ms" id="m-1y-sub">—</div></div>
+        </div>
+        <div class="alloc">
+          <div class="alloc-head">
+            <div class="ptitle">Next-week weights <span class="info" id="alloc-info" data-tip="<b>What the Adaptive Core's weekly recipe is doing.</b><br>The recipe chosen at this frame, held for the following 7 days: % BTC (orange), % ETH (purple), % USD/cash (grey); they add to 100%. The model is fitted to the week that just ended, so it mostly tilts toward what recently did well and keeps a cash cushion — it is not predicting the future.">?</span></div>
+            <div class="framesub" id="w-note">—</div>
+          </div>
+          <div class="allocbar" id="allocbar"></div>
+          <div class="wtiles">
+            <div class="wtile" data-tip="<b>BTC weight at this frame.</b><br>Percentage of the total portfolio the Adaptive Core puts in Bitcoin for the next 7-day window. More BTC = more upside and more crash risk. In ensemble mode the small line shows the min–max across the 8 seeds."><div class="k"><span class="dot" style="background:#fb923c"></span>BTC</div><div class="v" id="w-btc">—</div><div class="wr" id="w-btc-r"></div></div>
+            <div class="wtile" data-tip="<b>ETH weight at this frame.</b><br>Percentage of the total portfolio the Adaptive Core puts in Ethereum for the next 7-day window. More ETH = more risk/upside; the model can cut ETH to nearly zero. In ensemble mode the small line shows the min–max across the 8 seeds."><div class="k"><span class="dot" style="background:#818cf8"></span>ETH</div><div class="v" id="w-eth">—</div><div class="wr" id="w-eth-r"></div></div>
+            <div class="wtile" data-tip="<b>USD (cash) weight at this frame.</b><br>Percentage held in cash for the next 7-day window. This is the Adaptive Core's safety cushion: more USD means it is de-risking. Average is about one-third, which is why the Adaptive Core's ride is smoother than Fixed Mix 60/30/10. In ensemble mode the small line shows the min–max across the 8 seeds."><div class="k"><span class="dot" style="background:#64748b"></span>USD</div><div class="v" id="w-usd">—</div><div class="wr" id="w-usd-r"></div></div>
+          </div>
+        </div>
+      </section>
+
+    </aside>
+  </main>
+
+  <section class="bottom-grid">
+    <div class="panel">
+      <div class="ph">
+        <div class="ptitle">Allocation → next week <span class="info" id="allocchart-info" data-tip="<b>Stacked allocation over time.</b><br>Each vertical slice is a weekly frame: how much of the portfolio went to BTC (orange), ETH (purple), and USD/cash (grey) for the following week. The bold part is up to the selected frame; faint is future. Hover to see exact weights.">?</span></div>
+        <div class="framesub" id="w-note2"></div>
+      </div>
+      <div class="chartbox" id="w-wrap"></div>
+    </div>
+    <div class="panel">
+      <div class="ph">
+        <div class="ptitle"><span id="rel-title-text">Relative vs Adaptive Core (Adaptive Core ÷ benchmark)</span> <span class="info" id="rel-info" data-tip="<b>Who is ahead, Adaptive Core or the simple benchmark?</b><br>Each line is the Adaptive Core's portfolio value divided by a benchmark's value at the same frame. Above 1× the Adaptive Core is ahead; below 1× it is behind; 1× means tied. A rising blue line = Adaptive Core pulling ahead of Fixed Mix 60/30/10; falling = falling behind.">?</span></div>
+        <div class="rellegend"><span><span class="dot" style="background:#38bdf8;margin-right:4px"></span><span id="rel-leg-static">Adaptive Core ÷ Fixed Mix</span></span><span><span class="dot" style="background:#a78bfa;margin-right:4px"></span><span id="rel-leg-equal">Adaptive Core ÷ equal</span></span></div>
+      </div>
+      <div class="chartbox" id="rel-wrap"></div>
+    </div>
+    <div class="panel leader">
+      <div class="ph">
+        <div class="ptitle">Leaderboard <span class="info" id="leader-info" data-tip="<b>All rules side by side, as of the selected frame.</b><br>Value = $1,000 grown under each rule. Return = total % gain since the first frame. vs Core = how far ahead/behind each rule is compared with the Adaptive Core (positive = benchmark ahead of Adaptive Core).">?</span></div>
+        <div class="framesub" id="leader-sub">value · return · vs Core</div>
+      </div>
+      <div class="ltable" id="ltable"></div>
+      <div class="leader-note" id="leader-note">*1wk momentum is costless in replay and turns over ~0.58× one-way per week — gross upper bound.</div>
+    </div>
+  </section>
+
+  <div class="footer" id="foot"></div>
+</div>
+
+<div class="backdrop" id="guideBackdrop"></div>
+<aside class="drawer" id="guide" aria-label="How to read this">
+  <div class="drawer-head">
+    <div>
+      <div class="drawer-title">How to read this</div>
+      <div class="drawer-sub">Plain-English guide to the replay</div>
+    </div>
+    <button class="closebtn" id="guide-close">✕</button>
+  </div>
+  <div class="drawer-body">
+    <div class="callout"><b>Short version:</b> this replays a simple weekly Adaptive Core portfolio recipe over 552 weeks (2016–2026) and compares it with dumb rules. The Adaptive Core mostly holds about 1/3 cash and splits the rest roughly between BTC and ETH, so it falls less in crashes but also grows less in booms. It is a <b>de-risked fixed-weight mix</b>, not a market-timing oracle. This is a <b>research backtest only</b> — not live signals and not investment advice.</div>
+    <h3>What is a “frame”?</h3>
+    <p>A frame is the end of one 7-day rebalance window. One frame = one week. Stepping through frames replays history one week at a time. Everything on screen updates “as of” the selected frame (using only data up to that date).</p>
+    <h3>What is the Adaptive Core allocation doing?</h3>
+    <p>Every week the model tweaks a recipe of how much to hold in BTC, ETH, and cash (USD) so that it <i>would have</i> done well over the week that just ended. That recipe is then held for the <b>next</b> 7 days. It sees no future data — it is a slow momentum tilt with a cash cushion, refit each week.</p>
+    <ul>
+      <li><b>Adaptive Core weights</b> = the recipe chosen at the selected frame for the following week. They always add to 100%.</li>
+      <li><b>More USD</b> = more defensive (smaller crashes, smaller booms). <b>More BTC/ETH</b> = more risk and upside.</li>
+      <li>The Adaptive Core curve at a frame shows what $1,000 became by following the recipes picked in earlier frames.</li>
+    </ul>
+    <h3>What are the other lines?</h3>
+    <div class="term">
+      <b>Fixed Mix 60/30/10</b><span>60% BTC, 30% ETH, 10% USD, rebalanced back to those weights every week. The main “boring baseline”.</span>
+      <b>Equal weight</b><span>1/3 BTC, 1/3 ETH, 1/3 USD, rebalanced weekly.</span>
+      <b>1wk momentum*</b><span>Hold whichever of BTC or ETH went up more last week, 100% invested. A simple trend-chasing rule. *Costless in this replay and very high turnover — a gross upper bound.</span>
+      <b>BTC / ETH</b><span>Holding 100% of that coin.</span>
+    </div>
+    <h3>Metric definitions (ELI5)</h3>
+    <div class="term">
+      <b>CAGR</b><span>The steady yearly growth rate that would turn the starting $1,000 into today's value if growth were smooth. Hides the bumps.</span>
+      <b>Sharpe</b><span>Return per unit of bumpiness: average weekly return ÷ how much weekly returns swing, scaled to a year. Higher = smoother ride; rough guide ~1 is decent. Doesn't measure crash depth.</span>
+      <b>Max drawdown</b><span>The worst peak-to-valley drop up to the frame. −50% = half your money was temporarily gone at the worst moment. Smaller negative = gentler.</span>
+      <b>vs Fixed Mix</b><span>Adaptive Core's value compared with Fixed Mix 60/30/10. +10% = Adaptive Core 10% ahead; −10% = 10% behind.</span>
+      <b>Relative chart</b><span>Adaptive Core ÷ benchmark. Above 1× = Adaptive Core ahead; below 1× = behind; flat at 1× = tied.</span>
+      <b>Log scale</b><span>Equal vertical distance = equal % gain. A 2× gain looks the same height at $1k and $100k. Turn off for raw dollars.</span>
+      <b>Ghost</b><span>Faint lines show the future path after the selected frame. Turn off to hide what happens next.</span>
+    </div>
+    <h3>Seed variance — why the Adaptive Core line has a band</h3>
+    <div id="guide-seed"></div>
+    <div id="guide-challenger" style="display:none">
+      <h3>Challenger policy</h3>
+      <div id="guide-challenger-body"></div>
+    </div>
+    <h3>What to notice</h3>
+    <ul>
+      <li>Later frames are dominated by how the Adaptive Core did vs Fixed Mix in bull vs bear regimes. Use −1y / +1y and Play to jump around.</li>
+      <li>The Adaptive Core's cash weight averages ~1/3; it cuts risk in bad stretches but lags in strong rallies.</li>
+      <li>In 2022–2026 its active timing added nothing measurable over simply holding equal weights — the smoother ride comes from the cash cushion.</li>
+    </ul>
+  </div>
+</aside>
+
+<div class="modal-backdrop" id="tour-backdrop">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="tour-title">
+    <div class="modal-head">
+      <div><div class="modal-kicker" id="tour-kicker">Starter guide</div><div class="modal-title" id="tour-title"></div></div>
+      <button class="closebtn" id="tour-close" aria-label="Close">✕</button>
+    </div>
+    <div class="modal-body" id="tour-body"></div>
+    <div class="modal-foot">
+      <div class="dots" id="tour-dots"></div>
+      <div class="modal-nav">
+        <button id="tour-back">← Back</button>
+        <button class="primary" id="tour-next">Next →</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="explain-backdrop">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="explain-title">
+    <div class="modal-head">
+      <div><div class="modal-kicker">Frame explainer</div><div class="modal-title" id="explain-title"></div></div>
+      <button class="closebtn" id="explain-close" aria-label="Close">✕</button>
+    </div>
+    <div class="modal-body" id="explain-body"></div>
+    <div class="modal-foot">
+      <span style="font-size:11px;color:var(--dim)">Every number is computed using only data up to this frame.</span>
+      <div class="modal-nav"><button class="primary" id="explain-done">Got it</button></div>
+    </div>
+  </div>
+</div>
+
+<div id="tip"></div>
+
+<script id="data" type="application/json">__DATA__</script>
+<script>
+(function(){
+  const DATA = JSON.parse(document.getElementById('data').textContent);
+  const F = DATA.frames;
+  const N = F.length;
+  const KEYS = ['ai','static','equal','mom','btc','eth'];
+  const META = {
+    ai:     {label:'Adaptive Core', color:'#22c55e', defaultOn:true,  desc:'The weekly Adaptive Core allocation recipe.'},
+    static: {label:'Fixed Mix 60/30/10', color:'#38bdf8', defaultOn:true, desc:'60% BTC, 30% ETH, 10% USD, rebalanced back to fixed weights weekly.'},
+    equal:  {label:'Equal weight', color:'#a78bfa', defaultOn:true, desc:'1/3 BTC, 1/3 ETH, 1/3 USD, rebalanced weekly.'},
+    mom:    {label:'1wk momentum*', color:'#f59e0b', defaultOn:false, desc:'Hold whichever of BTC/ETH rose more last week. Costless in replay with very high turnover (~0.58× one-way/week) — a gross upper bound.'},
+    btc:    {label:'BTC', color:'#fb923c', defaultOn:false, desc:'100% Bitcoin.'},
+    eth:    {label:'ETH', color:'#818cf8', defaultOn:false, desc:'100% Ethereum.'},
+  };
+  const CH = DATA.challenger || null;
+  const CH_START = CH ? CH.start_idx : 0;
+  const CH_END = CH ? CH.end_idx : -1;
+  const CH_M = CH ? CH.frames.length : 0;
+  const CH_FRAMES = CH ? CH.frames : null;
+  const CH_SEEDS = CH && CH.seeds ? CH.seeds : {};
+  const CH_SEED_IDS = CH ? ((CH.meta && Array.isArray(CH.meta.seed_ids)) ? CH.meta.seed_ids.map(String).filter(id=>CH_SEEDS[id]) : Object.keys(CH_SEEDS)) : [];
+  const CH_MEAN_EQ = CH ? CH.frames.map(f=>f.eq) : null;
+  const CH_MEAN_W = CH ? CH.frames.map(f=>normW(f.w)) : null;
+  const CH_SPLIT = CH && CH.meta && CH.meta.split && typeof CH.meta.split === 'object' ? CH.meta.split : null;
+  const CH_ACTIVE_START = (CH_SPLIT && Array.isArray(CH_SPLIT.oos) && CH_SPLIT.oos[0]) ? CH_SPLIT.oos[0] : (CH ? CH.start_date : '');
+  const CH_WARMUP_END = (CH_SPLIT && Array.isArray(CH_SPLIT.static_warmup) && CH_SPLIT.static_warmup[1]) ? CH_SPLIT.static_warmup[1] : '';
+  function chTrackNote(){
+    if(!CH) return '';
+    if(CH_WARMUP_END && CH_ACTIVE_START && CH_WARMUP_END !== CH_ACTIVE_START){
+      return 'Track runs ' + CH.start_date + ' → ' + CH.end_date + ' with a declared Fixed Mix 60/30/10 warmup through ' + CH_WARMUP_END + '; active ' + CH.label + ' decisions start ' + CH_ACTIVE_START + '.';
+    }
+    return 'Causal OOS track ' + CH.start_date + ' → ' + CH.end_date + '.';
+  }
+  if(CH){
+    META.ch = {label: CH.label, color: CH.color, defaultOn: true, desc: CH.desc || 'Optional challenger policy.'};
+  }
+  const ALL_KEYS = CH ? ['ai','ch'].concat(KEYS.filter(k=>k!=='ai')) : KEYS;
+  const QUERY = (() => { try { return new URLSearchParams(location.search); } catch(_) { return null; } })();
+  const state = {
+    idx: N-1,
+    playing: false,
+    visible: Object.fromEntries(ALL_KEYS.map(k=>[k, META[k].defaultOn])),
+    log: true,
+    ghost: true,
+    fps: 2,
+    policy: (CH && QUERY && QUERY.get('policy') === 'ch') ? 'ch' : 'ai',
+    seedByPolicy: {},
+  };
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s==null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const M = DATA.meta;
+  const fmtMoney = v => '$' + Math.round(v).toLocaleString('en-US');
+  const fmtCompact = v => {
+    if(v >= 1e6) return '$' + (v/1e6).toFixed(2) + 'M';
+    if(v >= 1e4) return '$' + (v/1e3).toFixed(1) + 'k';
+    return '$' + Math.round(v).toLocaleString('en-US');
+  };
+  const fmtPct = (v, d=1) => (v*100 >= 0 ? '+' : '') + (v*100).toFixed(d) + '%';
+  const fmtNum = (v,d=2) => Number(v).toFixed(d);
+  const pctS = v => (v*100).toFixed(1) + '%';
+
+  document.title = 'Crypto Portfolio Replay — weekly walk-forward';
+  $('h1').textContent = 'Crypto Portfolio Replay';
+  $('sub').textContent = 'Walk-forward weekly replay · ' + F[0].d + ' → ' + F[N-1].d + ' · ' + N + ' frames · $1,000 start · Adaptive Core = 8-seed mean (band = min–max range)' + (CH ? ' · challenger ' + CH.label + ' from ' + CH.start_date + ' ($1k rebased' + (CH_WARMUP_END ? '; Fixed Mix warmup through ' + CH_WARMUP_END + ', active from ' + CH_ACTIVE_START : '') + ')' : '');
+  $('foot').textContent = DATA.meta.source + ' · Hover any chart or ? icon for details · Drag charts to scrub · ←/→ step, Space play/pause.' + (CH ? ' · Challenger: ' + CH.label + ' (' + CH.start_date + ' → ' + CH.end_date + ', $1,000 rebased at start; ' + (CH_WARMUP_END ? 'Fixed Mix warmup through ' + CH_WARMUP_END + ', active from ' + CH_ACTIVE_START : 'causal OOS') + ')' : '');
+  $('slider').max = N-1;
+  const SEEDS = DATA.seeds;
+  const SEED_IDS = Object.keys(SEEDS);
+  state.seed = 'ensemble';
+  if(QUERY){ const _show = QUERY.get('show'); if(_show && ALL_KEYS.includes(_show)) state.visible[_show] = true; }
+  let AI_EQ = F.map(f=>f.eq.ai);
+  const BAND = F.map((_,i)=>{
+    let lo=Infinity, hi=-Infinity;
+    SEED_IDS.forEach(id=>{ const v=SEEDS[id].eq[i]; if(v<lo) lo=v; if(v>hi) hi=v; });
+    return [lo, hi];
+  });
+  const CH_BAND = (CH && CH_SEED_IDS.length) ? CH.frames.map((_,j)=>{
+    let lo=Infinity, hi=-Infinity;
+    CH_SEED_IDS.forEach(id=>{ const v=CH_SEEDS[id].eq[j]; if(v<lo) lo=v; if(v>hi) hi=v; });
+    return [lo, hi];
+  }) : null;
+  let CH_EQ = CH ? CH_MEAN_EQ : null;
+  const CH_STATIC_REBASED = CH ? F.slice(CH_START, CH_END+1).map(f=>f.eq.static / F[CH_START].eq.static * 1000) : null;
+  const CH_EQUAL_REBASED = CH ? F.slice(CH_START, CH_END+1).map(f=>f.eq.equal / F[CH_START].eq.equal * 1000) : null;
+  const CH_STATIC_SLICE = CH ? F.slice(CH_START, CH_END+1).map(f=>f.eq.static) : null;
+  function normW(w){
+    const s = (w[0]+w[1]+w[2]) || 1;
+    return [w[0]/s, w[1]/s, w[2]/s];
+  }
+  function chLocal(i){ return (CH && i >= CH_START && i <= CH_END) ? i - CH_START : -1; }
+  function isChMode(){ return !!(CH && state.policy === 'ch'); }
+  function activeRange(){ return isChMode() ? [CH_START, CH_END] : [0, N-1]; }
+  function chEqAt(i){ const li = chLocal(i); return (li < 0 || !CH_EQ) ? null : CH_EQ[li]; }
+  function chBandAt(i){ const li = chLocal(i); return (li < 0 || !CH_BAND) ? null : CH_BAND[li]; }
+  function chSeedView(){ return !!(CH && state.policy === 'ch' && state.seed !== 'ensemble' && CH_SEEDS[state.seed]); }
+  function aiSeedView(){ return state.policy === 'ai' && state.seed !== 'ensemble'; }
+  function aiW(i){
+    if(state.seed === 'ensemble' || state.policy !== 'ai') return normW(F[i].w);
+    return normW(SEEDS[state.seed].w[i]);
+  }
+  function chWAt(i){
+    const li = chLocal(i);
+    if(li < 0) return null;
+    if(chSeedView()) return normW(CH_SEEDS[state.seed].w[li]);
+    return CH_MEAN_W[li];
+  }
+  function primaryWAt(i){ return isChMode() ? chWAt(i) : aiW(i); }
+  function primaryEqAt(i){ return isChMode() ? chEqAt(i) : EQ.ai[i]; }
+  function aiLabel(){ return aiSeedView() ? 'Adaptive Core · seed ' + state.seed : 'Adaptive Core (mean)'; }
+  function aiChipLabel(){ return aiSeedView() ? 'Adaptive Core · seed ' + state.seed : 'Adaptive Core (mean)'; }
+  function chViewLabel(){
+    if(!CH) return '';
+    if(chSeedView()) return CH.label + ' · seed ' + state.seed;
+    return CH.label + (CH_SEED_IDS.length ? ' (action ensemble)' : '');
+  }
+  function seedRangeW(i){
+    if(CH && state.policy === 'ch'){
+      const li = chLocal(i);
+      if(li < 0 || !CH_SEED_IDS.length) return null;
+      return [0,1,2].map(j=>{
+        let lo=Infinity, hi=-Infinity;
+        CH_SEED_IDS.forEach(id=>{ const w=normW(CH_SEEDS[id].w[li])[j]; if(w<lo) lo=w; if(w>hi) hi=w; });
+        return [lo, hi];
+      });
+    }
+    const roles=[];
+    [0,1,2].forEach(j=>{
+      let lo=Infinity, hi=-Infinity;
+      SEED_IDS.forEach(id=>{ const w=normW(SEEDS[id].w[i])[j]; if(w<lo) lo=w; if(w>hi) hi=w; });
+      roles.push([lo,hi]);
+    });
+    return roles;
+  }
+  function chBenchValue(key, i){
+    if(!CH || i < CH_START || i > CH_END) return null;
+    const base = F[CH_START].eq[key];
+    return base ? F[i].eq[key] / base * 1000 : null;
+  }
+  function mainEqAtRaw(k, i){
+    if(k === 'ai') return EQ.ai[i];
+    return F[i].eq[k];
+  }
+
+  // ---------- tooltip helpers ----------
+  const tipEl = $('tip');
+  function positionTip(x, y){
+    const r = tipEl.getBoundingClientRect();
+    let left = x + 14, top = y + 14;
+    if(left + r.width > window.innerWidth - 8) left = x - r.width - 14;
+    if(top + r.height > window.innerHeight - 8) top = y - r.height - 14;
+    tipEl.style.left = Math.max(8, left) + 'px';
+    tipEl.style.top = Math.max(8, top) + 'px';
+  }
+  function showTip(x, y, html){ tipEl.innerHTML = html; tipEl.classList.add('show'); positionTip(x, y); }
+  function hideTip(){ tipEl.classList.remove('show'); }
+  document.addEventListener('pointerover', e=>{
+    const el = e.target.closest ? e.target.closest('[data-tip]') : null;
+    if(el && !e.target.closest('.chartbox')){ showTip(e.clientX, e.clientY, el.getAttribute('data-tip')); }
+  });
+  document.addEventListener('pointermove', e=>{
+    const el = e.target.closest ? e.target.closest('[data-tip]') : null;
+    if(el && !e.target.closest('.chartbox')){ positionTip(e.clientX, e.clientY); }
+  });
+  document.addEventListener('pointerout', e=>{
+    const el = e.target.closest ? e.target.closest('[data-tip]') : null;
+    if(el && !(e.relatedTarget && el.contains(e.relatedTarget))) hideTip();
+  });
+
+  // ---------- SVG helpers ----------
+  function svgEl(tag, attrs){
+    const el = document.createElementNS('http://www.w3.org/2000/svg', tag);
+    if(attrs) for(const [k,v] of Object.entries(attrs)) el.setAttribute(k, v);
+    return el;
+  }
+  function makeSvg(container){
+    container.innerHTML='';
+    const w = Math.max(260, container.clientWidth || 600);
+    const h = Math.max(80, container.clientHeight || 180);
+    const svg = svgEl('svg', {viewBox:`0 0 ${w} ${h}`, width:w, height:h});
+    svg.style.display='block'; svg.style.width='100%'; svg.style.height='100%';
+    container.appendChild(svg);
+    return {svg, w, h};
+  }
+  function drawGrid(svg, ml, mt, iw, ih, ticks){
+    const g = svgEl('g', {class:'axis'});
+    ticks.forEach(t=>{
+      g.appendChild(svgEl('line', {x1:ml, x2:ml+iw, y1:t.y, y2:t.y, stroke:'#182640', 'stroke-width':1}));
+      const txt = svgEl('text', {x:ml-7, y:t.y+3.5, 'text-anchor':'end', fill:'#6b7d98', 'font-size':10});
+      txt.textContent = t.label; g.appendChild(txt);
+    });
+    svg.appendChild(g);
+  }
+  function drawYearTicks(svg, F, X, ml, iw, mt, ih){
+    const seen = new Set();
+    const ag = svgEl('g');
+    let lastX = -1e9;
+    F.forEach((f,i)=>{
+      const y = f.d.slice(0,4);
+      if(Number(f.d.slice(5,7)) === 1 && !seen.has(y)){
+        seen.add(y);
+        const tx = X(i);
+        if(tx < ml - 1 || tx > ml + iw + 1) return;
+        if(tx - lastX < 34) return;
+        lastX = tx;
+        ag.appendChild(svgEl('line', {x1:tx, x2:tx, y1:mt+ih, y2:mt+ih+4, stroke:'#2a3d5e'}));
+        const t = svgEl('text', {x:tx, y:mt+ih+15, 'text-anchor':'middle', fill:'#6b7d98', 'font-size':10});
+        t.textContent = y; ag.appendChild(t);
+      }
+    });
+    svg.appendChild(ag);
+  }
+  function bindScrub(container, ml, iw, tipBuilder, startIdx=0, endIdx=N-1){
+    if(container._scrubBound){
+      container._scrubMeta = {ml, iw, tipBuilder, start:startIdx, end:endIdx};
+      return;
+    }
+    container._scrubBound = true;
+    container._scrubMeta = {ml, iw, tipBuilder, start:startIdx, end:endIdx};
+    let dragging=false;
+    function nearest(evt){
+      const svg = container.querySelector('svg'); if(!svg) return 0;
+      const meta = container._scrubMeta;
+      const rect = svg.getBoundingClientRect();
+      const x = (evt.clientX - rect.left) * (svg.viewBox.baseVal.width / rect.width);
+      const t = (x - meta.ml) / meta.iw;
+      const span = Math.max(1, meta.end - meta.start);
+      return Math.max(meta.start, Math.min(meta.end, Math.round(meta.start + t * span)));
+    }
+    container.addEventListener('pointerdown', e=>{
+      dragging=true;
+      try{ container.setPointerCapture(e.pointerId); }catch(_){}
+      const i = nearest(e); setIdx(i);
+      const meta = container._scrubMeta;
+      if(meta.tipBuilder) showTip(e.clientX, e.clientY, meta.tipBuilder(i));
+    });
+    container.addEventListener('pointermove', e=>{
+      const i = nearest(e);
+      if(dragging) setIdx(i);
+      const meta = container._scrubMeta;
+      if(meta.tipBuilder) showTip(e.clientX, e.clientY, meta.tipBuilder(dragging ? state.idx : i));
+    });
+    container.addEventListener('pointerup', e=>{ dragging=false; try{ container.releasePointerCapture(e.pointerId); }catch(_){} });
+    container.addEventListener('pointercancel', ()=>{ dragging=false; });
+    container.addEventListener('pointerleave', ()=>{ if(!dragging) hideTip(); });
+  }
+  function eqTipHtml(i){
+    const f = F[i];
+    let h = '<b>' + f.d + '</b>';
+    ALL_KEYS.filter(k=>state.visible[k]).forEach(k=>{
+      if(k === 'ch'){
+        const v = chEqAt(i);
+        h += '<div class="trow"><span><span class="tdot" style="background:' + META.ch.color + '"></span>' + esc(chViewLabel()) + '</span><span>' + (v===null ? '—' : fmtMoney(v)) + '</span></div>';
+        return;
+      }
+      const raw = k==='ai' ? EQ.ai[i] : f.eq[k];
+      const baseArr = k==='ai' ? F[CH_START].eq.ai : F[CH_START].eq[k];
+      const val = (state.policy === 'ch' && CH && i >= CH_START && baseArr) ? raw / baseArr * 1000 : raw;
+      const label = k==='ai' ? aiLabel() : META[k].label;
+      h += '<div class="trow"><span><span class="tdot" style="background:' + META[k].color + '"></span>' + label + '</span><span>' + fmtMoney(val) + '</span></div>';
+    });
+    if(CH && state.policy === 'ch'){
+      h += '<div class="tsub">Common OOS window: all lines rebased to $1,000 at ' + esc(CH.start_date) + ' for fair comparison.</div>';
+    }
+    if(CH && state.policy === 'ch'){
+      const li = chLocal(i);
+      if(li < 0){
+        h += '<div class="tsub">' + esc(CH.label) + ' ' + (i < CH_START ? 'starts ' + esc(CH.start_date) : 'ends ' + esc(CH.end_date)) + ' — no data at this frame.</div>';
+      } else {
+        if(CH_BAND) h += '<div class="tsub">' + esc(CH.label) + ' seed range here: ' + fmtMoney(CH_BAND[li][0]) + ' – ' + fmtMoney(CH_BAND[li][1]) + '</div>';
+        const w = chWAt(i);
+        const whoW = chSeedView() ? 'Seed ' + esc(state.seed) : (CH_SEED_IDS.length ? 'Mean' : esc(CH.label));
+        h += '<div class="tsub">' + whoW + ' weights set here for next week: BTC ' + pctS(w[0]) + ' · ETH ' + pctS(w[1]) + ' · USD ' + pctS(w[2]) + '</div>';
+        if(i === CH_START) h += '<div class="tsub">' + esc(CH.label) + ' equity is rebased to $1,000 at ' + esc(CH.start_date) + '.</div>';
+      }
+    } else {
+      h += '<div class="tsub">Adaptive Core seed range here: ' + fmtMoney(BAND[i][0]) + ' – ' + fmtMoney(BAND[i][1]) + '</div>';
+      const w = aiW(i);
+      h += '<div class="tsub">' + (state.seed==='ensemble' ? 'Mean' : 'Seed ' + state.seed) + ' weights set here for next week: BTC ' + pctS(w[0]) + ' · ETH ' + pctS(w[1]) + ' · USD ' + pctS(w[2]) + '</div>';
+      if(CH){
+        const li = chLocal(i);
+        if(li < 0) h += '<div class="tsub">' + esc(CH.label) + ' ' + (i < CH_START ? 'starts ' + esc(CH.start_date) : 'ends ' + esc(CH.end_date)) + ' — no data at this frame.</div>';
+        else if(CH_BAND) h += '<div class="tsub">' + esc(CH.label) + ' seed range here: ' + fmtMoney(CH_BAND[li][0]) + ' – ' + fmtMoney(CH_BAND[li][1]) + '</div>';
+      }
+    }
+    return h;
+  }
+  function weightRowsHtml(w){
+    return '<div class="trow"><span><span class="tdot" style="background:#fb923c"></span>BTC</span><span>' + pctS(w[0]) + '</span></div>'
+      + '<div class="trow"><span><span class="tdot" style="background:#818cf8"></span>ETH</span><span>' + pctS(w[1]) + '</span></div>'
+      + '<div class="trow"><span><span class="tdot" style="background:#64748b"></span>USD (cash)</span><span>' + pctS(w[2]) + '</span></div>';
+  }
+  function weightTipHtml(i){
+    const f = F[i];
+    if(isChMode()){
+      const li = chLocal(i);
+      if(li < 0){
+        return '<b>' + f.d + '</b><div class="tsub">' + esc(CH.label) + ' ' + (i < CH_START ? 'starts ' + esc(CH.start_date) + ' — no weights before its first frame.' : 'ends ' + esc(CH.end_date) + ' — no weights after its last frame.') + '</div>';
+      }
+      const w = chWAt(i);
+      const head = chSeedView()
+        ? esc(CH.label) + ' seed ' + esc(state.seed) + ' allocation'
+        : (CH_SEED_IDS.length ? esc(CH.label) + ' action-ensemble allocation (' + CH_SEED_IDS.length + ' seeds)' : esc(CH.label) + ' allocation');
+      return '<b>' + f.d + '</b><div class="tsub">' + head + ' chosen at this frame, held next 7 days:</div>' + weightRowsHtml(w);
+    }
+    const w = aiW(i);
+    return '<b>' + f.d + '</b><div class="tsub">' + (state.seed==='ensemble' ? 'Ensemble mean allocation (8 seeds)' : 'Seed ' + state.seed + ' allocation') + ' chosen at this frame, held next 7 days:</div>' + weightRowsHtml(w);
+  }
+  function relTipHtml(i){
+    const f = F[i];
+    if(isChMode()){
+      const li = chLocal(i);
+      if(li < 0){
+        return '<b>' + f.d + '</b><div class="tsub">' + esc(CH.label) + ' ' + (i < CH_START ? 'starts ' + esc(CH.start_date) : 'ends ' + esc(CH.end_date)) + ' — no relative data at this frame.</div>';
+      }
+      const p = CH_EQ[li];
+      return '<b>' + f.d + '</b>'
+        + '<div class="trow"><span><span class="tdot" style="background:#38bdf8"></span>' + esc(CH.label) + ' ÷ Fixed Mix 60/30/10</span><span>' + (p/CH_STATIC_REBASED[li]).toFixed(3) + '×</span></div>'
+        + '<div class="trow"><span><span class="tdot" style="background:#a78bfa"></span>' + esc(CH.label) + ' ÷ equal weight</span><span>' + (p/CH_EQUAL_REBASED[li]).toFixed(3) + '×</span></div>'
+        + '<div class="tsub">Above 1× = ' + esc(CH.label) + ' ahead; below = behind. Both sides rebased to $1,000 at ' + esc(CH.start_date) + '.</div>';
+    }
+    return '<b>' + f.d + '</b>'
+      + '<div class="trow"><span><span class="tdot" style="background:#38bdf8"></span>Adaptive Core ÷ Fixed Mix 60/30/10</span><span>' + (EQ.ai[i]/f.eq.static).toFixed(3) + '×</span></div>'
+      + '<div class="trow"><span><span class="tdot" style="background:#a78bfa"></span>Adaptive Core ÷ equal weight</span><span>' + (EQ.ai[i]/f.eq.equal).toFixed(3) + '×</span></div>'
+      + '<div class="tsub">Above 1× = Adaptive Core ahead; below = behind</div>';
+  }
+  const EQ = Object.fromEntries(KEYS.map(k=>[k, F.map(f=>f.eq[k])]));
+  EQ.ai = AI_EQ;
+  function refreshPrimaryViews(){
+    if(!CH || state.policy === 'ai'){
+      AI_EQ = (state.seed !== 'ensemble' && SEEDS[state.seed]) ? SEEDS[state.seed].eq : F.map(f=>f.eq.ai);
+    } else {
+      AI_EQ = F.map(f=>f.eq.ai);
+    }
+    if(CH){
+      CH_EQ = chSeedView() ? CH_SEEDS[state.seed].eq : CH_MEAN_EQ;
+    }
+    EQ.ai = AI_EQ;
+  }
+
+  function calcStats(arr, idx){
+    const n = idx;
+    if(n <= 0) return {cagr:0, sharpe:0, mdd:0};
+    const rets=[];
+    for(let i=1;i<=idx;i++) rets.push(arr[i]/arr[i-1]-1);
+    const mean = rets.reduce((a,b)=>a+b,0)/rets.length;
+    const variance = rets.reduce((a,b)=>a+(b-mean)*(b-mean),0)/rets.length;
+    const sd = Math.sqrt(variance);
+    const cagr = Math.pow(arr[idx]/arr[0], 52/n) - 1;
+    const sharpe = sd > 0 ? mean/sd*Math.sqrt(52) : 0;
+    let peak = arr[0], mdd = 0;
+    for(let i=0;i<=idx;i++){ if(arr[i]>peak) peak=arr[i]; const dd = arr[i]/peak-1; if(dd<mdd) mdd=dd; }
+    return {cagr, sharpe, mdd};
+  }
+
+  // ---------- Equity chart ----------
+  function renderEq(){
+    const box = $('eq-wrap');
+    const {svg, w, h} = makeSvg(box);
+    const ml=52, mr=14, mt=10, mb=22;
+    const iw = w-ml-mr, ih = h-mt-mb;
+    const chMode = isChMode();
+    const [R0, R1] = activeRange();
+    const SPAN = Math.max(1, R1 - R0);
+    const X = i => ml + ((i - R0) / SPAN) * iw;
+    const cur = Math.max(R0, Math.min(R1, state.idx));
+    const vis = ALL_KEYS.filter(k=>state.visible[k]);
+    const baseVal = k => (chMode && k !== 'ch') ? EQ[k][R0] : 1;
+    const valAt = (k, i) => k === 'ch' ? chEqAt(i) : (chMode ? EQ[k][i] / baseVal(k) * 1000 : EQ[k][i]);
+    let vals = [];
+    vis.forEach(k=>{
+      if(k === 'ch'){ (CH_EQ || []).forEach(v=>vals.push(v)); }
+      else { for(let i=R0;i<=R1;i++) vals.push(valAt(k, i)); }
+    });
+    if(!vals.length) vals = [1000];
+    let ymin = Math.min(...vals), ymax = Math.max(...vals);
+    let Y;
+    const ticks=[];
+    if(state.log){
+      ymin = Math.max(100, ymin*0.92); ymax = ymax*1.08;
+      const lmin=Math.log10(ymin), lmax=Math.log10(ymax);
+      Y = v => mt + ih - ((Math.log10(Math.max(v, 1e-9))-lmin)/(lmax-lmin))*ih;
+      [100,200,500,1000,2000,5000,10000,20000,50000,100000,200000,500000,1000000,2000000].forEach(t=>{
+        if(t>=ymin && t<=ymax) ticks.push({y:Y(t), label: t>=1000 ? '$'+(t/1000)+'k' : '$'+t});
+      });
+    } else {
+      const pad = (ymax-ymin)*0.06 || 100;
+      const lo = Math.max(0, ymin-pad), hi = ymax+pad;
+      Y = v => mt + ih - ((v-lo)/(hi-lo))*ih;
+      for(let i=0;i<=4;i++){ const v=lo+(hi-lo)*i/4; ticks.push({y:Y(v), label:'$'+Math.round(v).toLocaleString()}); }
+    }
+    drawGrid(svg, ml, mt, iw, ih, ticks);
+    drawYearTicks(svg, F, X, ml, iw, mt, ih);
+
+    const px = X(cur);
+    // Adaptive Core seed band is shown in full-history mode only; in challenger mode the band follows the selected policy.
+    if(state.visible.ai && !chMode){
+      const drawBand=(endIdx,opacity)=>{
+        let d='';
+        for(let i=0;i<=endIdx;i++) d += (i===0?'M':'L') + X(i).toFixed(2) + ' ' + Y(BAND[i][1]).toFixed(2);
+        for(let i=endIdx;i>=0;i--) d += 'L' + X(i).toFixed(2) + ' ' + Y(BAND[i][0]).toFixed(2);
+        d += 'Z';
+        svg.appendChild(svgEl('path',{d, fill:'#22c55e', opacity}));
+      };
+      if(state.ghost && cur < N-1) drawBand(N-1, .055);
+      drawBand(cur, (state.policy==='ai' && state.seed!=='ensemble') ? .07 : .13);
+    }
+    // Adaptive Core area fill (rebased to the active window in challenger mode)
+    if(state.visible.ai){
+      let d='M' + X(R0).toFixed(2) + ' ' + Y(valAt('ai', R0)).toFixed(2);
+      for(let i=R0+1;i<=cur;i++) d += 'L' + X(i).toFixed(2) + ' ' + Y(valAt('ai', i)).toFixed(2);
+      d += 'L' + X(cur).toFixed(2) + ' ' + (mt+ih) + 'L' + X(R0).toFixed(2) + ' ' + (mt+ih) + 'Z';
+      svg.appendChild(svgEl('path', {d, fill:'#22c55e', opacity:.065}));
+    }
+    // challenger seed band + area fill
+    if(CH && state.visible.ch && CH_BAND){
+      const drawChBand=(endL,opacity)=>{
+        if(endL < 0) return;
+        let d='';
+        for(let l=0;l<=endL;l++){ const gi=CH_START+l; d += (l===0?'M':'L') + X(gi).toFixed(2) + ' ' + Y(CH_BAND[l][1]).toFixed(2); }
+        for(let l=endL;l>=0;l--){ const gi=CH_START+l; d += 'L' + X(gi).toFixed(2) + ' ' + Y(CH_BAND[l][0]).toFixed(2); }
+        d += 'Z';
+        svg.appendChild(svgEl('path', {d, fill:CH.color, opacity}));
+      };
+      if(state.ghost && cur < CH_END) drawChBand(CH_M-1, .05);
+      if(cur >= CH_START) drawChBand(Math.min(cur, CH_END) - CH_START, chSeedView() ? .07 : .12);
+    }
+    if(CH && state.visible.ch && cur >= CH_START){
+      const endL = Math.min(cur, CH_END) - CH_START;
+      let d = 'M' + X(CH_START).toFixed(2) + ' ' + Y(CH_EQ[0]).toFixed(2);
+      for(let l=1;l<=endL;l++){ const gi=CH_START+l; d += 'L' + X(gi).toFixed(2) + ' ' + Y(CH_EQ[l]).toFixed(2); }
+      d += 'L' + X(CH_START+endL).toFixed(2) + ' ' + (mt+ih) + 'L' + X(CH_START).toFixed(2) + ' ' + (mt+ih) + 'Z';
+      svg.appendChild(svgEl('path', {d, fill:CH.color, opacity:.055}));
+    }
+    svg.appendChild(svgEl('line', {x1:px, x2:px, y1:mt, y2:mt+ih, stroke:'#f8fafc', 'stroke-width':1, 'stroke-dasharray':'3 3', opacity:.65}));
+
+    vis.forEach(k=>{
+      const color = META[k].color;
+      if(k === 'ch'){
+        const arr = CH_EQ;
+        if(state.ghost && cur < CH_END){
+          const startG = Math.max(cur, CH_START);
+          const startL = startG - CH_START;
+          let d='';
+          for(let l=startL;l<CH_M;l++){ const gi=CH_START+l; d += (l===startL?'M':'L') + X(gi).toFixed(2) + ' ' + Y(arr[l]).toFixed(2); }
+          if(d) svg.appendChild(svgEl('path', {d, fill:'none', stroke:color, 'stroke-width':1.3, opacity:.17}));
+        }
+        if(cur >= CH_START){
+          const endL = Math.min(cur, CH_END) - CH_START;
+          let d='';
+          for(let l=0;l<=endL;l++){ const gi=CH_START+l; d += (l===0?'M':'L') + X(gi).toFixed(2) + ' ' + Y(arr[l]).toFixed(2); }
+          svg.appendChild(svgEl('path', {d, fill:'none', stroke:color, 'stroke-width':2.0, opacity:.95}));
+          if(cur <= CH_END){
+            const li = cur - CH_START;
+            svg.appendChild(svgEl('circle', {cx:px, cy:Y(arr[li]), r:3.3, fill:color, stroke:'#0b1220', 'stroke-width':1.2}));
+          }
+        }
+        return;
+      }
+      if(state.ghost && cur < R1){
+        let d='';
+        for(let i=cur;i<=R1;i++) d += (i===cur?'M':'L') + X(i).toFixed(2) + ' ' + Y(valAt(k, i)).toFixed(2);
+        svg.appendChild(svgEl('path', {d, fill:'none', stroke:color, 'stroke-width':1.3, opacity:.17}));
+      }
+      let d='';
+      for(let i=R0;i<=cur;i++) d += (i===R0?'M':'L') + X(i).toFixed(2) + ' ' + Y(valAt(k, i)).toFixed(2);
+      svg.appendChild(svgEl('path', {d, fill:'none', stroke:color, 'stroke-width': (k==='ai'?2.2:1.5), opacity:.95}));
+      svg.appendChild(svgEl('circle', {cx:px, cy:Y(valAt(k, cur)), r:3.3, fill:color, stroke:'#0b1220', 'stroke-width':1.2}));
+    });
+    bindScrub(box, ml, iw, eqTipHtml, R0, R1);
+  }
+
+  // ---------- Allocation chart ----------
+  function primaryWeightsLocal(){
+    if(isChMode()){
+      if(chSeedView()) return CH_SEEDS[state.seed].w.map(row=>normW(row));
+      return CH_MEAN_W;
+    }
+    return F.map((_,i)=>aiW(i));
+  }
+  function renderWeights(){
+    const box = $('w-wrap');
+    const {svg, w, h} = makeSvg(box);
+    const ml=52, mr=14, mt=6, mb=20;
+    const iw=w-ml-mr, ih=h-mt-mb;
+    const chMode = isChMode();
+    const [R0, R1] = activeRange();
+    const SPAN = Math.max(1, R1 - R0);
+    const X = i => ml + ((i - R0) / SPAN) * iw;
+    const Y = v => mt + ih*(1-v);
+    const g=svgEl('g');
+    [0,.25,.5,.75,1].forEach(v=>{
+      g.appendChild(svgEl('line',{x1:ml,x2:ml+iw,y1:Y(v),y2:Y(v),stroke:'#182640','stroke-width':1}));
+      const t=svgEl('text',{x:ml-7,y:Y(v)+3.5,'text-anchor':'end',fill:'#6b7d98','font-size':10}); t.textContent=Math.round(v*100)+'%'; g.appendChild(t);
+    });
+    svg.appendChild(g);
+    drawYearTicks(svg, F, X, ml, iw, mt, ih);
+
+    const assets=[['BTC',0,'#fb923c'],['ETH',1,'#818cf8'],['USD',2,'#64748b']];
+    const ST = chMode ? CH_START : 0;
+    const WA = primaryWeightsLocal();
+    const LN = WA.length;
+    const G = l => ST + l;
+    const lastG = ST + LN - 1;
+    const boldEndL = state.idx >= ST ? Math.min(state.idx, lastG) - ST : -1;
+    const lower = new Array(LN).fill(0);
+    assets.forEach(([name,j,color])=>{
+      const upper = WA.map((row,l)=>lower[l] + row[j]);
+      // When Ghost is off, never draw or hint at weights after the cursor.
+      if(state.ghost){
+        let d='';
+        for(let l=0;l<LN;l++) d += (l===0?'M':'L') + X(G(l)).toFixed(2) + ' ' + Y(lower[l]).toFixed(2);
+        for(let l=LN-1;l>=0;l--) d += 'L' + X(G(l)).toFixed(2) + ' ' + Y(upper[l]).toFixed(2);
+        d += 'Z';
+        svg.appendChild(svgEl('path', {d, fill:color, opacity:.24}));
+        let dl=''; for(let l=0;l<LN;l++) dl += (l===0?'M':'L') + X(G(l)).toFixed(2) + ' ' + Y(upper[l]).toFixed(2);
+        svg.appendChild(svgEl('path', {d:dl, fill:'none', stroke:color, 'stroke-width':1, opacity:.35}));
+      }
+      if(boldEndL >= 0){
+        let d2='';
+        for(let l=0;l<=boldEndL;l++) d2 += (l===0?'M':'L') + X(G(l)).toFixed(2) + ' ' + Y(lower[l]).toFixed(2);
+        for(let l=boldEndL;l>=0;l--) d2 += 'L' + X(G(l)).toFixed(2) + ' ' + Y(upper[l]).toFixed(2);
+        d2 += 'Z';
+        svg.appendChild(svgEl('path', {d: d2, fill:color, opacity:.72}));
+        if(!state.ghost){
+          let dl2=''; for(let l=0;l<=boldEndL;l++) dl2 += (l===0?'M':'L') + X(G(l)).toFixed(2) + ' ' + Y(upper[l]).toFixed(2);
+          svg.appendChild(svgEl('path', {d:dl2, fill:'none', stroke:color, 'stroke-width':1, opacity:.7}));
+        }
+      }
+      for(let l=0;l<LN;l++) lower[l]=upper[l];
+    });
+    const px=X(state.idx);
+    svg.appendChild(svgEl('line', {x1:px,x2:px,y1:mt,y2:mt+ih,stroke:'#f8fafc','stroke-width':1,'stroke-dasharray':'3 3',opacity:.65}));
+    // boundary dots at cursor
+    if(state.idx >= ST && state.idx <= lastG){
+      const li = state.idx - ST;
+      let acc=0;
+      for(const [name,j,color] of assets){
+        acc += WA[li][j];
+        svg.appendChild(svgEl('circle',{cx:px, cy:Y(acc), r:2.4, fill:'#0b1220', stroke:'#cbd5e1', 'stroke-width':1.2}));
+      }
+    }
+    bindScrub(box, ml, iw, weightTipHtml, R0, R1);
+  }
+
+  // ---------- Relative chart ----------
+  function renderRel(){
+    const box=$('rel-wrap');
+    const {svg,w,h}=makeSvg(box);
+    const ml=52,mr=14,mt=6,mb=20;
+    const iw=w-ml-mr, ih=h-mt-mb;
+    const chMode = isChMode();
+    const [R0, R1] = activeRange();
+    const SPAN = Math.max(1, R1 - R0);
+    const X=i=>ml+((i - R0)/SPAN)*iw;
+    let rStatic, rEqual, ST, LN;
+    if(chMode){
+      ST = CH_START; LN = CH_M;
+      rStatic = CH_EQ.map((p,l)=>p / CH_STATIC_REBASED[l]);
+      rEqual = CH_EQ.map((p,l)=>p / CH_EQUAL_REBASED[l]);
+    } else {
+      ST = 0; LN = N;
+      const ai=EQ.ai, st=EQ.static, eqw=EQ.equal;
+      rStatic=F.map((f,i)=>ai[i]/st[i]);
+      rEqual=F.map((f,i)=>ai[i]/eqw[i]);
+    }
+    const all=rStatic.concat(rEqual);
+    let lo=Math.min(...all), hi=Math.max(...all);
+    const pad=(hi-lo)*0.08 || .05; lo-=pad; hi+=pad;
+    const Y=v=>mt+ih-((v-lo)/(hi-lo))*ih;
+    let ticks=[];
+    for(let i=0;i<=3;i++) ticks.push(lo+(hi-lo)*i/3);
+    // avoid label collision with the 1.00× baseline
+    ticks = ticks.filter(v=>Math.abs(v-1) > (hi-lo)*0.09);
+    const hasOne = lo < 1 && hi > 1;
+    if(hasOne) ticks.push(1);
+    ticks.sort((a,b)=>a-b);
+    const g=svgEl('g');
+    ticks.forEach(v=>{
+      const isBase=Math.abs(v-1)<1e-9;
+      g.appendChild(svgEl('line',{x1:ml,x2:ml+iw,y1:Y(v),y2:Y(v),stroke:isBase?'#3a5075':'#182640','stroke-width':isBase?1.3:1,'stroke-dasharray':isBase?'4 3':''}));
+      const t=svgEl('text',{x:ml-7,y:Y(v)+3.5,'text-anchor':'end',fill:isBase?'#8fa1bb':'#6b7d98','font-size':10}); t.textContent=v.toFixed(2)+'×'; g.appendChild(t);
+    });
+    svg.appendChild(g);
+    drawYearTicks(svg, F, X, ml, iw, mt, ih);
+    const draw=(arr,color)=>{
+      const lastG = ST + LN - 1;
+      if(state.ghost && state.idx < lastG){
+        const startG = Math.max(state.idx, ST);
+        let dd='';
+        for(let gi=startG;gi<=lastG;gi++){ const l=gi-ST; dd+=(gi===startG?'M':'L')+X(gi).toFixed(2)+' '+Y(arr[l]).toFixed(2); }
+        if(dd) svg.appendChild(svgEl('path',{d:dd,fill:'none',stroke:color,'stroke-width':1.2,opacity:.18}));
+      }
+      if(state.idx >= ST){
+        const endG = Math.min(state.idx, lastG);
+        let d='';
+        for(let gi=ST;gi<=endG;gi++){ const l=gi-ST; d+=(gi===ST?'M':'L')+X(gi).toFixed(2)+' '+Y(arr[l]).toFixed(2); }
+        svg.appendChild(svgEl('path',{d,fill:'none',stroke:color,'stroke-width':1.9}));
+        if(state.idx <= lastG){
+          svg.appendChild(svgEl('circle',{cx:X(state.idx),cy:Y(arr[state.idx-ST]),r:3.1,fill:color,stroke:'#0b1220','stroke-width':1.1}));
+        }
+      }
+    };
+    draw(rStatic,'#38bdf8'); draw(rEqual,'#a78bfa');
+    const px=X(state.idx);
+    svg.appendChild(svgEl('line',{x1:px,x2:px,y1:mt,y2:mt+ih,stroke:'#f8fafc','stroke-width':1,'stroke-dasharray':'3 3',opacity:.65}));
+    bindScrub(box, ml, iw, relTipHtml, R0, R1);
+  }
+
+  // ---------- Components ----------
+  const AI_SEED_TIP = $('seed-wrap').getAttribute('data-tip');
+  const EQ_INFO_TIP = $('eq-info').getAttribute('data-tip');
+  const SNAP_INFO_TIP = $('snap-info').getAttribute('data-tip');
+  const VAL_INFO_TIP = $('val-info').getAttribute('data-tip');
+  const ALLOC_INFO_TIP = $('alloc-info').getAttribute('data-tip');
+  const ALLOCCHART_INFO_TIP = $('allocchart-info').getAttribute('data-tip');
+  const REL_INFO_TIP = $('rel-info').getAttribute('data-tip');
+  const LEADER_INFO_TIP = $('leader-info').getAttribute('data-tip');
+  const LEADER_SUB_TEXT = 'value · return · vs Core';
+
+  function updatePolicyChrome(){
+    if(!CH) return;
+    const chMode = isChMode();
+    const cname = esc(CH.label);
+    $('policy-wrap').style.display = '';
+    $('policy-sel').value = state.policy;
+    $('policy-wrap').setAttribute('data-tip', '<b>Primary policy.</b><br>Switch between <b>Adaptive Core</b> (full 2016→ history) and <b>' + cname + '</b> (' + esc(CH.start_date) + ' → ' + esc(CH.end_date) + '; causal track). With ' + cname + ' selected, charts, snapshot metrics, relative chart and leaderboard use the common window rebased to $1,000 at ' + esc(CH.start_date) + ' for a fair comparison. ' + esc(chTrackNote()));
+    $('seed-label').textContent = chMode ? CH.label : 'Adaptive Core';
+    if(chMode){
+      $('seed-wrap').setAttribute('data-tip', '<b>Which ' + cname + ' path to show.</b><br>' + (CH_SEED_IDS.length
+        ? '<b>Ensemble (' + CH_SEED_IDS.length + ' seeds)</b> averages each seed\'s target actions each week, then compounds that action-ensemble as one portfolio. Pick a single seed to inspect one seed\'s trajectory. The ' + cname + ' band is the min–max range across individual seed equity paths. ' + esc(chTrackNote()) + ' Equity is rebased to $1,000 at its first frame.'
+        : 'No seed runs are embedded, so a single ' + cname + ' path is shown. ' + esc(chTrackNote()) + ' Equity is rebased to $1,000 at its first frame.'));
+    } else {
+      $('seed-wrap').setAttribute('data-tip', AI_SEED_TIP + ' Use Policy to switch to ' + cname + ' and choose its seeds.');
+    }
+    const short = chMode ? CH.label : 'Adaptive Core';
+    const sh = esc(short);
+    $('m-val-label').textContent = short + ' value (from $1,000)';
+    $('m-cagr-label').textContent = short + ' CAGR';
+    $('m-sharpe-label').textContent = short + ' Sharpe';
+    $('m-dd-label').textContent = 'Max drawdown';
+    $('m-1y-label').textContent = '1-year return';
+    $('rel-title-text').textContent = 'Relative vs ' + short + ' (' + short + ' ÷ benchmark)';
+    $('rel-leg-static').textContent = short + ' ÷ Fixed Mix';
+    $('rel-leg-equal').textContent = short + ' ÷ equal';
+    $('eq-info').setAttribute('data-tip', EQ_INFO_TIP + '<br><b>' + cname + ':</b> ' + esc(chTrackNote()) + ' (' + CH_M + ' frames), equity rebased to $1,000 at its first frame; no line before that date. The ' + cname + ' line is the action-ensemble portfolio (mean target weights across seeds each week, compounded as one track); the band shows individual seed equity paths. Both policies\' lines stay on the chart; Policy switches the snapshot, weights and seed band.');
+    $('snap-info').setAttribute('data-tip', SNAP_INFO_TIP + '<br><b>Challenger:</b> when Policy = ' + cname + ', stats cover ' + cname + '\'s track (' + esc(CH.start_date) + ' → frame; ' + (CH_WARMUP_END ? 'declared Fixed Mix 60/30/10 warmup through ' + esc(CH_WARMUP_END) + ', active from ' + esc(CH_ACTIVE_START) : 'causal') + ') and Fixed Mix/equal are rebased to the same start date for a fair comparison.');
+    $('val-info').setAttribute('data-tip', VAL_INFO_TIP + (chMode
+      ? ' <b>' + cname + '</b> ' + esc(chTrackNote()) + ' Equity is rebased to $1,000 at its first frame.'
+      : ' <b>' + cname + '</b> starts later (' + esc(CH.start_date) + '), rebased to $1,000 there.'));
+    $('alloc-info').setAttribute('data-tip', ALLOC_INFO_TIP + (chMode
+      ? ' Showing ' + cname + ' — weights run from ' + esc(CH.start_date) + (CH_WARMUP_END ? ' (Fixed Mix warmup through ' + esc(CH_WARMUP_END) + '; active from ' + esc(CH_ACTIVE_START) + ')' : '') + '.'
+      : ' Switch Policy to ' + cname + ' to see its weights.'));
+    $('allocchart-info').setAttribute('data-tip', ALLOCCHART_INFO_TIP + (chMode
+      ? ' Showing ' + cname + ' weights, starting ' + esc(CH.start_date) + (CH_WARMUP_END ? ' (Fixed Mix warmup through ' + esc(CH_WARMUP_END) + '; active from ' + esc(CH_ACTIVE_START) + ')' : '') + '.'
+      : ' Switch Policy to ' + cname + ' to see its allocation stack.'));
+    if(chMode){
+      $('rel-info').setAttribute('data-tip', '<b>Who is ahead, ' + cname + ' or the simple benchmark?</b><br>Each line is ' + cname + '\'s value divided by a benchmark\'s value at the same frame, both rebased to $1,000 at ' + esc(CH.start_date) + (CH_WARMUP_END ? ' (includes the declared Fixed Mix 60/30/10 warmup through ' + esc(CH_WARMUP_END) + '; active decisions from ' + esc(CH_ACTIVE_START) + ')' : '') + '. Above 1× ' + cname + ' is ahead; below 1× it is behind; 1× means tied.');
+    } else {
+      $('rel-info').setAttribute('data-tip', REL_INFO_TIP + '<br><b>Challenger:</b> switch Policy to ' + cname + ' to view its relative track (benchmarks rebased to its first frame, ' + esc(CH.start_date) + (CH_WARMUP_END ? '; includes declared Fixed Mix 60/30/10 warmup through ' + esc(CH_WARMUP_END) : '') + ').');
+    }
+    $('leader-info').setAttribute('data-tip', LEADER_INFO_TIP + '<br><b>' + cname + ':</b> track runs ' + esc(CH.start_date) + ' → ' + esc(CH.end_date) + (CH_WARMUP_END ? ' with declared Fixed Mix 60/30/10 warmup through ' + esc(CH_WARMUP_END) + '; active decisions from ' + esc(CH_ACTIVE_START) : '') + '; equity rebased to $1,000 at its first frame. Its "vs Core" compares Adaptive Core over the same window. When Policy = ' + cname + ', all rows are rebased to ' + esc(CH.start_date) + ' for a fair comparison.');
+    const rangeAI = ' In ensemble mode the small line shows the min–max across the 8 seeds.';
+    const rangeCh = CH_SEED_IDS.length ? (state.seed==='ensemble' ? ' In action-ensemble mode the small line shows the min–max across the ' + CH_SEED_IDS.length + ' individual seed paths.' : '') : '';
+    const rangeNote = chMode ? rangeCh : rangeAI;
+    const wtips = [
+      '<b>BTC weight at this frame.</b><br>Percentage of the total portfolio ' + sh + ' puts in Bitcoin for the next 7-day window. More BTC = more upside and more crash risk.' + rangeNote,
+      '<b>ETH weight at this frame.</b><br>Percentage of the total portfolio ' + sh + ' puts in Ethereum for the next 7-day window. More ETH = more risk/upside.' + rangeNote,
+      '<b>USD (cash) weight at this frame.</b><br>Percentage held in cash for the next 7-day window. More USD means ' + sh + ' is de-risking.' + rangeNote
+    ];
+    document.querySelectorAll('.wtiles .wtile').forEach((el, idx)=>{ if(wtips[idx]) el.setAttribute('data-tip', wtips[idx]); });
+  }
+
+  // legend chips built once
+  const legendEl = $('legend');
+  const legendVal = {};
+  const legendLabel = {};
+  const legendEls = {};
+  ALL_KEYS.forEach(k=>{
+    const el = document.createElement('span');
+    el.className = 'lchip' + (state.visible[k] ? '' : ' off');
+    el.innerHTML = '<span class="dot" style="background:' + META[k].color + '"></span><span class="lname"></span><span class="lval"></span>';
+    el.querySelector('.lname').textContent = META[k].label;
+    legendLabel[k] = el.querySelector('.lname');
+    legendVal[k] = el.querySelector('.lval');
+    legendEls[k] = el;
+    el.onclick = () => {
+      state.visible[k] = !state.visible[k];
+      el.classList.toggle('off', !state.visible[k]);
+      updateLegendTips();
+      render();
+    };
+    legendEl.appendChild(el);
+  });
+  function updateLegendTips(){
+    ALL_KEYS.forEach(k=>{
+      let label, tipLabel, desc;
+      if(k==='ai'){
+        desc = 'The weekly Adaptive Core allocation recipe. ' + (state.policy==='ai' && state.seed!=='ensemble'
+          ? 'Currently showing seed ' + state.seed + '; the green band is the min–max across all ' + SEED_IDS.length + ' seeds.'
+          : 'Currently showing the mean across all ' + SEED_IDS.length + ' seeds; the green band is the min–max range.');
+        label = aiChipLabel();
+        tipLabel = aiLabel();
+      } else if(k==='ch'){
+        label = chViewLabel();
+        tipLabel = label;
+        const seedDesc = CH_SEED_IDS.length
+          ? (chSeedView()
+              ? ' Currently showing seed ' + esc(state.seed) + '; the band is the min–max across all ' + CH_SEED_IDS.length + ' seeds.'
+              : ' Currently showing the action ensemble (mean target weights across all ' + CH_SEED_IDS.length + ' seeds each week, compounded as one portfolio); the band shows individual seed equity paths.')
+          : '';
+        desc = esc(CH.desc || 'Optional challenger policy.') + ' ' + esc(chTrackNote()) + ' Equity is rebased to $1,000 at its first frame; no line before that date.' + seedDesc;
+      } else {
+        label = META[k].label;
+        tipLabel = META[k].label;
+        desc = META[k].desc;
+      }
+      legendLabel[k].textContent = label;
+      legendEls[k].setAttribute('data-tip', '<b>' + esc(tipLabel) + '</b><br>' + desc + '<br>Click to ' + (state.visible[k] ? 'hide' : 'show') + ' this line.');
+    });
+  }
+
+  const LEADER_ORDER = CH ? ['ai','ch','static','equal','mom','btc','eth'] : ['ai','static','equal','mom','btc','eth'];
+  function renderLeader(){
+    const f = F[state.idx];
+    const i = state.idx;
+    const chMode = isChMode();
+    const chLi = chLocal(i);
+    const vals = {};
+    if(chMode){
+      if(chLi < 0){
+        LEADER_ORDER.forEach(k=>{ vals[k] = null; });
+      } else {
+        ['ai','static','equal','mom','btc','eth'].forEach(k=>{
+          const base = mainEqAtRaw(k, CH_START);
+          vals[k] = base ? mainEqAtRaw(k, i) / base * 1000 : null;
+        });
+        vals.ch = CH_EQ[chLi];
+      }
+    } else {
+      vals.ai = EQ.ai[i]; vals.static = f.eq.static; vals.equal = f.eq.equal; vals.mom = f.eq.mom; vals.btc = f.eq.btc; vals.eth = f.eq.eth;
+      if(CH) vals.ch = chEqAt(i);
+    }
+    const aiVal = vals.ai;
+    const aiAtChStart = (CH && chLi >= 0) ? EQ.ai[CH_START] : null;
+    let h = '<div class="lrow head"><span>Rule</span><span class="lval">Value</span><span class="lret">Return</span><span class="lvsai">vs Core</span></div>';
+    LEADER_ORDER.forEach(k=>{
+      const v = vals[k];
+      const label = k==='ai' ? (aiSeedView() ? 'Adaptive Core · seed ' + state.seed : 'Adaptive Core (mean)')
+        : k==='ch' ? chViewLabel() : META[k].label;
+      let desc;
+      if(k==='ai'){
+        desc = aiSeedView() ? 'Single seeded GA run (seed ' + state.seed + ').' : 'Mean of ' + SEED_IDS.length + ' seeded GA runs. Green band on chart = min–max across seeds.';
+      } else if(k==='ch'){
+        desc = esc(CH.desc || 'Optional challenger policy.') + ' ' + esc(chTrackNote()) + ' Equity rebased to $1,000 at its first frame.' + (CH_SEED_IDS.length ? (chSeedView() ? ' Single seeded run (seed ' + esc(state.seed) + ').' : ' Action-averaged ensemble of ' + CH_SEED_IDS.length + ' seeds (mean target weights each week compounded as one portfolio); band = min–max across individual seed paths.') : '') + ' Its "vs Core" compares Adaptive Core over the same window.';
+      } else {
+        desc = META[k].desc;
+      }
+      let vText = '—', retText = '—', vsText = '—';
+      if(v !== null && v !== undefined){
+        vText = fmtMoney(v);
+        retText = fmtPct(v/1000-1, 1);
+        if(k==='ai'){
+          vsText = '—';
+        } else if(k==='ch' && !chMode){
+          if(chLi >= 0 && aiAtChStart && EQ.ai[i]){
+            vsText = fmtPct(v / (EQ.ai[i]/aiAtChStart*1000) - 1, 1);
+          } else {
+            vsText = '—';
+          }
+        } else if(aiVal){
+          vsText = fmtPct(v/aiVal - 1, 1);
+        }
+      }
+      const me = k === state.policy;
+      h += '<div class="lrow' + (me?' me':'') + '" data-tip="<b>' + label + '</b><br>' + desc + '">'
+        + '<span class="lname"><span class="dot" style="background:' + META[k].color + '"></span>' + label + '</span>'
+        + '<span class="lval">' + vText + '</span>'
+        + '<span class="lret">' + retText + '</span>'
+        + '<span class="lvsai">' + vsText + '</span></div>';
+    });
+    $('ltable').innerHTML = h;
+    const sub = $('leader-sub');
+    if(CH && chMode){
+      sub.textContent = chLi >= 0 ? LEADER_SUB_TEXT + ' · since ' + CH.start_date + (CH_WARMUP_END ? ' (incl. warmup)' : '') : CH.label + ' starts ' + CH.start_date;
+    } else {
+      sub.textContent = CH ? LEADER_SUB_TEXT + ' · ' + CH.label + ' row rebased since ' + CH.start_date + (CH_WARMUP_END ? ' (incl. warmup)' : '') : LEADER_SUB_TEXT;
+    }
+  }
+  // leader grid has 4 columns; adjust css class via style override
+  function renderAllocBar(){
+    const w = primaryWAt(state.idx);
+    if(!w){
+      $('allocbar').innerHTML = '';
+      return;
+    }
+    $('allocbar').innerHTML =
+      '<span class="seg" style="width:' + (w[0]*100) + '%;background:#fb923c" data-tip="BTC weight for next week: ' + pctS(w[0]) + '"></span>' +
+      '<span class="seg" style="width:' + (w[1]*100) + '%;background:#818cf8" data-tip="ETH weight for next week: ' + pctS(w[1]) + '"></span>' +
+      '<span class="seg" style="width:' + (w[2]*100) + '%;background:#64748b" data-tip="USD (cash) weight for next week: ' + pctS(w[2]) + '"></span>';
+  }
+
+  function renderMetrics(){
+    const i=state.idx, f=F[i];
+    const chMode = isChMode();
+    updatePolicyChrome();
+    const [r0, r1] = activeRange();
+    $('slider').min = r0; $('slider').max = r1;
+    $('slider').value = i;
+    $('cur-date').textContent = f.d;
+    $('frame-count').textContent = 'frame ' + i + ' / ' + (N-1);
+    // legend values (rebased to the common OOS window when challenger is primary)
+    ALL_KEYS.forEach(k=>{
+      let txt;
+      if(k==='ai') txt = fmtCompact(chMode ? F[i].eq.ai / F[CH_START].eq.ai * 1000 : EQ.ai[i]);
+      else if(k==='ch'){ const v = chEqAt(i); txt = (v===null) ? '—' : fmtCompact(v); }
+      else txt = fmtCompact(chMode ? F[i].eq[k] / F[CH_START].eq[k] * 1000 : f.eq[k]);
+      legendVal[k].textContent = txt;
+    });
+    const gapEl = $('m-gap');
+    if(chMode){
+      const val = chEqAt(i);
+      if(val === null){
+        const before = i < CH_START;
+        $('m-ai').textContent = '—';
+        $('m-ai-sub').textContent = CH.label + (before ? ' starts ' + CH.start_date : ' ends ' + CH.end_date);
+        gapEl.textContent = '—';
+        gapEl.className = 'gap-v';
+        $('m-gap-sub').textContent = before ? 'not live yet' : 'outside range';
+        $('m-seedline').innerHTML = '<b>' + esc(CH.label) + ':</b> ' + (before ? 'track starts ' + esc(CH.start_date) + (CH_WARMUP_END ? ' (Fixed Mix warmup through ' + esc(CH_WARMUP_END) + '; active from ' + esc(CH_ACTIVE_START) + ')' : '') + ' — no data before that frame.' : 'no data after ' + esc(CH.end_date) + '.');
+        ['m-cagr','m-sharpe','m-dd','m-1y'].forEach(id=>{ $(id).textContent = '—'; if(id==='m-1y') $(id).className = 'mv'; });
+        ['m-cagr-sub','m-sharpe-sub','m-dd-sub','m-1y-sub'].forEach(id=>{ $(id).textContent = before ? 'not live yet' : 'outside range'; });
+        $('w-btc').textContent = '—'; $('w-eth').textContent = '—'; $('w-usd').textContent = '—';
+        const noteTxt = before ? 'starts ' + CH.start_date : 'ends ' + CH.end_date;
+        $('w-btc-r').textContent = noteTxt;
+        $('w-eth-r').textContent = noteTxt;
+        $('w-usd-r').textContent = noteTxt;
+        $('w-note').textContent = before ? CH.label + ' starts ' + CH.start_date : CH.label + ' ends ' + CH.end_date;
+      } else {
+        const li = chLocal(i);
+        const st = chBenchValue('static', i);
+        $('m-ai').textContent = fmtMoney(val);
+        $('m-ai-sub').textContent = fmtPct(val/1000-1) + ' since ' + CH.start_date + (CH_WARMUP_END ? ' · incl. warmup' : '') + (state.seed==='ensemble' ? '' : ' · seed ' + state.seed + ' path');
+        const gap = st ? val/st - 1 : 0;
+        gapEl.textContent = (gap>=0?'+':'') + (gap*100).toFixed(1) + '%';
+        gapEl.className = 'gap-v ' + (gap>=0?'pos':'neg');
+        $('m-gap-sub').textContent = 'Fixed Mix ' + fmtCompact(st);
+        if(CH_BAND){
+          $('m-seedline').innerHTML = '<b>' + CH_SEED_IDS.length + '-seed range at this frame:</b> ' + fmtMoney(CH_BAND[li][0]) + ' – ' + fmtMoney(CH_BAND[li][1]) + (state.seed==='ensemble' ? ' · shown: action ensemble' : ' · shown: seed ' + esc(state.seed)) + ' · active from ' + esc(CH_ACTIVE_START) + ' · track from ' + esc(CH.start_date) + (CH_WARMUP_END ? ' (incl. warmup)' : '');
+        } else {
+          $('m-seedline').innerHTML = '<b>' + esc(CH.label) + ':</b> single path · $1,000 rebased at ' + esc(CH.start_date) + (CH_WARMUP_END ? ' (Fixed Mix warmup through ' + esc(CH_WARMUP_END) + '; active from ' + esc(CH_ACTIVE_START) + ')' : '');
+        }
+        const s = calcStats(CH_EQ, li);
+        const ss = calcStats(CH_STATIC_SLICE, li);
+        $('m-cagr').textContent = (s.cagr*100).toFixed(1) + '%';
+        $('m-cagr-sub').textContent = 'Fixed Mix ' + (ss.cagr*100).toFixed(1) + '%';
+        $('m-sharpe').textContent = fmtNum(s.sharpe,2);
+        $('m-sharpe-sub').textContent = 'Fixed Mix ' + fmtNum(ss.sharpe,2);
+        $('m-dd').textContent = (s.mdd*100).toFixed(1) + '%';
+        $('m-dd-sub').textContent = 'Fixed Mix ' + (ss.mdd*100).toFixed(1) + '%';
+        if(li >= 52){
+          const r1 = CH_EQ[li]/CH_EQ[li-52]-1;
+          const r1s = F[i].eq.static / F[i-52].eq.static - 1;
+          $('m-1y').textContent = fmtPct(r1,1);
+          $('m-1y').className = 'mv ' + (r1>=0?'pos':'neg');
+          $('m-1y-sub').textContent = 'Fixed Mix ' + fmtPct(r1s,1);
+        } else {
+          $('m-1y').textContent = '—';
+          $('m-1y').className = 'mv';
+          $('m-1y-sub').textContent = 'needs 52 frames';
+        }
+        const w = chWAt(i);
+        $('w-btc').textContent = pctS(w[0]);
+        $('w-eth').textContent = pctS(w[1]);
+        $('w-usd').textContent = pctS(w[2]);
+        if(state.seed==='ensemble' && CH_SEED_IDS.length){
+          const rr = seedRangeW(i);
+          const fmtRange = r => pctS(r[0]) + '–' + pctS(r[1]);
+          $('w-btc-r').textContent = fmtRange(rr[0]);
+          $('w-eth-r').textContent = fmtRange(rr[1]);
+          $('w-usd-r').textContent = fmtRange(rr[2]);
+        } else if(CH_SEED_IDS.length){
+          $('w-btc-r').textContent = 'seed ' + state.seed;
+          $('w-eth-r').textContent = 'seed ' + state.seed;
+          $('w-usd-r').textContent = 'seed ' + state.seed;
+        } else {
+          $('w-btc-r').textContent = 'single path';
+          $('w-eth-r').textContent = 'single path';
+          $('w-usd-r').textContent = 'single path';
+        }
+        $('w-note').textContent = 'for next 7 days';
+      }
+    } else {
+      const ai=EQ.ai[i], st=f.eq.static;
+      $('m-ai').textContent = fmtMoney(ai);
+      $('m-ai-sub').textContent = fmtPct(ai/1000-1) + ' since start' + (state.seed==='ensemble' ? '' : ' · seed ' + state.seed + ' path');
+      const gap = ai/st - 1;
+      gapEl.textContent = (gap>=0?'+':'') + (gap*100).toFixed(1) + '%';
+      gapEl.className = 'gap-v ' + (gap>=0?'pos':'neg');
+      $('m-gap-sub').textContent = 'Fixed Mix ' + fmtCompact(st);
+      $('m-seedline').innerHTML = '<b>' + SEED_IDS.length + '-seed range at this frame:</b> ' + fmtMoney(BAND[i][0]) + ' – ' + fmtMoney(BAND[i][1]) + (state.seed==='ensemble' ? ' · shown: mean' : ' · shown: seed ' + state.seed);
+      const s=calcStats(EQ.ai, i);
+      const ss=calcStats(EQ.static, i);
+      $('m-cagr').textContent = (s.cagr*100).toFixed(1) + '%';
+      $('m-cagr-sub').textContent = 'Fixed Mix ' + (ss.cagr*100).toFixed(1) + '%';
+      $('m-sharpe').textContent = fmtNum(s.sharpe,2);
+      $('m-sharpe-sub').textContent = 'Fixed Mix ' + fmtNum(ss.sharpe,2);
+      $('m-dd').textContent = (s.mdd*100).toFixed(1) + '%';
+      $('m-dd-sub').textContent = 'Fixed Mix ' + (ss.mdd*100).toFixed(1) + '%';
+      if(i >= 52){
+        const r1 = EQ.ai[i]/EQ.ai[i-52]-1;
+        const r1s = EQ.static[i]/EQ.static[i-52]-1;
+        $('m-1y').textContent = fmtPct(r1,1);
+        $('m-1y').className = 'mv ' + (r1>=0?'pos':'neg');
+        $('m-1y-sub').textContent = 'Fixed Mix ' + fmtPct(r1s,1);
+      } else {
+        $('m-1y').textContent = '—';
+        $('m-1y').className = 'mv';
+        $('m-1y-sub').textContent = 'needs 52 frames';
+      }
+      const w=aiW(i);
+      $('w-btc').textContent = pctS(w[0]);
+      $('w-eth').textContent = pctS(w[1]);
+      $('w-usd').textContent = pctS(w[2]);
+      if(state.seed==='ensemble'){
+        const rr=seedRangeW(i);
+        const fmtRange = r => pctS(r[0]) + '–' + pctS(r[1]);
+        $('w-btc-r').textContent = fmtRange(rr[0]);
+        $('w-eth-r').textContent = fmtRange(rr[1]);
+        $('w-usd-r').textContent = fmtRange(rr[2]);
+      } else {
+        $('w-btc-r').textContent = 'seed ' + state.seed;
+        $('w-eth-r').textContent = 'seed ' + state.seed;
+        $('w-usd-r').textContent = 'seed ' + state.seed;
+      }
+      $('w-note').textContent = 'for next 7 days';
+    }
+    // latest pill
+    const pill = $('latest-pill');
+    if(chMode){
+      const last = CH_M - 1;
+      const date = CH_FRAMES[last].d;
+      const lw = chSeedView() ? normW(CH_SEEDS[state.seed].w[last]) : CH_MEAN_W[last];
+      if(state.seed==='ensemble'){
+        pill.innerHTML = '<span class="dot" style="background:' + CH.color + '"></span>Final backtest allocation (' + esc(CH.label) + ' action ensemble) <b>' + esc(date) + '</b> · BTC <b>' + pctS(lw[0]) + '</b> · ETH <b>' + pctS(lw[1]) + '</b> · USD <b>' + pctS(lw[2]) + '</b>';
+        let tip = '<b>Final backtest allocation chosen at the last replay frame (' + esc(date) + '), held for the next 7 days in the backtest.</b><br>Not a live signal or investment advice. ' + esc(chTrackNote()) + ' Equity is rebased to $1,000 at its first frame.';
+        if(CH_SEED_IDS.length){
+          const rr = [0,1,2].map(j=>{
+            let lo=Infinity, hi=-Infinity;
+            CH_SEED_IDS.forEach(id=>{ const w=normW(CH_SEEDS[id].w[last])[j]; if(w<lo) lo=w; if(w>hi) hi=w; });
+            return [lo,hi];
+          });
+          tip += ' Across the ' + CH_SEED_IDS.length + ' seeds the latest weights range: BTC ' + pctS(rr[0][0]) + '–' + pctS(rr[0][1]) + ', ETH ' + pctS(rr[1][0]) + '–' + pctS(rr[1][1]) + ', USD ' + pctS(rr[2][0]) + '–' + pctS(rr[2][1]) + '.';
+        }
+        pill.setAttribute('data-tip', tip);
+      } else {
+        pill.innerHTML = '<span class="dot" style="background:' + CH.color + '"></span>Final backtest allocation · ' + esc(CH.label) + ' seed ' + esc(state.seed) + ' <b>' + esc(date) + '</b> · BTC <b>' + pctS(lw[0]) + '</b> · ETH <b>' + pctS(lw[1]) + '</b> · USD <b>' + pctS(lw[2]) + '</b>';
+        pill.setAttribute('data-tip', 'Final backtest allocation of ' + esc(CH.label) + ' seed ' + esc(state.seed) + ' at the last replay frame (' + esc(date) + '), held for the next 7 days in the backtest. Not a live signal or advice. Switch ' + esc(CH.label) + ' to Ensemble to see the action ensemble and seed range.');
+      }
+    } else {
+      const lw = aiW(N-1);
+      if(state.seed==='ensemble'){
+        const rng = DATA.meta.latest_ranges;
+        pill.innerHTML = '<span class="dot" style="background:#22c55e"></span>Final backtest allocation (8-seed mean) <b>' + DATA.meta.range[1] + '</b> · BTC <b>' + pctS(lw[0]) + '</b> · ETH <b>' + pctS(lw[1]) + '</b> · USD <b>' + pctS(lw[2]) + '</b>';
+        pill.setAttribute('data-tip', '<b>Final backtest allocation (mean across ' + SEED_IDS.length + ' seeds) chosen at the last replay frame (' + DATA.meta.range[1] + '), held for the next 7 days in the backtest.</b><br>Not a live signal or investment advice. Across the seeds the final weights range: BTC ' + pctS(rng[0][0]) + '–' + pctS(rng[0][1]) + ', ETH ' + pctS(rng[1][0]) + '–' + pctS(rng[1][1]) + ', USD ' + pctS(rng[2][0]) + '–' + pctS(rng[2][1]) + '. Single-seed allocations are noisy — prefer the ensemble/range.' + (CH ? ' Switch Policy to ' + esc(CH.label) + ' for its final backtest weights.' : ''));
+      } else {
+        pill.innerHTML = '<span class="dot" style="background:#22c55e"></span>Final backtest allocation · seed ' + state.seed + ' <b>' + DATA.meta.range[1] + '</b> · BTC <b>' + pctS(lw[0]) + '</b> · ETH <b>' + pctS(lw[1]) + '</b> · USD <b>' + pctS(lw[2]) + '</b>';
+        pill.setAttribute('data-tip', 'Final backtest allocation of seed ' + state.seed + ' at the last replay frame (' + DATA.meta.range[1] + '), held for the next 7 days in the backtest. Not a live signal or advice. Switch Adaptive Core to Ensemble to see the mean and seed range.' + (CH ? ' Switch Policy to ' + esc(CH.label) + ' for its final backtest weights.' : ''));
+      }
+    }
+    $('w-note2').textContent = 'cursor: ' + f.d;
+    renderAllocBar();
+    renderLeader();
+  }
+
+  function render(){
+    renderMetrics();
+    renderEq();
+    renderWeights();
+    renderRel();
+  }
+  function setIdx(i){
+    const [r0, r1] = activeRange();
+    state.idx = Math.max(r0, Math.min(r1, i));
+    render();
+  }
+
+  // ---------- Starter guide modal ----------
+  const TOUR_STEPS = [
+    {
+      kicker: 'Starter guide · 1 of 5',
+      title: 'What is this page?',
+      body: '<p>This is a <b>walk-forward replay</b> of a simple weekly Adaptive Core portfolio rule, tested against five “dumb” benchmarks over <b>' + N + ' weeks (' + F[0].d + ' → ' + F[N-1].d + ')</b>.</p>'
+        + '<p>Every strategy starts with <b>$1,000</b> at the first frame. The Adaptive Core can split the money between <b>BTC</b>, <b>ETH</b>, and <b>cash (USD)</b>; each week it picks a new split and holds it for 7 days.</p>'
+        + '<div class="takeaway"><b>Short version:</b> it behaves like a de-risked fixed-weight mix (about ⅓ cash, roughly half-and-half BTC/ETH). It falls less in crashes than 60/30/10, but also grows less in booms. It is not a fortune teller — and not investment advice.</div>'
+        + '<p>Click <b>Next</b> for a 60-second tour of how to read it.</p>'
+    },
+    {
+      kicker: 'Starter guide · 2 of 5',
+      title: 'One frame = one week',
+      body: '<p>Everything on screen is “as of” the selected <b>frame</b>. A frame is the end of a 7-day rebalance window. Use <b>Play</b>, the slider, or <b>←/→</b> keys to step through time — the charts and numbers update together.</p>'
+        + '<div class="flow">'
+        + '<div class="flowstep"><b>1 · Week ends</b>Time moves forward one 7-day window.</div>'
+        + '<div class="flowstep"><b>2 · Refit</b>The GA tries 120 parameter sets to see which weekly recipe would have done best over the week that just ended.</div>'
+        + '<div class="flowstep"><b>3 · Pick</b>The best recipe becomes the target weights (BTC / ETH / USD) for the next 7 days.</div>'
+        + '<div class="flowstep"><b>4 · Hold</b>Next frame records the result. No future data is used at any point.</div>'
+        + '</div>'
+        + '<p>The weights shown at a frame are therefore <b>for the following week</b>, not for the week that just passed.</p>'
+    },
+    {
+      kicker: 'Starter guide · 3 of 5',
+      title: 'What the “Adaptive Core” is actually doing',
+      body: '<p>Each week the model fits the <b>week that just ended</b>. That makes it a slow <b>momentum tilt plus a cash cushion</b> — not a predictor. On average it holds roughly <b>33% BTC / 30% ETH / 37% USD</b>.</p>'
+        + '<ul>'
+        + '<li><b>More USD</b> = defensive: smaller crashes, smaller booms.</li>'
+        + '<li><b>More BTC/ETH</b> = more risk and upside. It rarely puts more than half in cash.</li>'
+        + '<li><b>The green band</b> is the min–max range across <b>8 random seeds</b>. The bold green line is their mean; pick a single seed in the <b>Adaptive Core</b> selector to inspect one run.</li>'
+        + '</ul>'
+        + '<p>Individual paths are noisy (final values span ' + fmtMoney(M.seed_final_min) + '–' + fmtMoney(M.seed_final_max) + '), and the latest allocation is seed-sensitive — that is why the default shows the mean and range.</p>'
+    },
+    {
+      kicker: 'Starter guide · 4 of 5',
+      title: 'How to read the charts',
+      body: '<div class="legendgrid">'
+        + '<div class="lgitem"><b><span class="dot" style="background:#22c55e"></span>Equity curves</b>What $1,000 became under each rule. Log scale: equal height = equal % gain. Green band = 8-seed range for the Adaptive Core.</div>'
+        + '<div class="lgitem"><b><span class="dot" style="background:#38bdf8"></span>Fixed Mix 60/30/10</b>The boring baseline: 60% BTC, 30% ETH, 10% USD, rebalanced weekly.</div>'
+        + '<div class="lgitem"><b><span class="dot" style="background:#a78bfa"></span>Equal weight</b>⅓ BTC, ⅓ ETH, ⅓ USD. The Adaptive Core usually looks very close to this.</div>'
+        + '<div class="lgitem"><b><span class="dot" style="background:#f59e0b"></span>1wk momentum</b>All-in on whichever of BTC/ETH rose more last week. A simple trend rule.</div>'
+        + '<div class="lgitem"><b>Frame snapshot</b>Adaptive Core value, gap vs Fixed Mix, CAGR (smooth yearly growth), Sharpe (return per unit of bumpiness), max drawdown (worst peak-to-valley drop), 1-year return.</div>'
+        + '<div class="lgitem"><b>Bottom row</b>Allocation stack over time, Adaptive Core ÷ benchmark ratios (above 1× = Adaptive Core ahead), and the leaderboard at the current frame.</div>'
+        + '</div>'
+        + '<p style="margin-top:8px">Hover the <b>?</b> icons for ELI5 definitions, or click <b>✨ Explain frame</b> for a narrative of the current numbers.</p>'
+    },
+    {
+      kicker: 'Starter guide · 5 of 5',
+      title: 'What to notice (and how to explore)',
+      body: '<div class="takeaway"><b>Key takeaway:</b> across 8 seeds the Adaptive Core ends around ' + fmtMoney(M.seed_final_mean) + ' (range ' + fmtMoney(M.seed_final_min) + '–' + fmtMoney(M.seed_final_max) + ') vs Fixed Mix 60/30/10 at ' + fmtMoney(F[N-1].eq.static) + '. It has a shallower worst drawdown (−62% to −69% vs −79%) and a similar Sharpe (~1.0–1.1), but lags Fixed Mix 60/30/10 in bull runs. Its active timing has not been a reliable edge.</div>'
+        + '<ul>'
+        + '<li>Press <b>Play</b> to watch the whole 10-year replay, or use <b>−1y / +1y</b> to jump between regimes.</li>'
+        + '<li>Try turning <b>Ghost</b> off to see only what was known at the cursor, and <b>Log scale</b> off for raw dollars.</li>'
+        + '<li>Open <b>✨ Explain frame</b> on any frame for a plain-English readout of the numbers.</li>'
+        + '<li>For full definitions, open the <b>📖 Glossary</b> in the top-right at any time.</li>'
+        + '</ul>'
+    }
+  ];
+  // fix accidental token if present
+  TOUR_STEPS[4].body = TOUR_STEPS[4].body.replace('</div>', '</div>');
+  if(CH){
+    TOUR_STEPS[0].body = TOUR_STEPS[0].body.replace(
+      '<p>Click <b>Next</b>',
+      '<p>An optional challenger policy, <b>' + esc(CH.label) + '</b>, is also plotted. Its track starts <b>' + esc(CH.start_date) + '</b>, is rebased to <b>$1,000</b> at its first frame, and is described in its tooltip/glossary (including any declared Fixed Mix warmup). Use the <b>Policy</b> selector to inspect it.</p><p>Click <b>Next</b>'
+    );
+    TOUR_STEPS[3].body = TOUR_STEPS[3].body.replace(
+      '<div class="lgitem"><b>Frame snapshot</b>',
+      '<div class="lgitem"><b><span class="dot" style="background:' + esc(CH.color) + '"></span>' + esc(CH.label) + '</b>Optional challenger policy from ' + esc(CH.start_date) + ' (OOS, $1,000 rebased at its first frame). Switch Policy to see its metrics, weights and relative chart.</div><div class="lgitem"><b>Frame snapshot</b>'
+    );
+  }
+
+  let tourIdx = 0;
+  function renderTour(){
+    const st = TOUR_STEPS[tourIdx];
+    $('tour-kicker').textContent = st.kicker;
+    $('tour-title').textContent = st.title;
+    $('tour-body').innerHTML = st.body;
+    const dots = $('tour-dots');
+    dots.innerHTML = '';
+    TOUR_STEPS.forEach((_,i)=>{
+      const b = document.createElement('button');
+      b.className = 'dotbtn' + (i===tourIdx ? ' active' : '');
+      b.setAttribute('aria-label', 'Go to step ' + (i+1));
+      b.onclick = ()=>{ tourIdx = i; renderTour(); };
+      dots.appendChild(b);
+    });
+    $('tour-back').disabled = tourIdx === 0;
+    $('tour-back').style.visibility = tourIdx === 0 ? 'hidden' : 'visible';
+    $('tour-next').textContent = tourIdx === TOUR_STEPS.length - 1 ? 'Start exploring ✓' : 'Next →';
+  }
+  function openTour(){
+    tourIdx = 0;
+    renderTour();
+    $('tour-backdrop').classList.add('show');
+  }
+  function closeTour(){
+    $('tour-backdrop').classList.remove('show');
+    try{ localStorage.setItem('cpm_starter_guide_seen_v1', '1'); }catch(_){}
+  }
+  $('btn-tour').onclick = openTour;
+  $('tour-close').onclick = closeTour;
+  $('tour-back').onclick = ()=>{ if(tourIdx>0){ tourIdx--; renderTour(); } };
+  $('tour-next').onclick = ()=>{ if(tourIdx < TOUR_STEPS.length-1){ tourIdx++; renderTour(); } else { closeTour(); } };
+  $('tour-backdrop').addEventListener('click', e=>{ if(e.target === $('tour-backdrop')) closeTour(); });
+
+  // ---------- Explain this frame modal ----------
+  function buildExplain(){
+    const i = state.idx, f = F[i];
+    const chMode = isChMode();
+    $('explain-title').textContent = 'Frame ' + i + ' · ' + f.d + ' — what the numbers say';
+    if(chMode){
+      const li = chLocal(i);
+      if(li < 0){
+        const before = i < CH_START;
+        let html = '<p><b>' + esc(CH.label) + '</b> ' + (before ? 'has no data at this frame yet — its track starts <b>' + esc(CH.start_date) + (CH_WARMUP_END ? ' (Fixed Mix warmup through ' + esc(CH_WARMUP_END) + '; active from ' + esc(CH_ACTIVE_START) + ')' : '') + '</b>' : 'has no data after <b>' + esc(CH.end_date) + '</b>') + '.</p>'
+          + '<p><b>' + esc(CH.label) + '</b> is rebased to <b>$1,000</b> at its first frame (' + esc(CH.start_date) + '), so it is not shown before that date. Scrub to ' + esc(CH.start_date) + ' or later, or switch Policy back to <b>Adaptive Core</b>.</p>'
+          + '<p style="color:var(--muted);font-size:12px">For reference, Adaptive Core at this frame: ' + fmtMoney(EQ.ai[i]) + ' (' + fmtPct(EQ.ai[i]/1000-1) + '), Fixed Mix 60/30/10 ' + fmtMoney(f.eq.static) + ' (' + fmtPct(f.eq.static/1000-1) + '), equal weight ' + fmtMoney(f.eq.equal) + '.</p>';
+        $('explain-body').innerHTML = html;
+        return;
+      }
+      const val = CH_EQ[li];
+      const st = chBenchValue('static', i);
+      const eqw = chBenchValue('equal', i);
+      const btcV = chBenchValue('btc', i);
+      const aiCh = chBenchValue('ai', i);
+      const s = calcStats(CH_EQ, li);
+      const ss = calcStats(CH_STATIC_SLICE, li);
+      const gap = st ? val/st - 1 : 0;
+      const w = chWAt(i);
+      const rr = seedRangeW(i);
+      const r1 = li>=52 ? (CH_EQ[li]/CH_EQ[li-52]-1) : null;
+      const r1s = li>=52 ? (F[i].eq.static/F[i-52].eq.static-1) : null;
+      const who = chSeedView() ? CH.label + ' seed ' + state.seed : (CH_SEED_IDS.length ? 'the ' + CH_SEED_IDS.length + '-seed action-ensemble ' + CH.label : 'the ' + CH.label + ' path');
+      const riskLine = s.mdd > ss.mdd
+        ? 'Its worst drop so far was <b>' + (s.mdd*100).toFixed(1) + '%</b>, shallower than Fixed Mix 60/30/10 over the same window (<b>' + (ss.mdd*100).toFixed(1) + '%</b>).'
+        : 'Its worst drop so far was <b>' + (s.mdd*100).toFixed(1) + '%</b>, deeper than Fixed Mix 60/30/10 over the same window (<b>' + (ss.mdd*100).toFixed(1) + '%</b>).';
+      const gapWord = gap >= 0 ? 'ahead of' : 'behind';
+      let html = ''
+        + '<p>At this frame, <b>$1,000</b> at ' + esc(CH.start_date) + ' would have become <b>' + fmtMoney(val) + '</b> following ' + esc(who) + ' (' + fmtPct(val/1000-1) + ' total). ' + (CH_WARMUP_END ? 'The track includes the declared Fixed Mix 60/30/10 warmup through ' + esc(CH_WARMUP_END) + '; active decisions begin ' + esc(CH_ACTIVE_START) + '.' : esc(chTrackNote())) + '</p>'
+        + '<div class="explain-grid">'
+        + '<div class="explain-card"><div class="k">' + esc(CH.label) + ' vs Fixed Mix 60/30/10</div><div class="big">' + fmtPct(gap,1) + '</div><div class="sub">' + (gap>=0 ? esc(CH.label) + ' is ahead by ' : esc(CH.label) + ' is behind by ') + Math.abs(gap*100).toFixed(1) + '% (' + fmtMoney(val) + ' vs ' + fmtMoney(st) + ', Fixed Mix rebased to ' + esc(CH.start_date) + ')</div></div>'
+        + '<div class="explain-card"><div class="k">Last 52 weeks</div><div class="big">' + (r1===null ? '—' : fmtPct(r1,1)) + '</div><div class="sub">' + (r1===null ? 'needs 52 frames' : 'Fixed Mix 60/30/10: ' + fmtPct(r1s,1)) + '</div></div>'
+        + '<div class="explain-card"><div class="k">CAGR / Sharpe</div><div class="big">' + (s.cagr*100).toFixed(1) + '% / ' + fmtNum(s.sharpe,2) + '</div><div class="sub">Fixed Mix: ' + (ss.cagr*100).toFixed(1) + '% / ' + fmtNum(ss.sharpe,2) + '</div></div>'
+        + '<div class="explain-card"><div class="k">Max drawdown</div><div class="big">' + (s.mdd*100).toFixed(1) + '%</div><div class="sub">Fixed Mix: ' + (ss.mdd*100).toFixed(1) + '%</div></div>'
+        + '</div>'
+        + '<p><b>What this means:</b> ' + esc(who.charAt(0).toUpperCase() + who.slice(1)) + ' is <b>' + Math.abs(gap*100).toFixed(1) + '% ' + gapWord + '</b> Fixed Mix 60/30/10 on total return since ' + esc(CH.start_date) + '. ' + riskLine + ' All comparisons cover ' + esc(CH.label) + '\'s own window; benchmarks are rebased to $1,000 at ' + esc(CH.start_date) + '.</p>'
+        + '<p><b>Allocation chosen here for next week:</b> BTC <b>' + pctS(w[0]) + '</b> · ETH <b>' + pctS(w[1]) + '</b> · USD (cash) <b>' + pctS(w[2]) + '</b>.'
+        + (CH_SEED_IDS.length ? (state.seed==='ensemble' ? ' Across the ' + CH_SEED_IDS.length + ' seeds the range is BTC ' + pctS(rr[0][0]) + '–' + pctS(rr[0][1]) + ', ETH ' + pctS(rr[1][0]) + '–' + pctS(rr[1][1]) + ', USD ' + pctS(rr[2][0]) + '–' + pctS(rr[2][1]) + '.' : ' (Single-seed view; switch to Ensemble to see the spread.)') : ' (No seed runs embedded.)')
+        + '</p>'
+        + (CH_BAND ? '<p><b>Seed spread at this frame:</b> across all ' + CH_SEED_IDS.length + ' individual seed paths the ' + esc(CH.label) + ' value ranges from <b>' + fmtMoney(CH_BAND[li][0]) + '</b> to <b>' + fmtMoney(CH_BAND[li][1]) + '</b>.</p>' : '')
+        + '<p style="color:var(--muted);font-size:12px">Also here (all rebased to ' + esc(CH.start_date) + '): equal weight ' + fmtMoney(eqw) + ' (' + fmtPct(eqw/1000-1) + '), BTC ' + fmtMoney(btcV) + ' (' + fmtPct(btcV/1000-1) + '), Adaptive Core ' + fmtMoney(aiCh) + ' (' + fmtPct(aiCh/1000-1) + ').</p>';
+      $('explain-body').innerHTML = html;
+      return;
+    }
+    const ai = EQ.ai[i], st = f.eq.static, eqw = f.eq.equal, btcV = f.eq.btc;
+    const s = calcStats(EQ.ai, i), ss = calcStats(EQ.static, i);
+    const gap = ai/st - 1;
+    const w = aiW(i);
+    const rr = seedRangeW(i);
+    const r1 = i>=52 ? (EQ.ai[i]/EQ.ai[i-52]-1) : null;
+    const r1s = i>=52 ? (EQ.static[i]/EQ.static[i-52]-1) : null;
+    const who = state.seed==='ensemble' ? 'the 8-seed mean Adaptive Core' : 'Adaptive Core seed ' + state.seed;
+    const riskLine = s.mdd > ss.mdd
+      ? 'Its worst drop so far was <b>' + (s.mdd*100).toFixed(1) + '%</b>, shallower than Fixed Mix 60/30/10 (<b>' + (ss.mdd*100).toFixed(1) + '%</b>).'
+      : 'Its worst drop so far was <b>' + (s.mdd*100).toFixed(1) + '%</b>, deeper than Fixed Mix 60/30/10 (<b>' + (ss.mdd*100).toFixed(1) + '%</b>).';
+    const gapWord = gap >= 0 ? 'ahead of' : 'behind';
+    let html = ''
+      + '<p>At this frame, <b>$1,000</b> from the first frame would have become <b>' + fmtMoney(ai) + '</b> following ' + who + ' (' + fmtPct(ai/1000-1) + ' total).</p>'
+      + '<div class="explain-grid">'
+      + '<div class="explain-card"><div class="k">Adaptive Core vs Fixed Mix 60/30/10</div><div class="big">' + fmtPct(gap,1) + '</div><div class="sub">' + (gap>=0?'Adaptive Core is ahead by ':'Adaptive Core is behind by ') + Math.abs(gap*100).toFixed(1) + '% (' + fmtMoney(ai) + ' vs ' + fmtMoney(st) + ')</div></div>'
+      + '<div class="explain-card"><div class="k">Last 52 weeks</div><div class="big">' + (r1===null ? '—' : fmtPct(r1,1)) + '</div><div class="sub">' + (r1===null ? 'needs 52 frames' : 'Fixed Mix 60/30/10: ' + fmtPct(r1s,1)) + '</div></div>'
+      + '<div class="explain-card"><div class="k">CAGR / Sharpe</div><div class="big">' + (s.cagr*100).toFixed(1) + '% / ' + fmtNum(s.sharpe,2) + '</div><div class="sub">Fixed Mix: ' + (ss.cagr*100).toFixed(1) + '% / ' + fmtNum(ss.sharpe,2) + '</div></div>'
+      + '<div class="explain-card"><div class="k">Max drawdown</div><div class="big">' + (s.mdd*100).toFixed(1) + '%</div><div class="sub">Fixed Mix: ' + (ss.mdd*100).toFixed(1) + '%</div></div>'
+      + '</div>'
+      + '<p><b>What this means:</b> ' + who.charAt(0).toUpperCase() + who.slice(1) + ' is <b>' + Math.abs(gap*100).toFixed(1) + '% ' + gapWord + '</b> Fixed Mix 60/30/10 on total return. ' + riskLine + ' A smoother ride comes mostly from holding a cash cushion, not from market timing.</p>'
+      + '<p><b>Allocation chosen here for next week:</b> BTC <b>' + pctS(w[0]) + '</b> · ETH <b>' + pctS(w[1]) + '</b> · USD (cash) <b>' + pctS(w[2]) + '</b>.'
+      + (state.seed==='ensemble' ? ' Across the 8 seeds the range is BTC ' + pctS(rr[0][0]) + '–' + pctS(rr[0][1]) + ', ETH ' + pctS(rr[1][0]) + '–' + pctS(rr[1][1]) + ', USD ' + pctS(rr[2][0]) + '–' + pctS(rr[2][1]) + '.' : ' (Single-seed view; switch to Ensemble to see the spread.)')
+      + '</p>'
+      + '<p><b>Seed spread at this frame:</b> across all ' + SEED_IDS.length + ' seeds the Adaptive Core value ranges from <b>' + fmtMoney(BAND[i][0]) + '</b> to <b>' + fmtMoney(BAND[i][1]) + '</b>.</p>'
+      + '<p style="color:var(--muted);font-size:12px">Also here: equal weight ' + fmtMoney(eqw) + ' (' + fmtPct(eqw/1000-1) + '), BTC ' + fmtMoney(btcV) + ' (' + fmtPct(btcV/1000-1) + ').</p>';
+    if(CH){
+      const li = chLocal(i);
+      if(li >= 0) html += '<p style="color:var(--muted);font-size:12px">Challenger ' + esc(CH.label) + ' at this frame: ' + fmtMoney(CH_EQ[li]) + ' (' + fmtPct(CH_EQ[li]/1000-1) + ' since ' + esc(CH.start_date) + '; own window, $1,000 rebased' + (CH_WARMUP_END ? '; includes Fixed Mix warmup through ' + esc(CH_WARMUP_END) : '') + ').</p>';
+      else html += '<p style="color:var(--muted);font-size:12px">Challenger ' + esc(CH.label) + ' starts ' + esc(CH.start_date) + (CH_WARMUP_END ? ' (Fixed Mix warmup through ' + esc(CH_WARMUP_END) + '; active from ' + esc(CH_ACTIVE_START) + ')' : ' (causal OOS)') + '; $1,000 rebased there.</p>';
+    }
+    $('explain-body').innerHTML = html;
+  }
+  function openExplain(){
+    buildExplain();
+    $('explain-backdrop').classList.add('show');
+  }
+  function closeExplain(){ $('explain-backdrop').classList.remove('show'); }
+  $('btn-explain').onclick = openExplain;
+  $('explain-close').onclick = closeExplain;
+  $('explain-done').onclick = closeExplain;
+  $('explain-backdrop').addEventListener('click', e=>{ if(e.target === $('explain-backdrop')) closeExplain(); });
+
+  // primary policy selector (challenger only) + seed selector
+  const policySel = $('policy-sel');
+  const seedSel = $('seed-sel');
+  function rebuildSeedSel(){
+    if(isChMode()){
+      if(CH_SEED_IDS.length){
+        seedSel.disabled = false;
+        seedSel.innerHTML = '<option value="ensemble">Ensemble (' + CH_SEED_IDS.length + ' seeds)</option>' + CH_SEED_IDS.map(id=>'<option value="' + esc(id) + '">Seed ' + esc(id) + '</option>').join('');
+      } else {
+        seedSel.disabled = true;
+        seedSel.innerHTML = '<option value="ensemble">' + esc(CH.label) + ' (single path)</option>';
+      }
+      seedSel.value = state.seed;
+    } else {
+      seedSel.disabled = false;
+      seedSel.innerHTML = '<option value="ensemble">Ensemble (' + SEED_IDS.length + ' seeds)</option>' + SEED_IDS.map(id=>'<option value="' + id + '">Seed ' + id + '</option>').join('');
+      seedSel.value = state.seed;
+    }
+  }
+  if(CH){
+    $('policy-wrap').style.display = '';
+    policySel.innerHTML = '<option value="ai">Adaptive Core</option><option value="ch">' + esc(CH.label) + '</option>';
+    policySel.value = state.policy;
+    policySel.onchange = e=>{
+      state.seedByPolicy[state.policy] = state.seed;
+      state.policy = (e.target.value === 'ch' && CH) ? 'ch' : 'ai';
+      const desired = state.seedByPolicy[state.policy] || 'ensemble';
+      if(state.policy === 'ch'){
+        state.seed = (desired === 'ensemble' || CH_SEEDS[desired]) ? desired : 'ensemble';
+      } else {
+        state.seed = (desired === 'ensemble' || SEEDS[desired]) ? desired : 'ensemble';
+      }
+      rebuildSeedSel();
+      if(state.policy === 'ch' && CH){
+        state.idx = Math.max(CH_START, Math.min(CH_END, state.idx));
+      }
+      refreshPrimaryViews();
+      updateLegendTips();
+      render();
+    };
+  }
+  rebuildSeedSel();
+  seedSel.onchange = e=>{
+    state.seed = e.target.value;
+    refreshPrimaryViews();
+    updateLegendTips();
+    render();
+  };
+
+  // guide seed section (dynamic numbers)
+  const fmtSeedW = arr => 'BTC ' + pctS(arr[0]) + ' / ETH ' + pctS(arr[1]) + ' / USD ' + pctS(arr[2]);
+  $('guide-seed').innerHTML =
+    '<p>The GA uses random initialization, so each seed is a different valid trajectory. This page runs <b>' + M.seed_count + ' seeds (' + SEED_IDS.join(', ') + ')</b>. The chart default is their mean, with the green band showing the min–max range; pick a single seed in the <b>Adaptive Core</b> selector to inspect one run.</p>'
+    + '<ul>'
+    + '<li><b>Final value across seeds:</b> ' + fmtMoney(M.seed_final_min) + ' – ' + fmtMoney(M.seed_final_max) + ' (mean ' + fmtMoney(M.seed_final_mean) + ') vs Fixed Mix 60/30/10 ' + fmtMoney(F[N-1].eq.static) + '. Every seed still trails Fixed Mix 60/30/10 on total return.</li>'
+    + '<li><b>Risk profile is stable:</b> Sharpe ≈ 1.0–1.1, max drawdown −62% to −69% across seeds; every seed has a shallower drawdown than Fixed Mix 60/30/10.</li>'
+    + '<li><b>Final backtest allocation is noisy:</b> at ' + M.range[1] + ' seeds range BTC ' + pctS(M.latest_ranges[0][0]) + '–' + pctS(M.latest_ranges[0][1]) + ', ETH ' + pctS(M.latest_ranges[1][0]) + '–' + pctS(M.latest_ranges[1][1]) + ', USD ' + pctS(M.latest_ranges[2][0]) + '–' + pctS(M.latest_ranges[2][1]) + '. This is why the default shows the ensemble mean and range rather than a single seed.</li>'
+    + '<li><b>Same seed, different environment also diverges:</b> the GA is chaotic; tiny floating-point/library differences flip near-ties. A weekly job should pin its container/library versions; within a fixed harness a repeated seed run is deterministic.</li>'
+    + '</ul>';
+
+  if(CH){
+    $('guide-challenger').style.display = 'block';
+    const split = CH.meta && CH.meta.split ? (typeof CH.meta.split === 'string' ? CH.meta.split : JSON.stringify(CH.meta.split)) : '';
+    const bits = [];
+    if(CH.meta){
+      if(CH.meta.model) bits.push('model ' + CH.meta.model);
+      if(CH.meta.feature_set) bits.push('features ' + CH.meta.feature_set);
+      if(CH.meta.cost_bps !== undefined) bits.push('cost ' + CH.meta.cost_bps + ' bps');
+    }
+    let extra = '';
+    if(bits.length) extra += '<p><b>Setup:</b> ' + esc(bits.join(' · ')) + '.</p>';
+    if(split) extra += '<p><b>Split:</b> ' + esc(split) + '</p>';
+    if(CH.meta && CH.meta.note) extra += '<p>' + esc(CH.meta.note) + '</p>';
+    $('guide-challenger-body').innerHTML =
+      '<p>' + esc(CH.desc || 'Optional challenger policy.') + '</p>'
+      + '<div class="term">'
+      + '<b>Label</b><span>' + esc(CH.label) + '</span>'
+      + '<b>Window</b><span>' + esc(CH.start_date) + ' → ' + esc(CH.end_date) + ' (' + CH_M + ' weekly frames). ' + (CH_WARMUP_END ? 'Declared track includes Fixed Mix 60/30/10 warmup through ' + esc(CH_WARMUP_END) + '; active ' + esc(CH.label) + ' decisions start ' + esc(CH_ACTIVE_START) + '.' : 'Causal OOS track.') + '</span>'
+      + '<b>Scaling</b><span>Equity is rebased to $1,000 at ' + esc(CH.start_date) + '. When ' + esc(CH.label) + ' is the primary policy, vs Fixed Mix, relative-chart ratios and leaderboard rows rebase Adaptive Core/benchmarks to the same start date for a fair comparison.</span>'
+      + '<b>Seeds</b><span>' + (CH_SEED_IDS.length ? CH_SEED_IDS.length + ' seed runs (ids ' + esc(CH_SEED_IDS.join(', ')) + '). Pick a seed in the seed selector when Policy = ' + esc(CH.label) + ' to inspect one trajectory; the band is the min–max range across individual seed paths. Ensemble averages each seed\'s target weights each week, then compounds one action-ensemble portfolio.' : 'No seed runs embedded; a single track is shown.') + '</span>'
+      + '<b>Switch</b><span>Use the <b>Policy</b> selector to switch the snapshot metrics, weight tiles, allocation stack, seed band and relative chart between Adaptive Core and ' + esc(CH.label) + '. The equity chart and leaderboard show both.</span>'
+      + '</div>' + extra;
+  }
+
+  // ---------- controls ----------
+  $('slider').addEventListener('input', e=>{ pause(); setIdx(Number(e.target.value)); });
+  $('btn-prev').onclick = ()=>{ pause(); setIdx(state.idx-1); };
+  $('btn-next').onclick = ()=>{ pause(); setIdx(state.idx+1); };
+  $('btn-yr-prev').onclick = ()=>{ pause(); setIdx(state.idx-52); };
+  $('btn-yr-next').onclick = ()=>{ pause(); setIdx(state.idx+52); };
+  $('btn-start').onclick = ()=>{ pause(); setIdx(0); };
+  $('btn-end').onclick = ()=>{ pause(); setIdx(N-1); };
+  $('chk-log').onchange = e=>{ state.log=e.target.checked; render(); };
+  $('chk-ghost').onchange = e=>{ state.ghost=e.target.checked; render(); };
+  $('speed').onchange = e=>{ state.fps = Number(e.target.value); };
+
+  let lastTick=0;
+  function tick(ts){
+    if(!state.playing) return;
+    const interval = 1000 / (6 * state.fps);
+    const [r0, r1] = activeRange();
+    if(ts - lastTick >= interval){
+      lastTick = ts;
+      if(state.idx >= r1){ pause(); return; }
+      state.idx += 1;
+      render();
+    }
+    requestAnimationFrame(tick);
+  }
+  function play(){
+    if(state.playing) return;
+    const [r0, r1] = activeRange();
+    if(state.idx >= r1) state.idx = r0;
+    state.playing = true;
+    $('btn-play').textContent = '⏸ Pause';
+    lastTick = 0;
+    requestAnimationFrame(tick);
+  }
+  function pause(){
+    if(!state.playing) return;
+    state.playing = false;
+    $('btn-play').textContent = '▶ Play';
+  }
+  $('btn-play').onclick = ()=>{ state.playing ? pause() : play(); };
+  window.addEventListener('keydown', e=>{
+    // modal / drawer handling first
+    const tourOpen = $('tour-backdrop').classList.contains('show');
+    const explainOpen = $('explain-backdrop').classList.contains('show');
+    if(tourOpen){
+      if(e.key==='Escape'){ closeTour(); }
+      else if(e.key==='ArrowRight'){ e.preventDefault(); $('tour-next').click(); }
+      else if(e.key==='ArrowLeft'){ e.preventDefault(); $('tour-back').click(); }
+      return;
+    }
+    if(explainOpen){
+      if(e.key==='Escape' || e.key==='Enter' || e.key===' ') { e.preventDefault(); closeExplain(); }
+      return;
+    }
+    if($('guide').classList.contains('show')){
+      if(e.key==='Escape'){ closeGuide(); }
+      return;
+    }
+    if(e.target && ['INPUT','SELECT','TEXTAREA'].includes(e.target.tagName)) return;
+    if(e.target && e.target.tagName === 'BUTTON' && (e.key===' ' || e.key==='Enter')) return;
+    if(e.key===' '){ e.preventDefault(); state.playing ? pause() : play(); }
+    else if(e.key==='ArrowLeft'){ pause(); setIdx(state.idx-1); }
+    else if(e.key==='ArrowRight'){ pause(); setIdx(state.idx+1); }
+    else if(e.key==='Escape'){ closeGuide(); }
+  });
+
+  // guide drawer
+  function openGuide(){ $('guide').classList.add('show'); $('guideBackdrop').classList.add('show'); }
+  function closeGuide(){ $('guide').classList.remove('show'); $('guideBackdrop').classList.remove('show'); }
+  $('btn-guide').onclick = openGuide;
+  $('guide-close').onclick = closeGuide;
+  $('guideBackdrop').onclick = closeGuide;
+
+  // resize
+  let rz=null;
+  window.addEventListener('resize', ()=>{ clearTimeout(rz); rz=setTimeout(render, 120); });
+  if(window.ResizeObserver){
+    let roRaf=null;
+    const ro = new ResizeObserver(()=>{
+      if(roRaf) return;
+      roRaf = requestAnimationFrame(()=>{ roRaf=null; render(); });
+    });
+    ['eq-wrap','w-wrap','rel-wrap'].forEach(id=>ro.observe($(id)));
+  }
+
+  refreshPrimaryViews();
+  updateLegendTips();
+  render();
+
+  // first-visit starter guide popup (skip with ?noguide=1 for embeds/screenshots)
+  function maybeShowStarter(){
+    if(/[?&]noguide=1/.test(location.search)) return;
+    let seen = false;
+    try{ seen = localStorage.getItem('cpm_starter_guide_seen_v1') === '1'; }catch(_){}
+    if(!seen) setTimeout(openTour, 350);
+  }
+  maybeShowStarter();
+})();
+</script>
+</body>
+</html>

@@ -41,6 +41,39 @@ export const seoRoutes = [
     lastmod: '2026-12-17',
   },
   {
+    path: '/portfolio',
+    noindex: true,
+    title: 'PanicRadar Model Portfolio (Mock Preview)',
+    description:
+      'Illustrative mock of how the PanicRadar model portfolio shifts between fully invested and 15% cash as market panic changes — allocation history, decision triggers, and explainability. Sample data only — not financial advice.',
+    ogTitle: 'PanicRadar Model Portfolio — mock preview',
+    changefreq: 'monthly',
+    priority: '0.5',
+    lastmod: '2026-12-18',
+  },
+  {
+    path: '/portfolio/replay',
+    noindex: true,
+    title: 'Crypto Portfolio Replay — Research Preview | PanicRadar',
+    description:
+      'Walk-forward research replay comparing Adaptive Core and Macro Allocator with fixed-mix, equal-weight, momentum and single-asset benchmarks. Backtest research only — not investment advice.',
+    ogTitle: 'Crypto Portfolio Replay — research preview',
+    changefreq: 'weekly',
+    priority: '0.5',
+    lastmod: '2026-12-18',
+  },
+  {
+    path: '/portfolio/full',
+    noindex: true,
+    title: 'PanicRadar Model Portfolio — Full Mock Comparison',
+    description:
+      'Earlier full mock of the PanicRadar Model Portfolio concept: allocation, decision explainer, illustrative performance, decision log, and learned-policy explainer. Sample data only — not financial advice.',
+    ogTitle: 'PanicRadar Model Portfolio — full mock comparison',
+    changefreq: 'monthly',
+    priority: '0.2',
+    lastmod: '2026-12-18',
+  },
+  {
     path: '/learn',
     title: 'Crypto Sentiment Guides: Panic Score & Fear & Greed | PanicRadar',
     description:

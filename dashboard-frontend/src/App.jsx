@@ -1,4 +1,4 @@
-import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route, useLocation } from 'react-router-dom';
 import Header from './components/Header';
 import Landing from './pages/Landing';
 import Dashboard from './pages/Dashboard';
@@ -11,6 +11,9 @@ import News from './pages/News';
 import Learn from './pages/Learn';
 import LearnArticle from './pages/LearnArticle';
 import NotFound from './pages/NotFound';
+import ModelPortfolio from './pages/ModelPortfolio';
+import ModelPortfolioFull from './pages/ModelPortfolioFull';
+import PortfolioReplay from './pages/PortfolioReplay';
 import usePageTracking from './hooks/usePageTracking';
 
 const footerLinks = [
@@ -25,6 +28,19 @@ const footerLinks = [
 
 function AppContent() {
   usePageTracking();
+  const location = useLocation();
+  const path = location.pathname.replace(/\/+$/, '');
+
+  // Full-bleed route for the embedded research replay (no app chrome).
+  if (path === '/portfolio/replay') {
+    return (
+      <div className="min-h-screen bg-[#08101d] text-slate-100">
+        <Routes>
+          <Route path="/portfolio/replay" element={<PortfolioReplay />} />
+        </Routes>
+      </div>
+    );
+  }
 
   return (
     <div className="radar-site flex min-h-screen flex-col text-slate-100">
@@ -40,6 +56,8 @@ function AppContent() {
           <Route path="/" element={<Landing />} />
           <Route path="/news" element={<News />} />
           <Route path="/dashboard" element={<Dashboard />} />
+          <Route path="/portfolio" element={<ModelPortfolio />} />
+          <Route path="/portfolio/full" element={<ModelPortfolioFull />} />
           <Route path="/learn" element={<Learn />} />
           <Route path="/learn/:slug" element={<LearnArticle />} />
           <Route path="/beliefs" element={<Beliefs />} />

@@ -1,0 +1,107 @@
+loaded replay data: frames=552 2016-05-26..2026-12-17 features=39 splits={'train': ('2016-05-26', '2021-12-30', 293), 'val': ('2022-01-06', '2023-12-28', 104), 'test': ('2024-01-04', '2026-12-17', 155)}
+
+[1/8] baseline sanity check ...
+  sanity all_ok: True {'static': 146393.72, 'equal': 70593.01, 'btc': 100218.29, 'eth': 125497.89, 'mom': 439412.22, 'cpm_mean': 101697.8}
+
+[2/8] training candidate configs on train only, seeds=[0, 1, 2, 3, 4, 5, 6, 7], eval_every=20 ...
+  candidate reg done in 59.6s (12 checkpoints)
+    reg upd  20: val final 995.8 sharpe 0.199 cagr -0.2%
+    reg upd  40: val final 994.6 sharpe 0.198 cagr -0.3%
+    reg upd  60: val final 999.0 sharpe 0.201 cagr -0.0%
+    reg upd  80: val final 995.0 sharpe 0.199 cagr -0.3%
+    reg upd 100: val final 994.1 sharpe 0.200 cagr -0.3%
+    reg upd 120: val final 995.5 sharpe 0.200 cagr -0.2%
+    reg upd 140: val final 984.8 sharpe 0.192 cagr -0.8%
+    reg upd 160: val final 987.3 sharpe 0.196 cagr -0.6%
+    reg upd 180: val final 978.3 sharpe 0.189 cagr -1.1%
+    reg upd 200: val final 977.7 sharpe 0.189 cagr -1.1%
+    reg upd 220: val final 977.7 sharpe 0.189 cagr -1.1%
+    reg upd 240: val final 973.6 sharpe 0.187 cagr -1.3%
+  candidate dd5 done in 71.9s (12 checkpoints)
+    dd5 upd  20: val final 994.3 sharpe 0.198 cagr -0.3%
+    dd5 upd  40: val final 989.2 sharpe 0.188 cagr -0.5%
+    dd5 upd  60: val final 982.7 sharpe 0.189 cagr -0.9%
+    dd5 upd  80: val final 983.4 sharpe 0.188 cagr -0.8%
+    dd5 upd 100: val final 968.9 sharpe 0.169 cagr -1.6%
+    dd5 upd 120: val final 967.6 sharpe 0.166 cagr -1.6%
+    dd5 upd 140: val final 964.4 sharpe 0.166 cagr -1.8%
+    dd5 upd 160: val final 952.0 sharpe 0.155 cagr -2.5%
+    dd5 upd 180: val final 950.2 sharpe 0.153 cagr -2.5%
+    dd5 upd 200: val final 949.1 sharpe 0.156 cagr -2.6%
+    dd5 upd 220: val final 950.6 sharpe 0.158 cagr -2.5%
+    dd5 upd 240: val final 947.4 sharpe 0.152 cagr -2.7%
+  SELECTED on validation: reg @ 60 updates (val sharpe 0.2007)
+
+[3/8] retraining selected config reg@60 (8 seeds) and saving checkpoints ...
+  seed 0 retrained in 1.9s; repro max diff eq=0.00e+00 w=0.00e+00
+  seed 1 retrained in 2.0s; repro max diff eq=0.00e+00 w=0.00e+00
+  seed 2 retrained in 2.2s; repro max diff eq=0.00e+00 w=0.00e+00
+  seed 3 retrained in 2.2s; repro max diff eq=0.00e+00 w=0.00e+00
+  seed 4 retrained in 1.9s; repro max diff eq=0.00e+00 w=0.00e+00
+  seed 5 retrained in 2.0s; repro max diff eq=0.00e+00 w=0.00e+00
+  seed 6 retrained in 2.0s; repro max diff eq=0.00e+00 w=0.00e+00
+  seed 7 retrained in 2.3s; repro max diff eq=0.00e+00 w=0.00e+00
+
+[4/8] tuning risk gate on validation only ...
+  gate grid 43 candidates in 2.2s; SELECTED gate=vol_0.45_0.90_0.05 val sharpe=0.2911 final=1088.1
+
+[5/8] evaluating raw vs gated PPO on val/test/combined ...
+  raw_val     final    999.0 CAGR   -0.0% Sharpe 0.201 MaxDD  -45.5%
+  gated_val   final   1088.1 CAGR    4.4% Sharpe 0.291 MaxDD  -36.7%
+  raw_test    final    981.0 CAGR   -0.6% Sharpe 0.167 MaxDD  -50.2%
+  gated_test  final    830.0 CAGR   -6.1% Sharpe -0.038 MaxDD  -51.1%
+  raw_valtest final    981.2 CAGR   -0.4% Sharpe 0.182 MaxDD  -50.2%
+  gated_vt    final    904.0 CAGR   -2.0% Sharpe 0.090 MaxDD  -51.1%
+
+[6/8] baselines + ablations ...
+  baseline test static     final    947.7 sharpe 0.186 MaxDD -59.8%
+  baseline test equal      final    979.6 sharpe 0.155 MaxDD -48.4%
+  baseline test mom        final    633.8 sharpe 0.019 MaxDD -79.4%
+  baseline test vol_target final    820.6 sharpe 0.058 MaxDD -61.9%
+  baseline test trend_rule final   1298.8 sharpe 0.421 MaxDD -40.9%
+  baseline test cpm_mean   final   1007.9 sharpe 0.177 MaxDD -47.5%
+  other candidate dd5@20 retrained in 6.0s: test final 974.1 val final 994.3
+  unregularized base (240 upd) retrained in 69.0s: test final 868.1 val final 872.6
+  cost sensitivity test  0 bps: final 984.9
+  cost sensitivity test 10 bps: final 981.0
+  cost sensitivity test 25 bps: final 975.1
+
+[7/8] writing JSON + summary + report ...
+  wrote /Users/zhiminzou/Projects/crypto_sentiment_crawler/scripts/cpm_replay/out/ppo_replay_data.json (82233 bytes, 259 frames)
+[PASS] top-level keys meta/frames/seeds
+[PASS] meta required keys present — []
+[PASS] meta.key == ppo
+[PASS] meta.model/feature_set
+[PASS] meta.cost_bps == 10
+[PASS] meta.color
+[PASS] frames non-empty — 259 frames
+[PASS] meta.weeks == len(frames)
+[PASS] meta.range matches first/last frame — ['2022-01-06', '2026-12-17'] vs ['2022-01-06', '2026-12-17']
+[PASS] dates sorted unique
+[PASS] all dates exist in replay_today_ratio index
+[PASS] all dates exist in main replay JSON frames
+[PASS] dates contiguous weekly (7d steps)
+[PASS] meta.split matches contract — {'train': ['2016-05-26', '2021-12-31'], 'val': ['2022-01-01', '2023-12-31'], 'test': ['2024-01-01', '2026-12-17']}
+[PASS] frame fields d/eq/wr/w
+[PASS] no NaN/Inf and positive eq in frames
+[PASS] frame weights sum to 1 — max |sum-1|=1.11e-16
+[PASS] frame weights within caps (BTC<=0.75, ETH<=0.55, USD<=1)
+[PASS] frame 0 eq=1000 and wr=0
+[PASS] eq[e]/eq[e-1]-1 ~= wr[e] — max |err|=4.97e-07
+[PASS] seed_ids match seeds keys — ['0', '1', '2', '3', '4', '5', '6', '7'] vs ['0', '1', '2', '3', '4', '5', '6', '7']
+[PASS] seed count >= 2 — 8 seeds
+[PASS] seed arrays align with frames length
+[PASS] seed arrays finite and positive
+[PASS] seed eq rebased $1000 at first frame
+[PASS] seed weights sum to 1 — max |sum-1|=1.11e-16
+[PASS] frames.eq ~= seed-mean eq — max diff=$0.0050
+[PASS] frames.w ~= seed-mean weights — max diff=1.00e-04
+[PASS] meta.latest_weights == last frame w
+[PASS] note non-empty
+[PASS] range starts in val split and ends at test end — 2022-01-06..2026-12-17
+
+31/31 checks passed
+  wrote /Users/zhiminzou/Projects/crypto_sentiment_crawler/scripts/cpm_replay/ppo/artifacts/run_summary.json
+  wrote /Users/zhiminzou/Projects/crypto_sentiment_crawler/scripts/cpm_replay/out/ppo_v0_report.md (21717 chars)
+
+[8/8] done in 226.2s; verification_passed=True
