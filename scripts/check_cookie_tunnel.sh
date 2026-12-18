@@ -39,9 +39,6 @@
 #   REMOTE_SOCKET       - remote Unix socket path (default: /opt/crypto-sentiment/run/reddit-solver/reddit-cookie-solver.sock)
 #   LOCAL_HEALTH_URL    - local solver health URL (default: http://127.0.0.1:18765/healthz)
 #   LOCAL_VERIFY_URL    - local solver token-verify URL (default: http://127.0.0.1:18765/verify)
-#   SOLVE_PROBE_URL     - local solver /solve URL (default: http://127.0.0.1:18765/solve)
-#   SOLVE_PROBE_INTERVAL - seconds between authenticated /solve probes (default: 3600)
-#   SOLVE_PROBE_STATE_FILE - timestamp of last /solve probe (default: logs/.cookie_tunnel_last_solve_probe)
 #   SOLVER_KEYCHAIN_SERVICE - keychain service for the solver token (default: panicradar-reddit-solver-token)
 #   SOLVER_KEYCHAIN_ACCOUNT - keychain account for the solver token (default: reddit-crawler)
 #   CONTAINER_NAME      - crawler container (default: crypto-crawler)
@@ -58,12 +55,12 @@
 #                               (default: logs/.cookie_tunnel_transport_failures)
 #   MAX_TUNNEL_LOG_BYTES - rotate tunnel log if larger than this (default: 1048576 = 1 MiB)
 #
-# The authenticated /solve POST is not run on every probe because it launches
-# a full Chrome solve (~seconds, heavy).  /healthz proves the server is alive
-# and reachable through the tunnel; /verify proves the configured token still
-# matches without launching Chrome; an hourly /solve probe (when the login
-# keychain is available) detects an expired/logged-out Chrome profile that
-# still answers /healthz and /verify.
+# The authenticated /solve POST is deliberately not probed: it launches a
+# full Chrome solve and only proves a nonempty cookie was read, not that
+# Reddit accepts the session. /healthz proves the server is alive and
+# reachable through the tunnel; /verify proves the configured token still
+# matches without launching Chrome. Real crawl failures and the EC2
+# reddit_sentiment_freshness alert cover session/logout failures.
 
 set -euo pipefail
 
@@ -72,9 +69,6 @@ SSH_HOST="${SSH_HOST:-panicradar}"
 REMOTE_SOCKET="${REMOTE_SOCKET:-/opt/crypto-sentiment/run/reddit-solver/reddit-cookie-solver.sock}"
 LOCAL_HEALTH_URL="${LOCAL_HEALTH_URL:-http://127.0.0.1:18765/healthz}"
 LOCAL_VERIFY_URL="${LOCAL_VERIFY_URL:-http://127.0.0.1:18765/verify}"
-SOLVE_PROBE_URL="${SOLVE_PROBE_URL:-http://127.0.0.1:18765/solve}"
-SOLVE_PROBE_INTERVAL="${SOLVE_PROBE_INTERVAL:-3600}"
-SOLVE_PROBE_STATE_FILE="${SOLVE_PROBE_STATE_FILE:-$ROOT/logs/.cookie_tunnel_last_solve_probe}"
 SOLVER_KEYCHAIN_SERVICE="${SOLVER_KEYCHAIN_SERVICE:-panicradar-reddit-solver-token}"
 SOLVER_KEYCHAIN_ACCOUNT="${SOLVER_KEYCHAIN_ACCOUNT:-reddit-crawler}"
 CONTAINER_NAME="${CONTAINER_NAME:-crypto-crawler}"
@@ -89,7 +83,7 @@ TRANSPORT_FAIL_STATE_FILE="${TRANSPORT_FAIL_STATE_FILE:-$ROOT/logs/.cookie_tunne
 MAX_TUNNEL_LOG_BYTES="${MAX_TUNNEL_LOG_BYTES:-1048576}"
 TUNNEL_LOG="${TUNNEL_LOG:-$HOME/Library/Logs/PanicRadar/reddit-cookie-tunnel.log}"
 
-mkdir -p "$(dirname "$HEALTH_LOG")" "$(dirname "$RUNS_STATE_FILE")" "$(dirname "$TRANSPORT_FAIL_STATE_FILE")" "$(dirname "$SOLVE_PROBE_STATE_FILE")"
+mkdir -p "$(dirname "$HEALTH_LOG")" "$(dirname "$RUNS_STATE_FILE")" "$(dirname "$TRANSPORT_FAIL_STATE_FILE")"
 stamp() { date '+%Y-%m-%d %H:%M:%S'; }
 
 notify() {
@@ -198,38 +192,6 @@ else
     esac
 fi
 
-# --- 1c. Periodic authenticated /solve probe (detect logged-out profile) ---
-# /healthz and /verify stay green when the dedicated Chrome profile loses its
-# Reddit session. Only a real /solve launches Chrome and proves allowlisted
-# cookies can still be extracted. Run at most once per interval; the response
-# body (which contains cookie values) is discarded and never logged.
-if [ -n "${KEYCHAIN_TOKEN:-}" ]; then
-    SOLVE_NOW="$(date +%s)"
-    LAST_SOLVE_PROBE=0
-    if [ -f "$SOLVE_PROBE_STATE_FILE" ]; then
-        LAST_SOLVE_PROBE="$(cat "$SOLVE_PROBE_STATE_FILE" 2>/dev/null || echo 0)"
-    fi
-    case "$LAST_SOLVE_PROBE" in
-        ''|*[!0-9]*) LAST_SOLVE_PROBE=0 ;;
-    esac
-    if [ $((SOLVE_NOW - LAST_SOLVE_PROBE)) -ge "$SOLVE_PROBE_INTERVAL" ]; then
-        echo "$SOLVE_NOW" > "$SOLVE_PROBE_STATE_FILE"
-        SOLVE_CODE="$(
-            printf 'header = "X-Reddit-Solver-Token: %s"\n' "$KEYCHAIN_TOKEN" |
-                curl -sS -o /dev/null -w '%{http_code}' --config - --max-time 90 \
-                    -X POST -H 'Content-Type: application/json' \
-                    --data '{"url":"https://old.reddit.com/r/Bitcoin/new/"}' \
-                    "$SOLVE_PROBE_URL" 2>/dev/null || true
-        )"
-        case "$SOLVE_CODE" in
-            200) ok "local solver /solve probe passed" ;;
-            401) fail "local solver /solve rejected the keychain token (HTTP 401)" ;;
-            502|503|500|000|"")
-                fail "local solver /solve failed (HTTP ${SOLVE_CODE:-none}); the reddit-crawler Chrome profile may be logged out and need re-login" ;;
-            *) warn "local solver /solve probe inconclusive (HTTP $SOLVE_CODE)" ;;
-        esac
-    fi
-fi
 unset KEYCHAIN_TOKEN
 
 # --- 2. Probe-host reachability (transport, not tunnel) ---

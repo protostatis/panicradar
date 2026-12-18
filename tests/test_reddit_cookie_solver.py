@@ -106,12 +106,13 @@ def test_solver_launches_headlessly_by_default(monkeypatch) -> None:
     monkeypatch.setattr(solver, "_run", fake_run)
     monkeypatch.setattr(
         "scripts.reddit_cookie_solver.subprocess.run",
-        lambda *_args, **_kwargs: None,
+        lambda *_args, **_kwargs: SimpleNamespace(returncode=0, stdout="", stderr=""),
     )
 
     cookies = solver.solve("https://old.reddit.com/r/Bitcoin/new/")
 
-    assert cookies[0]["name"] == "reddit_session"
+    assert [cookie["name"] for cookie in cookies] == ["reddit_session", "redesign_optout"]
+    assert cookies[1]["domain"] == ".reddit.com"
     assert launch_calls[0] == (
         "launch",
         "--profile",
@@ -121,3 +122,31 @@ def test_solver_launches_headlessly_by_default(monkeypatch) -> None:
         "https://old.reddit.com/r/Bitcoin/new/",
     )
     assert launch_calls[1] == ("wait", "--timeout", "15")
+
+
+def test_solver_cleanup_failure_does_not_mask_solve_error(monkeypatch) -> None:
+    solver = RedditCookieSolver("reddit-crawler", 9444, {"reddit_session"})
+
+    def fake_run(*_args: str, **_kwargs):
+        raise RuntimeError("launch failed")
+
+    def failing_cleanup(*_args, **_kwargs):
+        raise TimeoutError("cleanup timed out")
+
+    monkeypatch.setattr(solver, "_run", fake_run)
+    monkeypatch.setattr(
+        "scripts.reddit_cookie_solver.subprocess.run",
+        failing_cleanup,
+    )
+
+    import pytest
+
+    with pytest.raises(RuntimeError, match="launch failed"):
+        solver.solve("https://old.reddit.com/r/Bitcoin/new/")
+
+
+def test_unchained_env_adds_usr_sbin(monkeypatch) -> None:
+    from scripts.reddit_cookie_solver import unchained_env
+
+    monkeypatch.setenv("PATH", "/usr/bin:/bin")
+    assert unchained_env()["PATH"].endswith("/usr/sbin")

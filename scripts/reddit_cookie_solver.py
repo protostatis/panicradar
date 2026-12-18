@@ -6,12 +6,37 @@ import hmac
 import json
 import os
 import subprocess
+import sys
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse
 
 MAX_BODY_BYTES = 4096
 solve_lock = threading.Lock()
+
+# Non-authenticated UI preference. Without it, Reddit serves the new (shreddit)
+# UI on old.reddit.com for logged-in sessions, which the old-reddit parser in
+# the crawler cannot read.
+UI_PREFERENCE_COOKIES = (
+    {
+        "name": "redesign_optout",
+        "value": "true",
+        "domain": ".reddit.com",
+        "path": "/",
+        "secure": True,
+    },
+)
+
+
+def unchained_env() -> dict[str, str]:
+    """Environment for unchained with /usr/sbin available for lsof on macOS."""
+    env = os.environ.copy()
+    path = env.get("PATH", "")
+    parts = [part for part in path.split(os.pathsep) if part]
+    if "/usr/sbin" not in parts:
+        parts.append("/usr/sbin")
+    env["PATH"] = os.pathsep.join(parts)
+    return env
 
 
 def is_reddit_url(url: str) -> bool:
@@ -42,7 +67,30 @@ class RedditCookieSolver:
             capture_output=True,
             text=True,
             timeout=timeout,
+            env=unchained_env(),
         )
+
+    def _stop_browser(self) -> None:
+        """Best-effort Chrome cleanup that never masks the solve outcome."""
+        try:
+            result = subprocess.run(
+                ["unchained", "--port", self.cdp_port, "kill"],
+                capture_output=True,
+                text=True,
+                timeout=15,
+                env=unchained_env(),
+            )
+        except (OSError, subprocess.SubprocessError) as error:
+            print(
+                f"Reddit cookie solver browser cleanup failed: {type(error).__name__}",
+                file=sys.stderr,
+            )
+            return
+        if result.returncode != 0:
+            print(
+                f"Reddit cookie solver browser cleanup exited {result.returncode}",
+                file=sys.stderr,
+            )
 
     def solve(self, url: str) -> list[dict]:
         if not is_reddit_url(url):
@@ -65,14 +113,9 @@ class RedditCookieSolver:
             cookies = self._select_cookies(source, self.allowed_cookie_names)
             if not cookies:
                 raise RuntimeError("Chrome supplied no allowlisted Reddit cookies")
-            return cookies
+            return cookies + [dict(cookie) for cookie in UI_PREFERENCE_COOKIES]
         finally:
-            subprocess.run(
-                ["unchained", "--port", self.cdp_port, "kill"],
-                capture_output=True,
-                text=True,
-                timeout=15,
-            )
+            self._stop_browser()
 
     @staticmethod
     def _cookie_source(payload: object) -> object:
