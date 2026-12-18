@@ -11,6 +11,7 @@ import json
 import math
 from dataclasses import dataclass
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import Mapping, Protocol
 
 from .forward_ledger import ASSETS, ForwardLedger
@@ -27,8 +28,52 @@ class PriceProvider(Protocol):
     def window_prices(self, decision: Mapping[str, object]) -> WindowPrices: ...
 
 
+class FilePriceProvider:
+    """Read-only, explicitly supplied JSON endpoint prices; never accesses network."""
+
+    def __init__(self, path: str | Path):
+        try:
+            payload = json.loads(Path(path).read_text(encoding="utf-8"))
+            if not isinstance(payload, dict) or not isinstance(payload.get("items"), list):
+                raise ValueError("price file must contain an items array")
+            if not isinstance(payload.get("source"), str) or not payload["source"].strip():
+                raise ValueError("price file source is required")
+            _date(payload.get("captured_at", ""))
+            self.source = payload["source"]
+            self._items = {}
+            for item in payload["items"]:
+                if not isinstance(item, dict) or not isinstance(item.get("decision_id"), str):
+                    raise ValueError("invalid price item")
+                start_time = _date(item.get("window_start", ""))
+                end_time = _date(item.get("window_end", ""))
+                start, end = _clean_prices(item.get("start")), _clean_prices(item.get("end"))
+                if start_time >= end_time or start is None or end is None:
+                    raise ValueError("invalid price window or prices")
+                if item["decision_id"] in self._items:
+                    raise ValueError("duplicate decision_id")
+                self._items[item["decision_id"]] = (start_time, end_time, start, end)
+        except (OSError, json.JSONDecodeError, TypeError, AttributeError) as exc:
+            raise ValueError("unable to load valid price file") from exc
+
+    def window_prices(self, decision: Mapping[str, object]) -> WindowPrices:
+        item = self._items.get(decision.get("decision_id"))
+        try:
+            if (
+                item is None
+                or item[0] != _date(decision["window_start"])
+                or item[1] != _date(decision["window_end"])
+            ):
+                return WindowPrices(None, None, self.source)
+        except (ValueError, TypeError, KeyError):
+            return WindowPrices(None, None, self.source)
+        return WindowPrices(item[2], item[3], self.source)
+
+
 def _date(value: str) -> datetime:
-    return datetime.fromisoformat(value.replace("Z", "+00:00")).astimezone(timezone.utc)
+    result = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    if result.tzinfo is None or result.utcoffset() is None:
+        raise ValueError("timestamp must be timezone-aware")
+    return result.astimezone(timezone.utc)
 
 
 def _clean_prices(prices: object) -> dict[str, float] | None:

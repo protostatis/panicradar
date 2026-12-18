@@ -16,3 +16,24 @@ Before activation, supply an authorized production price source with documented
 timestamps, provenance and point-in-time semantics. Establish backfill policy,
 production database migration/backup procedures, and any scheduling/monitoring
 separately. This worker is not a live signal and does not activate a provider.
+
+## Explicit local-file evaluation
+
+`FilePriceProvider` reads a caller-supplied JSON file only; it performs no network
+access or writes. The top-level object requires `source`, timezone-aware
+`captured_at`, and `items`. Each item has `decision_id`, exact `window_start` and
+`window_end` matching the ledger decision, and ordered positive finite BTC/ETH/USD
+`start` and `end` prices. Invalid files fail closed; a missing/mismatched item is
+recorded as unavailable by the evaluator.
+
+```sh
+python scripts/cpm_replay/evaluate_forward_outcomes.py \
+  --ledger forward-paper.sqlite --price-file authorized-prices.json \
+  --now 2027-01-02T00:00:00Z                 # read-only dry-run
+python scripts/cpm_replay/evaluate_forward_outcomes.py \
+  --ledger forward-paper.sqlite --price-file authorized-prices.json --apply
+```
+
+Dry-run opens an existing ledger read-only; `--apply` explicitly appends outcomes.
+Neither mode enables scheduling, live operation, production records, nor provider
+activation. Validate provenance and point-in-time semantics independently.
