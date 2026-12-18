@@ -23,7 +23,7 @@ from typing import Callable, Protocol
 ASSETS = ("BTC", "ETH", "USD")
 MODEL = "ppo_macro_wf_early"
 VARIANT = "early_yearly_walkforward_macro"
-ROUND_TOLERANCE = 1e-6
+ROUND_TOLERANCE = 1e-8
 FRESHNESS_DAYS = 9
 PRIVATE_RUN_ENV = "PANICRADAR_PRIVATE_RUN"
 LOGGER = logging.getLogger(__name__)
@@ -215,7 +215,18 @@ class SnapshotStore:
             ).fetchone()
             if existing:
                 if existing[0] != body:
-                    raise ValueError("run id collision with different snapshot")
+                    try:
+                        stored = json.loads(existing[0])
+                    except json.JSONDecodeError:
+                        stored = None
+                    legacy = dict(snapshot)
+                    legacy.pop("cutoff", None)
+                    if not (
+                        isinstance(stored, dict)
+                        and "cutoff" not in stored
+                        and stored == legacy
+                    ):
+                        raise ValueError("run id collision with different snapshot")
                 conn.rollback()
                 return False
             same_cutoff = conn.execute(
@@ -372,11 +383,12 @@ def run_once(
     store: SnapshotStore,
     now: datetime,
     alert: Callable[[datetime, Exception], None] | None = None,
+    policy: RunPolicy | None = None,
 ) -> dict:
     """Materialize one weekly run, record failures, and alert the operator."""
     cutoff = utc_cutoff(now)
     try:
-        snapshot = materialize(provider, model, store, now)
+        snapshot = materialize(provider, model, store, now, policy)
     except Exception as exc:  # noqa: BLE001 - recorded job failure boundary
         try:
             store.record_event(cutoff, "failed", str(exc), now)
