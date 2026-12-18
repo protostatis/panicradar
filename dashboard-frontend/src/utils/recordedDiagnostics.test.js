@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   diagnosticStatusLabel,
   diagnosticsForModel,
+  resolveRecordedDiagnostics,
   DIAGNOSTIC_MODELS,
   DIAGNOSTICS_BUNDLE_SCHEMA,
   DIAGNOSTICS_SCHEMA,
@@ -155,4 +156,49 @@ test('diagnostics bundle requires both models aligned to its as_of date', () => 
     }),
     null,
   );
+});
+
+test('historical diagnostics history resolves selected date with shared metadata', () => {
+  const macro = { ...fixture, identity: { ...fixture.identity, model: 'ppo_macro_wf_early', label: 'Macro Allocator' } };
+  const alloc = { status: 'recorded', assets: { BTC: 0.6, ETH: 0.3, USD: 0.1 } };
+  const delta = { status: 'recorded', assets: { BTC: 0, ETH: 0, USD: 0 } };
+  const seeds = {
+    status: 'recorded',
+    seed_count: 8,
+    missing_seed_ids: [],
+    per_asset: {
+      BTC: { min: 0.6, max: 0.6, range: 0, mean: 0.6 },
+      ETH: { min: 0.3, max: 0.3, range: 0, mean: 0.3 },
+      USD: { min: 0.1, max: 0.1, range: 0, mean: 0.1 },
+    },
+  };
+  const history = [
+    { date: '2026-12-16', decision_status: 'static warmup policy, not an active model decision', allocation: alloc, delta, seed_disagreement: seeds },
+    { date: '2026-12-17', decision_status: 'recorded replay frame', allocation: alloc, delta, seed_disagreement: seeds },
+  ];
+  const bundle = parseDiagnosticsBundle({
+    schema: DIAGNOSTICS_BUNDLE_SCHEMA,
+    as_of: '2026-12-17',
+    models: {
+      adaptive_core: { ...fixture, history },
+      macro_allocator: { ...macro, history },
+    },
+  });
+  assert.ok(bundle);
+  const warmup = resolveRecordedDiagnostics(bundle, 'macro_allocator', '2026-12-16');
+  assert.equal(warmup.identity.decision_date, '2026-12-16');
+  assert.ok(warmup.decision_status.includes('warmup'));
+  assert.equal(warmup.allocation.assets.BTC, 0.6);
+  assert.equal(warmup.provenance.sha256, fixture.provenance.sha256);
+  assert.equal(resolveRecordedDiagnostics(bundle, 'macro_allocator', '1900-01-01'), null);
+  assert.equal(resolveRecordedDiagnostics(bundle, 'missing', '2026-12-17'), null);
+  const bad = parseDiagnosticsBundle({
+    schema: DIAGNOSTICS_BUNDLE_SCHEMA,
+    as_of: '2026-12-17',
+    models: {
+      adaptive_core: { ...fixture, history: [history[0], history[0]] },
+      macro_allocator: { ...macro, history },
+    },
+  });
+  assert.equal(bad, null);
 });

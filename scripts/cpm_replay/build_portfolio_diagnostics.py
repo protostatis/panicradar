@@ -8,6 +8,7 @@ evidence remains explicitly unavailable; no provider data is fetched.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import importlib.util
 import json
 from pathlib import Path
@@ -50,8 +51,56 @@ def build_bundle(
 ) -> dict:
     date = date or _latest_date(main_source)
     builder = _load_diagnostics_builder()
-    adaptive = builder.build(main_source, "adaptive_core", date)
-    macro = builder.build(macro_source, "ppo_macro_wf_early", date)
+    def model_bundle(source, model):
+        raw = source.read_bytes()
+        data = json.loads(raw)
+        digest = hashlib.sha256(raw).hexdigest()
+        frames = data.get("frames", [])
+        latest = builder.build(source, model, date, _data=data, _sha256=digest)
+        history = []
+        for frame in frames:
+            frame_date = frame.get("d") if isinstance(frame, dict) else None
+            if not isinstance(frame_date, str):
+                continue
+            item = builder.build(source, model, frame_date, _data=data, _sha256=digest)
+            allocation = item["allocation"]
+            delta = item["delta_from_prior_frame"]
+            seeds = item["seed_disagreement"]
+            compact_seeds = (
+                {"status": "unavailable", "reason": seeds.get("reason", "")}
+                if seeds.get("status") == "unavailable"
+                else {
+                    "status": seeds["status"],
+                    "seed_count": seeds["seed_count"],
+                    "missing_seed_ids": seeds.get("missing_seed_ids", []),
+                    "per_asset": {
+                        asset: {
+                            key: seeds["per_asset"][asset][key]
+                            for key in ("min", "max", "range", "mean")
+                        }
+                        for asset in builder.ASSETS
+                    },
+                }
+            )
+            history.append({
+                "date": frame_date,
+                "decision_status": item["decision_status"],
+                "allocation": (
+                    {"status": "recorded", "assets": allocation["assets"]}
+                    if allocation.get("status") == "recorded"
+                    else {"status": "unavailable", "reason": allocation.get("reason", "")}
+                ),
+                "delta": (
+                    {"status": "recorded", "assets": delta["assets"]}
+                    if delta.get("status") == "recorded"
+                    else {"status": "unavailable", "reason": delta.get("reason", "")}
+                ),
+                "seed_disagreement": compact_seeds,
+            })
+        latest["history"] = history
+        return latest
+    adaptive = model_bundle(main_source, "adaptive_core")
+    macro = model_bundle(macro_source, "ppo_macro_wf_early")
     return {
         "schema": SCHEMA,
         "as_of": date,

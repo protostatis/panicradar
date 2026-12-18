@@ -24,10 +24,16 @@ date, and provenance source. `RecordedDiagnosticsPanel` is mounted on
 selected model's latest frame; missing/mismatched diagnostics show an explicit
 unavailable note without hiding the allocation or history.
 
-This integration covers the latest replay frame only. The bundle's `inputs` and
-`cutoff` remain explicitly unavailable until M2 captures versioned input
-snapshots and publication cutoffs; historical date selection and real feature
-attribution remain open M3 work. The component is lint/build-checked and the
+`/portfolio` now includes an accessible historical frame selector: compact
+history entries provide recorded weights, prior-frame deltas, seed disagreement,
+and warmup status for every replay date, while shared provenance/metadata/costs
+come from the latest model entry. The resolver validates model/date/source
+binding; missing or malformed history shows an unavailable diagnostics panel
+without hiding the allocation or history.
+
+The bundle's `inputs` and `cutoff` remain explicitly unavailable until M2
+captures versioned input snapshots and publication cutoffs; real feature
+attribution remains open M3 work. The component is lint/build-checked and the
 route is smoke-tested, while dedicated component-rendering tests are still
 needed before full M3 acceptance.
 

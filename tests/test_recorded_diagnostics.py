@@ -102,8 +102,29 @@ class DiagnosticsTest(unittest.TestCase):
         self.assertIn("RecordedDiagnosticsPanel", page)
         self.assertIn("/replay/portfolio_diagnostics.json", page)
         self.assertIn("parseDiagnosticsBundle", page)
-        self.assertIn("diagnosticsForModel", page)
+        self.assertIn("resolveRecordedDiagnostics", page)
         self.assertIn("candidate.provenance.source === selectedModel.source", page)
+
+
+    def test_history_supports_historical_frame_selection(self):
+        bundle = bundle_mod.build_bundle()
+        for slot in ("adaptive_core", "macro_allocator"):
+            history = bundle["models"][slot]["history"]
+            self.assertEqual(len(history), 552)
+            self.assertEqual(history[0]["date"], "2016-05-26")
+            self.assertEqual(history[-1]["date"], "2026-12-17")
+            self.assertEqual(
+                [entry["date"] for entry in history],
+                sorted(entry["date"] for entry in history),
+            )
+        macro = {
+            entry["date"]: entry
+            for entry in bundle["models"]["macro_allocator"]["history"]
+        }
+        self.assertIn("warmup", macro["2018-12-20"]["decision_status"])
+        self.assertEqual(macro["2018-12-20"]["allocation"]["assets"]["BTC"], 0.6)
+        self.assertEqual(macro["2018-12-27"]["allocation"]["status"], "recorded")
+        self.assertEqual(macro["2018-12-27"]["seed_disagreement"]["seed_count"], 8)
 
 
 if __name__ == "__main__":
