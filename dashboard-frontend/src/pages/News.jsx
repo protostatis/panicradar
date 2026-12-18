@@ -26,11 +26,11 @@ const BriefingHero = ({ data, calendarLabel }) => {
   const highImpact = (data.signals || []).filter((s) => s.surprise_score === 'high').length;
 
   return (
-    <section className="radar-panel overflow-hidden p-6 sm:p-8 lg:p-10">
+    <section className="radar-panel relative overflow-hidden p-6 sm:p-8">
       <div className="absolute inset-0 bg-[radial-gradient(circle_at_15%_15%,rgba(16,185,129,0.18),transparent_34%),radial-gradient(circle_at_85%_20%,rgba(56,189,248,0.16),transparent_28%),linear-gradient(145deg,rgba(15,23,42,0),rgba(15,23,42,0.92))]" />
       <div className="absolute left-0 top-0 h-full w-px bg-gradient-to-b from-emerald-300/70 via-cyan-300/30 to-transparent" />
 
-      <div className="relative grid gap-8 lg:grid-cols-[1.15fr_0.85fr] lg:items-end">
+      <div className="relative grid gap-8 lg:grid-cols-[2fr_1fr] lg:items-start">
         <div>
           <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-cyan-400/30 bg-emerald-400/10 px-3 py-1 text-xs font-semibold uppercase tracking-[0.22em] text-cyan-300">
             <span className="h-1.5 w-1.5 rounded-full bg-emerald-300 shadow-[0_0_14px_rgba(110,231,183,0.9)]" />
@@ -217,21 +217,21 @@ const News = () => {
           </h2>
           <div className="mt-5 grid gap-5 md:grid-cols-3">
             <div>
-              <h3 className="text-sm font-semibold text-slate-100">Headlines link to the original source</h3>
+              <h3 className="text-base font-semibold text-slate-100">Headlines link to the original source</h3>
               <p className="mt-1.5 text-sm leading-relaxed text-slate-400">
                 Each signal includes its publisher and a source link. The briefing summarizes what was reported; it does not reproduce the full article.
               </p>
             </div>
             <div>
-              <h3 className="text-sm font-semibold text-slate-100">“Why it matters” is interpretation</h3>
+              <h3 className="text-base font-semibold text-slate-100">“Why it matters” is interpretation</h3>
               <p className="mt-1.5 text-sm leading-relaxed text-slate-400">
                 Impact levels and context are editorial judgments about salience, not price forecasts. Check the timestamp and source before treating a story as current.
               </p>
             </div>
             <div>
-              <h3 className="text-sm font-semibold text-slate-100">The briefing is separate from the score</h3>
+              <h3 className="text-base font-semibold text-slate-100">The briefing is separate from the score</h3>
               <p className="mt-1.5 text-sm leading-relaxed text-slate-400">
-                News signals do not feed the 24-hour Reddit Panic Score. Use the <Link to="/learn/panic-score" className="text-cyan-300 hover:text-cyan-200">score guide</Link> to understand the market-fear number.
+                News signals do not feed the 24-hour Reddit Panic Score. Use the <Link to="/learn/panic-score" className="radar-link text-cyan-300 hover:text-cyan-200">score guide</Link> to understand the market-fear number.
               </p>
             </div>
           </div>

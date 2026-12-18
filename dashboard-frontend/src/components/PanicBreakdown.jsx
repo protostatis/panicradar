@@ -57,7 +57,7 @@ const PanicBreakdown = ({ panic, loading = false, showLink = true, className = '
         <p className="mt-2 max-w-2xl text-sm leading-relaxed text-slate-400">
           The panic-score feed could not be loaded. No missing value has been replaced with zero.
         </p>
-        <Link to="/learn/panic-score" className="mt-3 inline-block text-sm font-medium text-cyan-300 hover:text-cyan-200">
+        <Link to="/learn/panic-score" className="radar-link mt-2 text-sm font-medium text-cyan-300 hover:text-cyan-200">
           Read the methodology →
         </Link>
       </div>
@@ -72,7 +72,7 @@ const PanicBreakdown = ({ panic, loading = false, showLink = true, className = '
         <p className="mt-2 max-w-2xl text-sm leading-relaxed text-slate-400">
           There is no headline score to explain yet. Missing posts are not treated as calm sentiment.
         </p>
-        <Link to="/learn/panic-score" className="mt-3 inline-block text-sm font-medium text-cyan-300 hover:text-cyan-200">
+        <Link to="/learn/panic-score" className="radar-link mt-2 text-sm font-medium text-cyan-300 hover:text-cyan-200">
           Read the methodology →
         </Link>
       </div>
@@ -128,9 +128,9 @@ const PanicBreakdown = ({ panic, loading = false, showLink = true, className = '
         </p>
       </div>
 
-      <div className="mt-5 rounded-2xl border border-slate-800/80 bg-slate-950/35 p-4">
+      <div className="mt-5 border-t border-slate-800/70 pt-5">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h3 className="text-sm font-semibold text-slate-100">Where the panic comes from</h3>
+          <h3 className="text-base font-semibold text-slate-100">Where the panic comes from</h3>
           <span className="text-[0.68rem] text-slate-500">Share of awarded points</span>
         </div>
 
@@ -138,12 +138,12 @@ const PanicBreakdown = ({ panic, loading = false, showLink = true, className = '
           {insight.sources.map((source) => (
             <div
               key={source.key}
-              className={`rounded-xl border p-3 ${
+              className={`border-l-2 py-1.5 pl-3 ${
                 source.isLead
                   ? source.key === 'market'
-                    ? 'border-amber-400/25 bg-amber-400/[0.04]'
-                    : 'border-cyan-400/25 bg-cyan-400/[0.04]'
-                  : 'border-slate-800/70 bg-slate-900/30'
+                    ? 'border-amber-400/70 bg-amber-400/[0.04]'
+                    : 'border-cyan-400/70 bg-cyan-400/[0.04]'
+                  : 'border-slate-800/70'
               }`}
             >
               <div className="flex items-center justify-between gap-2">
@@ -187,9 +187,9 @@ const PanicBreakdown = ({ panic, loading = false, showLink = true, className = '
         </p>
       </div>
 
-      <div className="mt-4 rounded-2xl border border-slate-800/80 bg-slate-950/35 p-4">
+      <div className="mt-5 border-t border-slate-800/70 pt-5">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h3 className="text-sm font-semibold text-slate-100">What Reddit is saying</h3>
+          <h3 className="text-base font-semibold text-slate-100">What Reddit is saying</h3>
           <span className="text-[0.68rem] text-slate-500">
             {insight.sentiment.total} scored posts · a sample, not all of Reddit
           </span>
@@ -199,7 +199,7 @@ const PanicBreakdown = ({ panic, loading = false, showLink = true, className = '
           {mixRows.map((row) => {
             const rowTone = tone(row.toneKey);
             return (
-              <div key={row.key} className="rounded-xl border border-slate-800/70 bg-slate-900/30 p-2.5">
+              <div key={row.key} className="rounded-lg bg-slate-900/30 p-2.5">
                 <div className={`flex items-center gap-1 text-[0.62rem] font-medium uppercase tracking-wide ${rowTone.text}`}>
                   <span aria-hidden="true">{rowTone.glyph}</span>
                   {row.label}
@@ -264,7 +264,7 @@ const PanicBreakdown = ({ panic, loading = false, showLink = true, className = '
 
       <div className="mt-5">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h3 className="text-sm font-semibold text-slate-100">All score inputs</h3>
+          <h3 className="text-base font-semibold text-slate-100">All score inputs</h3>
           <span className="text-[0.68rem] text-slate-500">
             Largest contribution first · bars share a 0–{insight.sharedScale} point scale
           </span>
@@ -283,12 +283,12 @@ const PanicBreakdown = ({ panic, loading = false, showLink = true, className = '
             return (
               <li
                 key={component.key}
-                className={`rounded-xl border px-3 py-2.5 ${
+                className={`border-b border-slate-800/50 py-2.5 pl-3 last:border-b-0 ${
                   isTop
                     ? component.key === 'market_fear'
-                      ? 'border-amber-400/25 bg-amber-400/[0.04]'
-                      : 'border-cyan-400/25 bg-cyan-400/[0.04]'
-                    : 'border-slate-800/60 bg-slate-950/20'
+                      ? 'border-l-2 border-l-amber-400/70 bg-amber-400/[0.04]'
+                      : 'border-l-2 border-l-cyan-400/70 bg-cyan-400/[0.04]'
+                    : ''
                 }`}
               >
                 <div className="flex items-start justify-between gap-3">
@@ -345,7 +345,7 @@ const PanicBreakdown = ({ panic, loading = false, showLink = true, className = '
           Components add to the headline score. Fear &amp; Greed is an input, not an independent check.
         </span>
         {showLink && (
-          <Link to="/learn/panic-score" className="shrink-0 font-medium text-cyan-300 hover:text-cyan-200">
+          <Link to="/learn/panic-score" className="radar-link shrink-0 font-medium text-cyan-300 hover:text-cyan-200">
             Methodology →
           </Link>
         )}

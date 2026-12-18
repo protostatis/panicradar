@@ -34,7 +34,7 @@ export const EmptyState = ({
 }) => (
   <div className={`radar-card flex flex-col items-center justify-center p-10 text-center ${className}`.trim()}>
     <div aria-hidden="true" className="mb-3 text-2xl text-slate-600">{icon}</div>
-    <h3 className="text-sm font-semibold text-slate-300">{title}</h3>
+    <h3 className="text-base font-semibold text-slate-300">{title}</h3>
     {message && <p className="mt-1 max-w-sm text-sm text-slate-500">{message}</p>}
     {action && <div className="mt-4">{action}</div>}
   </div>
@@ -51,7 +51,7 @@ export const ErrorState = ({ message = 'Something went wrong.', onRetry, classNa
     >
       !
     </div>
-    <h3 className="text-sm font-semibold text-slate-200">Failed to load</h3>
+    <h3 className="text-base font-semibold text-slate-200">Failed to load</h3>
     <p className="mt-1 max-w-sm text-sm text-slate-500">{message}</p>
     {onRetry && (
       <button onClick={onRetry} className="radar-button-ghost mt-4 px-4 py-2 text-sm">

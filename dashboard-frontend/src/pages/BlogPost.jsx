@@ -563,7 +563,7 @@ const BlogPost = () => {
 
   return (
     <div className="mx-auto max-w-3xl">
-      <Link to="/blog" className="mb-6 inline-block text-sm text-slate-400 transition-colors hover:text-cyan-300">
+      <Link to="/blog" className="radar-link mb-4 text-sm text-slate-400 transition-colors hover:text-cyan-300">
         &larr; Research log
       </Link>
 

@@ -8,6 +8,13 @@ import { V2PvpTransport } from './transports/v2PvpTransport';
 import { clearSession } from './utils/storage';
 import { trackGameEvent, trackGamePageView } from './utils/analytics';
 
+const GameTopBar = () => (
+  <header className="game-topbar">
+    <a href="/" className="game-topbar-link">← PanicRadar.ai</a>
+    <span className="game-topbar-title">BlockCoined</span>
+  </header>
+);
+
 export default function App() {
   const [playing, setPlaying] = useState(false);
   const [showTutorial, setShowTutorial] = useState(false);
@@ -115,6 +122,7 @@ export default function App() {
   if (showPvP) {
     return (
       <div className="app">
+        <GameTopBar />
         {v2PvpMatch ? (
           <V2PvpScreen
             transport={v2PvpMatch.transport}
@@ -123,9 +131,6 @@ export default function App() {
           />
         ) : (
           <>
-            <a href="/" className="back-link" style={{ alignSelf: 'flex-start', color: '#8b949e', fontSize: '0.82rem', textDecoration: 'none', marginBottom: 4 }}>
-              &larr; Back to PanicRadar.ai
-            </a>
             <header className="app-header"><h1 className="app-title">BlockCoined</h1></header>
             <V2PvpLobby
               session={v2PvpSession}
@@ -147,6 +152,7 @@ export default function App() {
   if (showTutorial) {
     return (
       <div className="app">
+        <GameTopBar />
         <TutorialScreen
           onDone={() => { setShowTutorial(false); setPlaying(true); }}
           onSkip={() => { setShowTutorial(false); setPlaying(true); }}
@@ -160,9 +166,7 @@ export default function App() {
   if (playing) {
     return (
       <div className="app">
-        <a href="/" className="back-link" style={{ alignSelf: 'flex-start', color: '#8b949e', fontSize: '0.82rem', textDecoration: 'none', marginBottom: 4 }}>
-          &larr; Back to PanicRadar.ai
-        </a>
+        <GameTopBar />
         <WagerScreen
           playerName=""
           agentKey=""
@@ -177,52 +181,53 @@ export default function App() {
   // ---- Landing menu ----
   return (
     <div className="app">
+      <GameTopBar />
       <header className="app-header">
         <h1 className="app-title">BlockCoined</h1>
         <p className="app-subtitle">A multiplayer match-3 game of skill — play vs AI or challenge a friend</p>
       </header>
-      <div className="v2-card v2-card--tutorial">
-        <h2 className="v2-card-title">✨ Try the Game</h2>
-        <p className="v2-card-desc">
-          New to BlockCoined? Step through a quick interactive tutorial &mdash; learn
-          how to swap, match, and chain in under a minute. No opponent, no timer,
-          no coins at stake.
-        </p>
-        <button className="btn btn-tutorial" onClick={() => setShowTutorial(true)}>
-          Start Tutorial
-        </button>
+      <div className="v2-grid">
+        <div className="v2-card v2-card--tutorial">
+          <h2 className="v2-card-title">✨ Try the Game</h2>
+          <p className="v2-card-desc">
+            New to BlockCoined? Step through a quick interactive tutorial &mdash; learn
+            how to swap, match, and chain in under a minute. No opponent, no timer,
+            no coins at stake.
+          </p>
+          <button className="btn btn-tutorial" onClick={() => setShowTutorial(true)}>
+            Start Tutorial
+          </button>
+        </div>
+        <div className="v2-card">
+          <h2 className="v2-card-title">Wagered vs AI</h2>
+          <p className="v2-card-desc">
+            Swap coins to line up 3+ matches and out-score the AI across three
+            streets &mdash; flop, turn, river &mdash; then bet, raise, or fold for demo
+            coins. Demo coins only &middot; no real money.
+          </p>
+          <button className="btn btn-v2" onClick={startGame}>
+            Play vs AI
+          </button>
+        </div>
+        <div className="v2-card">
+          <h2 className="v2-card-title">Play with a friend</h2>
+          <p className="v2-card-desc">
+            Challenge another player in a live match over demo credits. Both
+            players connect to the lobby, challenge, and play by the same V2
+            wagering rules. Your guest identity persists across page reloads.
+          </p>
+          <p className="v2-card-desc" style={{ color: '#f4d03f', fontSize: '0.78rem', marginTop: 4 }}>
+            Demo balances reset on server restart. Demo credits only — no real money.
+          </p>
+          <button className="btn btn-v2" style={{ background: 'linear-gradient(135deg, #4facfe, #00f2fe)' }} onClick={() => {
+            trackGameEvent('game_start', { game_name: 'blockcoined_pvp' });
+            setShowPvP(true);
+          }}>
+            Play with a friend
+          </button>
+        </div>
       </div>
-      <div className="v2-card">
-        <h2 className="v2-card-title">Wagered vs AI</h2>
-        <p className="v2-card-desc">
-          Swap coins to line up 3+ matches and out-score the AI across three
-          streets &mdash; flop, turn, river &mdash; then bet, raise, or fold for demo
-          coins. Demo coins only &middot; no real money.
-        </p>
-        <button className="btn btn-v2" onClick={startGame}>
-          Play vs AI
-        </button>
-      </div>
-      <div className="v2-card" style={{ marginTop: 18 }}>
-        <h2 className="v2-card-title">Play with a friend</h2>
-        <p className="v2-card-desc">
-          Challenge another player in a live match over demo credits. Both
-          players connect to the lobby, challenge, and play by the same V2
-          wagering rules. Your guest identity persists across page reloads.
-        </p>
-        <p className="v2-card-desc" style={{ color: '#f4d03f', fontSize: '0.78rem', marginTop: 4 }}>
-          Demo balances reset on server restart. Demo credits only — no real money.
-        </p>
-        <button className="btn btn-v2" style={{ background: 'linear-gradient(135deg, #4facfe, #00f2fe)' }} onClick={() => {
-          trackGameEvent('game_start', { game_name: 'blockcoined_pvp' });
-          setShowPvP(true);
-        }}>
-          Play with a friend
-        </button>
-      </div>
-      <a href="/" style={{ marginTop: 26, display: 'block', textAlign: 'center', color: '#8b949e', fontSize: '0.85rem', textDecoration: 'none' }}>
-        &larr; Back to PanicRadar.ai
-      </a>
+
     </div>
   );
 }

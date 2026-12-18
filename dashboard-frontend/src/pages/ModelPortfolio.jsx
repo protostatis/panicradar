@@ -79,23 +79,6 @@ const RISK_OFF_EPISODES = ALLOCATION_HISTORY.reduce((count, point, i) => {
   return i === 0 || !ALLOCATION_HISTORY[i - 1].riskOff ? count + 1 : count;
 }, 0);
 
-const REASONS = [
-  {
-    label: 'Panic',
-    value: '68',
-    unit: '/ 100',
-    state: 'Elevated',
-    detail: 'Above the 60 threshold — the rule raises cash.',
-  },
-  {
-    label: 'Volatility',
-    value: '4.8%',
-    unit: '7-day realized',
-    state: 'Elevated',
-    detail: 'Supports a cautious stance.',
-  },
-];
-
 const CONTEXT_INPUTS = [
   {
     label: 'Panic score',
@@ -163,7 +146,7 @@ const WHY_DRIVERS = [
   {
     n: '01',
     title: 'Panic score crossed 60',
-    reading: '68 / 100 · Elevated · 7d avg 52',
+    reading: 'Panic crossed the 60 threshold in the latest weekly reading',
     rule: 'Panic > 60 → scale crypto exposure ×0.85 and hold 15% in cash',
     effect: 'Cash 0 → 15%',
     effectTone: 'warn',
@@ -171,7 +154,7 @@ const WHY_DRIVERS = [
   {
     n: '02',
     title: 'Volatility confirms risk-off',
-    reading: '4.8% 7-day realized · High regime',
+    reading: '7-day realized volatility is in the high regime',
     rule: 'Vol > 4.5% → cautious stance; no contrarian add',
     effect: 'No add',
     effectTone: 'warn',
@@ -179,7 +162,7 @@ const WHY_DRIVERS = [
   {
     n: '03',
     title: 'Fear without capitulation',
-    reading: 'Fear 31% · Euphoria 8% · price flat 72h',
+    reading: 'Fear readings without a capitulation signal',
     rule: 'Contrarian add requires panic > 70 plus stable / rising price',
     effect: 'No buy signal',
     effectTone: 'neutral',
@@ -187,7 +170,7 @@ const WHY_DRIVERS = [
   {
     n: '04',
     title: 'Source breadth is thin',
-    reading: '16 / 43 sources yielding · 7d',
+    reading: 'Source breadth is below the 20-source threshold',
     rule: 'Below 20-source threshold → no risk add; confidence capped at low',
     effect: 'Confidence: low',
     effectTone: 'warn',
@@ -305,10 +288,10 @@ const AllocationHistoryTooltip = ({ active, payload }) => {
 };
 
 const MockNotice = () => (
-  <div className="flex items-start gap-2.5 rounded-lg border border-amber-400/25 bg-amber-400/[0.06] px-4 py-3">
-    <span className="mt-0.5 text-xs text-amber-300" aria-hidden="true">◆</span>
+  <div className="flex items-start gap-2.5 rounded-lg border border-slate-700/70 bg-slate-900/50 px-4 py-3">
+    <span className="mt-0.5 text-xs text-slate-400" aria-hidden="true">i</span>
     <p className="text-sm leading-relaxed text-slate-300">
-      <span className="font-semibold text-amber-200">Illustrative mock.</span> Allocations,
+      <span className="font-semibold text-slate-200">Illustrative mock.</span> Allocations,
       decisions, and figures are sample data built to evaluate this concept. No live results or
       trading — not financial advice.
     </p>
@@ -316,7 +299,7 @@ const MockNotice = () => (
 );
 
 const CurrentStancePanel = () => (
-  <Panel accent pad="lg" className="flex flex-col">
+  <Panel accent pad="lg" className="flex h-full flex-col">
     <div className="flex flex-wrap items-start justify-between gap-3">
       <div>
         <Kicker tick>Current stance</Kicker>
@@ -335,30 +318,6 @@ const CurrentStancePanel = () => (
       stance.
     </p>
 
-    <div className="mt-5 grid gap-3 sm:grid-cols-2">
-      {REASONS.map((reason) => (
-        <div key={reason.label} className="radar-card p-4">
-          <div className="text-sm text-slate-400">{reason.label}</div>
-          <div className="mt-2 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-            <span className="radar-tabular text-2xl font-semibold leading-none text-amber-300">
-              {reason.value}
-            </span>
-            <span className="text-sm text-slate-400">{reason.unit}</span>
-            <span className="text-sm font-medium text-amber-200">{reason.state}</span>
-          </div>
-          <p className="mt-2 text-sm leading-relaxed text-slate-300">{reason.detail}</p>
-        </div>
-      ))}
-    </div>
-
-    <div className="mt-4 flex items-start gap-2.5 rounded-lg border border-amber-400/25 bg-amber-400/[0.06] px-4 py-3">
-      <span className="mt-0.5 text-xs text-amber-300" aria-hidden="true">◆</span>
-      <p className="text-sm leading-relaxed text-slate-300">
-        <span className="font-semibold text-amber-200">Limited evidence.</span> 16 of 43 sources
-        reported in the last 7 days. This reflects input coverage, not confidence in the outcome.
-      </p>
-    </div>
-
     <div className="mt-4 space-y-1.5 border-t border-slate-800/80 pt-3 text-sm leading-relaxed text-slate-400">
       <p>
         <span className="font-medium text-slate-300">Would reverse:</span> panic falls to 60 or
@@ -368,12 +327,17 @@ const CurrentStancePanel = () => (
         <span className="font-medium text-slate-300">Tradeoff:</span> cash may cushion a
         drawdown, but it will miss part of a rebound.
       </p>
+      <p>
+        <a href="#inputs" className="radar-link text-cyan-300 hover:text-cyan-200">
+          See the readings behind this stance →
+        </a>
+      </p>
     </div>
   </Panel>
 );
 
 const AllocationPanel = () => (
-  <Panel pad="lg" className="flex flex-col">
+  <Panel pad="lg" className="flex h-full flex-col">
     <div className="flex flex-wrap items-start justify-between gap-3">
       <div>
         <Kicker tick>Target allocation</Kicker>
@@ -631,7 +595,7 @@ const AllocationHistorySection = () => (
 );
 
 const InputsSection = () => (
-  <section className="radar-reveal space-y-4" style={{ animationDelay: '80ms' }}>
+  <section id="inputs" className="radar-reveal scroll-mt-24 space-y-4" style={{ animationDelay: '80ms' }}>
     <SectionHeading
       kicker="Inputs"
       title="Readings at decision time"
@@ -658,9 +622,9 @@ const InputsSection = () => (
                 <span aria-hidden="true" className={`text-[0.6rem] leading-none ${t.text}`}>
                   {t.glyph}
                 </span>
-                <h3 className="text-[0.7rem] font-semibold uppercase tracking-[0.18em] text-slate-400">
+                <p className="text-[0.7rem] font-semibold uppercase tracking-[0.18em] text-slate-400">
                   {input.label}
-                </h3>
+                </p>
               </div>
               <div className="mt-2 flex items-baseline gap-1.5">
                 <span className="radar-tabular text-3xl font-semibold leading-none text-slate-50">
@@ -737,7 +701,7 @@ const DecisionLogSection = () => (
 );
 
 const RulesExplainer = () => (
-  <div className="grid gap-6 xl:grid-cols-[1.35fr_1fr]">
+  <div className="grid gap-6 xl:grid-cols-[2fr_1fr]">
     <div>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
@@ -799,20 +763,9 @@ const RulesExplainer = () => (
         </div>
       </div>
 
-      <div className="rounded-lg border border-amber-400/25 bg-amber-400/[0.06] p-4">
-        <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em] text-amber-300">
-          <span aria-hidden="true">◆</span>
-          What would reverse it
-        </div>
-        <p className="mt-2 text-sm leading-relaxed text-slate-300">
-          If the panic score falls to 60 or below, the rule releases the cash buffer and returns
-          to fully invested. Elevated volatility is supporting context, not a separate trigger.
-        </p>
-      </div>
-
       <div className="flex flex-wrap items-center gap-2 border-t border-slate-800/80 pt-3">
         <ToneBadge toneKey="warn" label="Low confidence" />
-        <span className="text-xs text-slate-500">16 / 43 sources yielding · 7d</span>
+        <span className="text-xs text-slate-500">Source coverage below threshold · see readings above</span>
       </div>
     </div>
   </div>
@@ -1076,25 +1029,19 @@ const ModelPortfolio = () => {
   const [notified, setNotified] = useState(false);
 
   return (
-    <div className="mx-auto max-w-6xl space-y-8 sm:space-y-10">
+    <div className="space-y-8 sm:space-y-10">
       <header className="radar-reveal space-y-3">
         <SectionHeader
           kicker="Model portfolio · decision science"
           kickerTick
           title="How the model portfolio responds to panic"
           description="A weekly paper portfolio that shifts between fully invested and 15% cash as crowd panic crosses 60. See the current stance, how allocation has moved with market conditions, and why — including the rules and the learned-policy lens behind each decision."
-          actions={
-            <span className="radar-chip px-2.5 py-1 text-xs">
-              <span className="text-slate-500">paper</span>
-              <span className="radar-tabular text-slate-300">$10,000</span>
-            </span>
-          }
         />
         <MockNotice />
       </header>
 
       <section
-        className="radar-reveal grid gap-4 xl:grid-cols-[1.4fr_1fr]"
+        className="radar-reveal grid items-stretch gap-4 xl:grid-cols-[2fr_1fr]"
         style={{ animationDelay: '20ms' }}
         aria-label="Current stance and target allocation"
       >
@@ -1111,7 +1058,7 @@ const ModelPortfolio = () => {
       <div className="flex justify-end">
         <Link
           to="/portfolio/full"
-          className="text-sm text-slate-500 transition-colors hover:text-cyan-300"
+          className="radar-link text-sm text-slate-500 transition-colors hover:text-cyan-300"
         >
           Compare with the earlier full mock →
         </Link>

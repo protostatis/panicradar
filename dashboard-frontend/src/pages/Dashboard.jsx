@@ -16,6 +16,7 @@ import HistoricalExplorer from '../components/HistoricalExplorer';
 import { ChartSyncProvider } from '../context/ChartSyncContext';
 import FreshnessChip from '../components/ui/FreshnessChip';
 import SectionHeader from '../components/ui/SectionHeader';
+import DashboardSectionNav from '../components/ui/DashboardSectionNav';
 import ContrarianLens, { lensFromBelief } from '../components/ui/ContrarianLens';
 import { formatUtcDateTime, prettySourceName } from '../utils/format';
 import { buildMarketStory } from '../utils/marketStory';
@@ -127,11 +128,11 @@ const Dashboard = () => {
 
   return (
     <ChartSyncProvider>
-      <div className="space-y-10">
-        <header className="radar-reveal flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+      <div className="space-y-8 sm:space-y-10">
+        <header id="overview" className="radar-reveal scroll-mt-28 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div className="max-w-3xl">
             <div className="text-xs font-medium text-slate-400">Live dashboard</div>
-            <h1 className="font-display mt-2 text-3xl font-semibold tracking-tight text-slate-50 sm:text-[2.6rem] sm:leading-none">
+            <h1 className="font-display mt-2 text-3xl font-semibold tracking-tight text-slate-50 sm:text-[2.4rem] sm:leading-none">
               Crypto market, in context
             </h1>
             <p className="mt-3 max-w-2xl text-sm leading-relaxed text-slate-400">
@@ -146,69 +147,7 @@ const Dashboard = () => {
           />
         </header>
 
-        <section
-          className="radar-reveal grid gap-7 border-y border-slate-800/70 py-7 lg:grid-cols-[1.3fr_0.7fr] lg:gap-0"
-          style={{ animationDelay: '60ms' }}
-          aria-labelledby="market-read-heading"
-        >
-          <div className="lg:pr-10">
-            <div className="text-xs font-medium text-slate-400">Today’s read</div>
-            <h2
-              id="market-read-heading"
-              className="font-display mt-3 max-w-3xl text-[1.85rem] font-semibold leading-[1.15] tracking-tight text-slate-50 sm:text-[2.2rem]"
-            >
-              {story.headline}
-            </h2>
-            <p className="mt-4 max-w-3xl text-sm leading-7 text-slate-300 sm:text-[15px]">
-              {story.deck}
-            </p>
-            <Link
-              to="/learn/reading-crypto-sentiment"
-              className="mt-4 inline-flex items-center gap-1.5 text-sm font-medium text-cyan-300 transition-colors hover:text-cyan-200"
-            >
-              How to read these readings <span aria-hidden="true">→</span>
-            </Link>
-          </div>
-
-          <aside className="border-t border-slate-800/70 pt-6 lg:border-l lg:border-t-0 lg:pl-8 lg:pt-0">
-            <h3 className="text-xs font-medium text-slate-400">Observation times</h3>
-            {story.feedTimes.length > 0 ? (
-              <dl className="mt-4 space-y-2.5">
-                {story.feedTimes.map((feed) => (
-                  <div key={feed.label} className="flex items-start justify-between gap-4 text-xs">
-                    <dt className="text-slate-400">{feed.label}</dt>
-                    <dd className="radar-tabular text-right text-slate-300">{feed.formatted}</dd>
-                  </div>
-                ))}
-              </dl>
-            ) : (
-              <p className="mt-3 text-xs text-slate-400">No observation timestamps available.</p>
-            )}
-
-            <p className="mt-5 border-t border-slate-800/70 pt-4 text-xs leading-relaxed text-slate-400">
-              {story.divergenceCaveat}
-            </p>
-
-            {story.dataNotes.length > 0 && (
-              <details className="group mt-3">
-                <summary className="inline-flex cursor-pointer list-none items-center gap-1.5 text-xs font-medium text-slate-400 transition-colors hover:text-slate-300 [&::-webkit-details-marker]:hidden">
-                  About this snapshot
-                  <span aria-hidden="true" className="text-sm font-normal leading-none text-slate-400 transition-transform group-open:rotate-45">+</span>
-                </summary>
-                <ul className="mt-2.5 space-y-1.5 pl-3 text-xs leading-relaxed text-slate-400">
-                  {story.dataNotes.map((note) => (
-                    <li key={note} className="relative before:absolute before:-left-3 before:top-2 before:h-0.5 before:w-1 before:bg-slate-700">{note}</li>
-                  ))}
-                  <li className="relative before:absolute before:-left-3 before:top-2 before:h-0.5 before:w-1 before:bg-slate-700">
-                    History and market panels refresh independently every 5 minutes; the recent-posts feed refreshes every 30 seconds.
-                  </li>
-                </ul>
-              </details>
-            )}
-          </aside>
-        </section>
-
-        <section className="radar-reveal" aria-label="Current state" style={{ animationDelay: '90ms' }}>
+        <section className="radar-reveal" aria-label="Current state" style={{ animationDelay: '30ms' }}>
           <div className="grid divide-y divide-slate-800/80 overflow-hidden rounded-2xl border border-slate-800/80 bg-slate-900/20 sm:grid-cols-3 sm:divide-x sm:divide-y-0">
             <MetricCard
               title="Panic Score"
@@ -237,57 +176,128 @@ const Dashboard = () => {
           </div>
         </section>
 
-        <section className="radar-reveal grid gap-6 lg:grid-cols-[1.35fr_0.65fr] lg:items-start" style={{ animationDelay: '120ms' }}>
-          <PanicBreakdown panic={panicScore} showLink={false} />
-
-          <aside className="radar-panel p-5 sm:p-6 lg:sticky lg:top-24">
-            <div className="text-xs font-medium text-slate-400">Reading the score</div>
-            <h2 className="font-display mt-2 text-xl font-semibold text-slate-50">
-              Inputs, not independent votes
-            </h2>
-            <p className="mt-2 text-sm leading-relaxed text-slate-400">
-              Fear &amp; Greed can contribute up to 25 of the 100 points. Because it is already inside the Panic Score, agreement between the two is partly by design.
-            </p>
-
-            <dl className="mt-5 divide-y divide-slate-800/70 border-y border-slate-800/70 text-sm">
-              <div className="flex items-baseline justify-between gap-4 py-2.5">
-                <dt className="text-slate-400">Largest input</dt>
-                <dd className="text-right text-slate-200">
-                  {story.topDriver
-                    ? `${story.topDriver.label} · ${story.topDriver.points}/${story.topDriver.max_points}`
-                    : '—'}
-                </dd>
-              </div>
-              <div className="flex items-baseline justify-between gap-4 py-2.5">
-                <dt className="text-slate-400">24h sample</dt>
-                <dd className="text-right text-slate-200">
-                  {panicHasData ? `${panicScore.total_posts} posts · ${panicScore.bearish_posts} bearish` : '—'}
-                </dd>
-              </div>
-              <div className="flex items-baseline justify-between gap-4 py-2.5">
-                <dt className="text-slate-400">Mean vs baseline</dt>
-                <dd className="radar-tabular text-right text-xs text-slate-300">{baselineText}</dd>
-              </div>
-              <div className="flex items-baseline justify-between gap-4 py-2.5">
-                <dt className="text-slate-400">F&amp;G observed</dt>
-                <dd className="radar-tabular text-right text-xs text-slate-300">
-                  {panicHasData && panicScore.fear_greed_index !== null
-                    ? `${panicScore.fear_greed_index}/100${fgAsOf ? ` · ${fgAsOf}` : ''}`
-                    : '—'}
-                </dd>
-              </div>
-            </dl>
-
-            <Link
-              to="/learn/panic-score"
-              className="mt-4 inline-flex items-center gap-1.5 text-sm font-medium text-cyan-300 transition-colors hover:text-cyan-200"
+        <section
+          className="radar-reveal grid gap-6 border-y border-slate-800/70 py-6 lg:grid-cols-[2fr_1fr] lg:gap-8"
+          style={{ animationDelay: '60ms' }}
+          aria-labelledby="market-read-heading"
+        >
+          <div>
+            <div className="text-xs font-medium text-slate-400">Today’s read</div>
+            <h2
+              id="market-read-heading"
+              className="font-display mt-2 max-w-3xl text-2xl font-semibold leading-[1.15] tracking-tight text-slate-50 sm:text-[1.75rem]"
             >
-              Panic Score methodology <span aria-hidden="true">→</span>
+              {story.headline}
+            </h2>
+            <p className="mt-3 max-w-3xl text-sm leading-6 text-slate-300 sm:text-[15px]">
+              {story.deck}
+            </p>
+            <Link
+              to="/learn/reading-crypto-sentiment"
+              className="radar-link mt-1 text-sm font-medium text-cyan-300 transition-colors hover:text-cyan-200"
+            >
+              How to read these readings <span aria-hidden="true">→</span>
             </Link>
+          </div>
+
+          <aside className="border-t border-slate-800/70 pt-5 lg:border-l lg:border-t-0 lg:pl-7 lg:pt-0">
+            <p className="text-xs font-medium text-slate-400">Observation times</p>
+            {story.feedTimes.length > 0 ? (
+              <dl className="mt-3 space-y-2">
+                {story.feedTimes.map((feed) => (
+                  <div key={feed.label} className="flex items-start justify-between gap-4 text-xs">
+                    <dt className="text-slate-400">{feed.label}</dt>
+                    <dd className="radar-tabular text-right text-slate-300">{feed.formatted}</dd>
+                  </div>
+                ))}
+              </dl>
+            ) : (
+              <p className="mt-3 text-xs text-slate-400">No observation timestamps available.</p>
+            )}
+
+            <details className="group mt-4 border-t border-slate-800/70 pt-3">
+              <summary className="radar-link cursor-pointer list-none text-xs font-medium text-slate-400 transition-colors hover:text-slate-300 [&::-webkit-details-marker]:hidden">
+                About this snapshot
+                <span aria-hidden="true" className="text-sm font-normal leading-none text-slate-400 transition-transform group-open:rotate-45">+</span>
+              </summary>
+              <div className="mt-2 space-y-2">
+                <p className="text-xs leading-relaxed text-slate-400">{story.divergenceCaveat}</p>
+                {story.dataNotes.length > 0 && (
+                  <ul className="space-y-1.5 pl-3 text-xs leading-relaxed text-slate-400">
+                    {story.dataNotes.map((note) => (
+                      <li key={note} className="relative before:absolute before:-left-3 before:top-2 before:h-0.5 before:w-1 before:bg-slate-700">{note}</li>
+                    ))}
+                    <li className="relative before:absolute before:-left-3 before:top-2 before:h-0.5 before:w-1 before:bg-slate-700">
+                      History and market panels refresh independently every 5 minutes; the recent-posts feed refreshes every 30 seconds.
+                    </li>
+                  </ul>
+                )}
+              </div>
+            </details>
           </aside>
         </section>
 
-        <section className="radar-reveal space-y-5 border-t border-slate-800/60 pt-8" style={{ animationDelay: '150ms' }}>
+        <DashboardSectionNav
+          items={[
+            { id: 'overview', label: 'Overview' },
+            { id: 'score-breakdown', label: 'Score Breakdown' },
+            { id: 'history', label: 'History' },
+            { id: 'live-feed', label: 'Live Feed' },
+            { id: 'source-evidence', label: 'Sources' },
+          ]}
+        />
+
+        <section id="score-breakdown" className="radar-reveal scroll-mt-28 space-y-4" style={{ animationDelay: '120ms' }}>
+          <PanicBreakdown panic={panicScore} showLink={false} />
+
+          <details className="group border-t border-slate-800/60 pt-3">
+            <summary className="radar-link cursor-pointer list-none text-sm font-medium text-slate-300 transition-colors hover:text-slate-100 [&::-webkit-details-marker]:hidden">
+              Reading the score: inputs, not independent votes
+              <span aria-hidden="true" className="text-base font-normal leading-none text-slate-400 transition-transform group-open:rotate-45">+</span>
+            </summary>
+            <div className="mt-3 radar-panel p-5 sm:p-6">
+              <p className="max-w-3xl text-sm leading-relaxed text-slate-400">
+                Fear &amp; Greed can contribute up to 25 of the 100 points. Because it is already inside the Panic Score, agreement between the two is partly by design.
+              </p>
+              <dl className="mt-4 divide-y divide-slate-800/70 border-y border-slate-800/70 text-sm">
+                <div className="flex items-baseline justify-between gap-4 py-2.5">
+                  <dt className="text-slate-400">Largest input</dt>
+                  <dd className="text-right text-slate-200">
+                    {story.topDriver
+                      ? `${story.topDriver.label} · ${story.topDriver.points}/${story.topDriver.max_points}`
+                      : '—'}
+                  </dd>
+                </div>
+                <div className="flex items-baseline justify-between gap-4 py-2.5">
+                  <dt className="text-slate-400">24h sample</dt>
+                  <dd className="text-right text-slate-200">
+                    {panicHasData ? `${panicScore.total_posts} collected posts · ${panicScore.bearish_posts} bearish` : '—'}
+                  </dd>
+                </div>
+                <div className="flex items-baseline justify-between gap-4 py-2.5">
+                  <dt className="text-slate-400">Mean vs baseline</dt>
+                  <dd className="radar-tabular text-right text-xs text-slate-300">{baselineText}</dd>
+                </div>
+                <div className="flex items-baseline justify-between gap-4 py-2.5">
+                  <dt className="text-slate-400">F&amp;G observed</dt>
+                  <dd className="radar-tabular text-right text-xs text-slate-300">
+                    {panicHasData && panicScore.fear_greed_index !== null
+                      ? `${panicScore.fear_greed_index}/100${fgAsOf ? ` · ${fgAsOf}` : ''}`
+                      : '—'}
+                  </dd>
+                </div>
+              </dl>
+              <Link
+                to="/learn/panic-score"
+                className="radar-link mt-2 text-sm font-medium text-cyan-300 transition-colors hover:text-cyan-200"
+              >
+                Panic Score methodology <span aria-hidden="true">→</span>
+              </Link>
+            </div>
+          </details>
+        </section>
+
+        <section id="history" className="radar-reveal scroll-mt-28 space-y-5 border-t border-slate-800/60 pt-8" style={{ animationDelay: '150ms' }}>
           <SectionHeader
             variant="editorial"
             kicker="History"
@@ -295,12 +305,12 @@ const Dashboard = () => {
             description="Explore up to two years of daily sentiment and BTC price, then use the shorter windows below for phrase triggers, recent price history, and tracked coins. Shared dates do not prove causation."
           />
           <HistoricalExplorer />
-          <BullBearChart />
-          <CoinPriceCard />
-          <MultiCoinStrip />
+          <div id="history-triggers" className="scroll-mt-28"><BullBearChart /></div>
+          <div id="history-price" className="scroll-mt-28"><CoinPriceCard /></div>
+          <div id="history-markets" className="scroll-mt-28"><MultiCoinStrip /></div>
         </section>
 
-        <section className="radar-reveal space-y-5 border-t border-slate-800/60 pt-8" style={{ animationDelay: '180ms' }}>
+        <section id="live-feed" className="radar-reveal scroll-mt-28 space-y-5 border-t border-slate-800/60 pt-8" style={{ animationDelay: '180ms' }}>
           <SectionHeader
             variant="editorial"
             kicker="Recent posts"
@@ -310,7 +320,7 @@ const Dashboard = () => {
           <RecentPostsFeed />
         </section>
 
-        <section className="radar-reveal space-y-5 border-t border-slate-800/60 pt-8" style={{ animationDelay: '210ms' }}>
+        <section id="source-evidence" className="radar-reveal scroll-mt-28 space-y-5 border-t border-slate-800/60 pt-8" style={{ animationDelay: '210ms' }}>
           <SectionHeader
             variant="editorial"
             kicker="Source evidence"
@@ -328,7 +338,7 @@ const Dashboard = () => {
                 lowerAccuracyExample.correlation >= 0 ? 'Positive alignment' : 'Negative alignment',
               )}
               horizon="Observed 4h price window"
-              footnote={`${lowerAccuracyExample.total_crawls?.toLocaleString() || 0} analyzed posts · observed accuracy ${((lowerAccuracyExample.accuracy ?? 0) * 100).toFixed(1)}%`}
+              footnote={`${lowerAccuracyExample.total_crawls?.toLocaleString() || 0} collected posts · observed accuracy ${((lowerAccuracyExample.accuracy ?? 0) * 100).toFixed(1)}%`}
             />
           )}
 

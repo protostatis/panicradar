@@ -28,12 +28,12 @@ const DefiSignalsSection = ({ signals }) => {
         {signals.map((signal, i) => (
           <div
             key={i}
-            className="rounded-xl border border-purple-500/20 bg-purple-900/10 p-5 transition-colors hover:border-purple-500/40"
+            className="rounded-xl border border-slate-800/70 bg-slate-950/35 p-5 transition-colors hover:border-cyan-400/40"
           >
-            <h3 className="mb-2 text-sm font-semibold leading-snug text-purple-300">
+            <h3 className="mb-2 text-base font-semibold leading-snug text-slate-100">
               {signal.headline}
             </h3>
-            <p className="mb-2 text-sm leading-relaxed text-slate-400">
+            <p className="mb-2 max-w-[70ch] text-sm leading-relaxed text-slate-400">
               {signal.why_interesting}
             </p>
             <span className="font-mono text-xs text-slate-600">{signal.source}</span>

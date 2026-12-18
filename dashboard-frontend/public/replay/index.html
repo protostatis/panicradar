@@ -15,17 +15,17 @@
   html,body{margin:0;height:100%;background:var(--bg);color:var(--txt);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;overflow-x:hidden}
   body{background:radial-gradient(1100px 500px at 15% -10%, #10223d 0%, transparent 60%),radial-gradient(900px 500px at 100% 0%, #0f1e35 0%, transparent 55%),var(--bg)}
   .num{font-variant-numeric:tabular-nums}
-  .app{max-width:1920px;margin:0 auto;padding:14px 18px 16px;height:100vh;display:grid;grid-template-rows:auto auto minmax(0,1fr) 190px;gap:10px}
+  .app{max-width:1920px;margin:0 auto;padding:10px 16px 10px;height:100vh;display:grid;grid-template-rows:auto auto minmax(0,1fr) 224px;gap:8px}
   /* header */
   .top{display:flex;align-items:center;justify-content:space-between;gap:16px;min-width:0}
   .brand{min-width:0}
-  h1{font-size:18px;line-height:1.2;margin:0;font-weight:660;letter-spacing:.1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .sub{color:var(--muted);font-size:11.5px;margin-top:3px;line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  h1{font-size:17px;line-height:1.18;margin:0;font-weight:660;letter-spacing:.1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .sub{color:var(--muted);font-size:11.5px;margin-top:2px;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .top-actions{display:flex;align-items:center;gap:8px;flex:0 0 auto}
   .pill{display:inline-flex;align-items:center;gap:8px;font-size:11.5px;color:#cbd9ee;background:rgba(18,32,54,.8);border:1px solid var(--line);border-radius:999px;padding:5px 10px;white-space:nowrap}
   .pill .dot{width:7px;height:7px}
   .pill b{color:#fff;font-weight:600}
-  .ghostbtn{display:inline-flex;align-items:center;gap:6px;background:#15233c;border:1px solid var(--line2);color:var(--txt);border-radius:8px;padding:6px 11px;font-size:12px;cursor:pointer;white-space:nowrap}
+  .ghostbtn{display:inline-flex;align-items:center;gap:6px;background:#15233c;border:1px solid var(--line2);color:var(--txt);border-radius:8px;padding:5px 10px;font-size:12px;cursor:pointer;white-space:nowrap}
   .ghostbtn:hover{background:#1b2c4a;border-color:#3a5075}
   .info{display:inline-flex;align-items:center;justify-content:center;width:14px;height:14px;border-radius:50%;border:1px solid #3a4e70;color:#9db0cc;font-size:9px;font-weight:700;margin-left:4px;cursor:help;vertical-align:middle;flex:0 0 auto;line-height:1;background:rgba(255,255,255,.02)}
   .info:hover{color:#fff;border-color:#9db0cc;background:#1d2f4f}
@@ -33,7 +33,7 @@
   .panel{background:linear-gradient(180deg,#101b2f 0%,#0e182b 100%);border:1px solid var(--line);border-radius:12px;box-shadow:0 4px 18px rgba(0,0,0,.18);min-width:0}
   .panel{padding:10px 12px}
   /* timebar */
-  .timebar{display:flex;align-items:center;gap:12px;padding:8px 12px;flex-wrap:wrap}
+  .timebar{display:flex;align-items:center;gap:10px;padding:5px 10px;flex-wrap:wrap}
   .tb-left{display:flex;align-items:center;gap:6px;flex:0 0 auto}
   .btn-group{display:inline-flex;gap:0;border:1px solid var(--line2);border-radius:8px;overflow:hidden;background:#142139}
   .btn-group button{border:none;border-radius:0;background:transparent;padding:6px 8px;font-size:12px}
@@ -48,7 +48,7 @@
   .frameidx{font-size:11px;color:var(--dim);font-variant-numeric:tabular-nums;white-space:nowrap}
   input[type=range]{flex:1 1 200px;min-width:140px;accent-color:#38bdf8;height:4px}
   .tb-right{display:flex;align-items:center;gap:8px;flex:0 0 auto;flex-wrap:wrap}
-  .riskbar{flex:0 0 100%;display:flex;align-items:flex-start;gap:8px;border-top:1px solid #3a2f1f;color:#e8d9b5;font-size:10.5px;line-height:1.45;padding-top:6px;margin-top:2px}
+  .riskbar{flex:0 0 100%;display:flex;align-items:flex-start;gap:8px;border-top:1px solid #3a2f1f;color:#e8d9b5;font-size:10px;line-height:1.35;padding-top:4px;margin-top:0}
   .riskbar b{color:#fde68a}
   .riskbar .warnmark{color:#fbbf24;flex:0 0 auto}
   select{background:#142139;color:var(--txt);border:1px solid var(--line2);border-radius:8px;padding:5px 7px;font-size:12px}
@@ -58,7 +58,7 @@
   .chip input{margin:0;accent-color:#38bdf8}
   /* main layout */
   .main-grid{display:grid;grid-template-columns:minmax(0,1fr) clamp(310px,25.5vw,390px);gap:10px;min-height:0}
-  .right-col{min-height:0;overflow:auto;display:flex;flex-direction:column}
+  .right-col{min-height:0;max-height:100%;overflow:auto;display:flex;flex-direction:column;align-self:start}
   .bottom-grid{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) minmax(0,.86fr);gap:10px;min-height:0}
   .panel.chart-panel,.bottom-grid .panel,.right-col .panel{display:flex;flex-direction:column;min-height:0;overflow:hidden}
   .ph{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:4px;min-height:22px}
@@ -69,11 +69,13 @@
   .legend{display:flex;gap:5px;flex-wrap:wrap;align-items:center;justify-content:flex-end}
   .lchip{display:inline-flex;align-items:center;gap:5px;font-size:11px;padding:3px 7px;border:1px solid var(--line);border-radius:7px;background:var(--panel2);cursor:pointer;user-select:none;white-space:nowrap;color:#cbd9ee}
   .lchip:hover{border-color:#3a5075}
-  .lchip.off{opacity:.38}
+  .lchip.off{opacity:.62;border-style:dashed;color:var(--dim)}
+  .lchip.off .lname,.lchip.off .lval{text-decoration:line-through}
+  .lchip:focus-visible{outline:2px solid #38bdf8;outline-offset:2px}
   .lchip .lval{font-weight:650;color:#fff;font-variant-numeric:tabular-nums}
   .dot{width:8px;height:8px;border-radius:50%;display:inline-block;flex:0 0 auto}
   /* snapshot */
-  .snapshot{flex:1}
+  .snapshot{flex:0 0 auto}
   .snapshot .hero{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:2px 0 6px;border-bottom:1px solid var(--line);margin-bottom:5px}
   .seedline{font-size:10.5px;color:var(--muted);margin:0 0 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
   .seedline b{color:#cbd9ee;font-weight:600}
@@ -88,7 +90,7 @@
   .metric{background:rgba(10,20,36,.6);border:1px solid var(--line);border-radius:9px;padding:6px 8px;min-width:0}
   .mv{font-size:16px;font-weight:650;margin-top:2px;font-variant-numeric:tabular-nums;line-height:1.2}
   .ms{font-size:10px;color:var(--dim);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .alloc{margin-top:auto;padding-top:4px}
+  .alloc{margin-top:10px;border-top:1px solid var(--line);padding-top:6px}
   .alloc-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:5px}
   .allocbar{display:flex;height:10px;border-radius:6px;overflow:hidden;background:#0a1424;border:1px solid var(--line);margin-bottom:6px}
   .allocbar .seg{height:100%;transition:width .12s linear}
@@ -100,7 +102,7 @@
   /* leaderboard */
   .leader{overflow:hidden}
   .ltable{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;justify-content:flex-start}
-  .lrow{display:grid;grid-template-columns:minmax(0,1.25fr) auto auto auto;gap:7px;align-items:center;padding:3.5px 1px;font-size:11px;border-top:1px solid rgba(30,46,73,.55);font-variant-numeric:tabular-nums}
+  .lrow{display:grid;grid-template-columns:minmax(0,1.25fr) auto auto auto;gap:7px;align-items:center;padding:2.5px 1px;font-size:10.5px;border-top:1px solid rgba(30,46,73,.55);font-variant-numeric:tabular-nums}
   .lrow:first-child{border-top:none}
   .lrow.head{color:var(--dim);font-size:9px;text-transform:uppercase;letter-spacing:.45px;padding-top:0;padding-bottom:2px;border-top:none}
   .lname{display:flex;align-items:center;gap:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#cbd9ee}
@@ -109,9 +111,13 @@
   .lret{text-align:right;white-space:nowrap;min-width:58px}
   .lvsai{text-align:right;white-space:nowrap;min-width:62px}
   .lrow.head .lval,.lrow.head .lret,.lrow.head .lvsai{color:var(--dim)}
-  .leader-note{font-size:9.5px;line-height:1.35;color:var(--dim);padding:4px 2px 0;flex:0 0 auto}
+  .leader-note{font-size:9.5px;line-height:1.3;color:var(--dim);padding:3px 2px 0;flex:0 0 auto}
   /* bottom charts */
   .rellegend{display:flex;gap:10px;align-items:center;font-size:10.5px;color:var(--muted);flex-wrap:wrap}
+  .alloctools{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end}
+  .alloclegend{display:flex;gap:8px;align-items:center;font-size:10px;color:var(--muted);white-space:nowrap}
+  .alloclegend span{display:inline-flex;align-items:center;gap:4px}
+  .alloclegend .dot{width:7px;height:7px}
   /* guide drawer */
   .backdrop{position:fixed;inset:0;background:rgba(3,8,16,.6);backdrop-filter:blur(2px);opacity:0;pointer-events:none;transition:opacity .16s;z-index:40}
   .backdrop.show{opacity:1;pointer-events:auto}
@@ -180,7 +186,7 @@
   @media (min-width:1101px) and (max-height:740px){
     html,body{height:auto}
     body{min-height:100vh}
-    .app{height:auto;min-height:100vh;grid-template-rows:auto auto 430px 190px}
+    .app{height:auto;min-height:100vh;grid-template-rows:auto auto 430px 224px}
     .right-col{overflow:visible}
   }
   @media (max-width:1100px){
@@ -294,7 +300,7 @@
         </div>
         <div class="alloc">
           <div class="alloc-head">
-            <div class="ptitle">Next-week weights <span class="info" id="alloc-info" data-tip="<b>What the Adaptive Core's weekly recipe is doing.</b><br>The recipe chosen at this frame, held for the following 7 days: % BTC (orange), % ETH (purple), % USD/cash (grey); they add to 100%. The model is fitted to the week that just ended, so it mostly tilts toward what recently did well and keeps a cash cushion — it is not predicting the future.">?</span></div>
+            <div class="ptitle">Next-week weights <span class="info" id="alloc-info" data-tip="<b>What the Adaptive Core's weekly recipe is doing.</b><br>The recipe chosen at this frame, held for the following 7 days: % BTC (orange), % ETH (indigo), % USD/cash (slate); they add to 100%. The model is fitted to the week that just ended, so it mostly tilts toward what recently did well and keeps a cash cushion — it is not predicting the future.">?</span></div>
             <div class="framesub" id="w-note">—</div>
           </div>
           <div class="allocbar" id="allocbar"></div>
@@ -312,8 +318,15 @@
   <section class="bottom-grid">
     <div class="panel">
       <div class="ph">
-        <div class="ptitle">Allocation → next week <span class="info" id="allocchart-info" data-tip="<b>Stacked allocation over time.</b><br>Each vertical slice is a weekly frame: how much of the portfolio went to BTC (orange), ETH (purple), and USD/cash (grey) for the following week. The bold part is up to the selected frame; faint is future. Hover to see exact weights.">?</span></div>
-        <div class="framesub" id="w-note2"></div>
+        <div class="ptitle">Allocation → next week <span class="info" id="allocchart-info" data-tip="<b>Stacked allocation over time.</b><br>Each vertical slice is a weekly frame: how much of the portfolio went to BTC (orange), ETH (indigo), and USD/cash (slate) for the following week. The bold part is up to the selected frame; faint is future. Hover to see exact weights.">?</span></div>
+        <div class="alloctools">
+          <div class="alloclegend" aria-label="Allocation series legend">
+            <span><span class="dot" style="background:#fb923c"></span>BTC</span>
+            <span><span class="dot" style="background:#818cf8"></span>ETH</span>
+            <span><span class="dot" style="background:#64748b"></span>USD</span>
+          </div>
+          <div class="framesub" id="w-note2"></div>
+        </div>
       </div>
       <div class="chartbox" id="w-wrap"></div>
     </div>
@@ -1103,16 +1116,24 @@
   ALL_KEYS.forEach(k=>{
     const el = document.createElement('span');
     el.className = 'lchip' + (state.visible[k] ? '' : ' off');
+    el.setAttribute('role', 'button');
+    el.setAttribute('tabindex', '0');
+    el.setAttribute('aria-pressed', state.visible[k] ? 'true' : 'false');
     el.innerHTML = '<span class="dot" style="background:' + META[k].color + '"></span><span class="lname"></span><span class="lval"></span>';
     el.querySelector('.lname').textContent = META[k].label;
     legendLabel[k] = el.querySelector('.lname');
     legendVal[k] = el.querySelector('.lval');
     legendEls[k] = el;
-    el.onclick = () => {
+    const toggle = () => {
       state.visible[k] = !state.visible[k];
       el.classList.toggle('off', !state.visible[k]);
+      el.setAttribute('aria-pressed', state.visible[k] ? 'true' : 'false');
       updateLegendTips();
       render();
+    };
+    el.onclick = toggle;
+    el.onkeydown = (e) => {
+      if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); toggle(); }
     };
     legendEl.appendChild(el);
   });

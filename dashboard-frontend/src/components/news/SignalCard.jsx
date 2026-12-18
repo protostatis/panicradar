@@ -109,7 +109,7 @@ const SignalCard = ({ signal, briefingDate, index = 0 }) => {
     }
   };
 
-  const cardClasses = `radar-card group border-l-2 ${borderColor} p-5 transition-all duration-200 hover:-translate-y-0.5 sm:p-6 ${hoverGlow}`;
+  const cardClasses = `radar-card group flex h-full flex-col border-l-2 ${borderColor} p-5 transition-all duration-200 hover:-translate-y-0.5 sm:p-6 ${hoverGlow}`;
 
   return (
     <article id={signalAnchor} className={`${cardClasses} scroll-mt-28`}>
@@ -132,26 +132,11 @@ const SignalCard = ({ signal, briefingDate, index = 0 }) => {
         )}
       </h3>
 
-      <p className="mb-3 text-sm leading-relaxed text-slate-400">
+      <p className="mb-3 max-w-[70ch] text-sm leading-relaxed text-slate-400">
         {signal.why_interesting}
       </p>
 
-      {signal.content_hook && (
-        <blockquote className="mb-3 rounded-r border-l-2 border-green-500/50 bg-slate-950/50 py-2 pl-4">
-          <p className="text-sm italic leading-relaxed text-slate-300">
-            {signal.content_hook}
-          </p>
-        </blockquote>
-      )}
-
-      {signal.video_hook && (
-        <div className="mb-3 flex items-center gap-2 rounded-lg border border-cyan-400/20 bg-cyan-400/5 px-3 py-2">
-          <span aria-hidden="true" className="text-sm">▶</span>
-          <span className="text-sm text-cyan-200">{signal.video_hook}</span>
-        </div>
-      )}
-
-      <div className="flex flex-col gap-2.5 border-t border-slate-700/40 pt-3">
+      <div className="mt-auto flex flex-col gap-2.5 border-t border-slate-700/40 pt-3">
         {signal.discovered_via && (
           <div className="text-xs text-slate-500">
             <span className="text-slate-600">Found via </span>
@@ -165,7 +150,7 @@ const SignalCard = ({ signal, briefingDate, index = 0 }) => {
               href={externalUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className={`inline-flex items-center gap-1 text-xs font-medium transition-transform duration-200 group-hover:translate-x-0.5 ${t.text}`}
+              className={`radar-link text-xs font-medium transition-transform duration-200 group-hover:translate-x-0.5 ${t.text}`}
             >
               Read original source
               <span aria-hidden="true">↗</span>

@@ -24,8 +24,8 @@ const NAV_ITEMS = [
   { path: '/portfolio', label: 'Portfolio' },
   { path: '/learn', label: 'Learn' },
   { path: '/sources', label: 'Sources' },
+  { path: '/beliefs', label: 'Beliefs' },
   { path: '/blog', label: 'Research' },
-  { path: '/game/', label: 'Game', standalone: true },
   { path: '/about', label: 'About' },
 ];
 
@@ -50,7 +50,7 @@ const Header = () => {
           <nav className="hidden items-center gap-0.5 md:flex lg:gap-1" aria-label="Primary">
             {NAV_ITEMS.map((item) => {
               const active = isActive(item.path);
-              const navClass = `rounded-lg px-2.5 py-2 text-sm font-medium transition-colors lg:px-3.5 ${
+              const navClass = `inline-flex min-h-9 items-center rounded-lg px-2.5 py-2 text-sm font-medium transition-colors lg:px-3.5 ${
                 active
                   ? 'bg-cyan-400/10 text-cyan-100 ring-1 ring-cyan-300/25'
                   : 'text-slate-400 hover:bg-slate-800/70 hover:text-slate-100'

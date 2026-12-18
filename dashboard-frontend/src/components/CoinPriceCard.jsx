@@ -257,6 +257,7 @@ const CoinPriceCard = () => {
             {containerWidth > 0 && (
               <AreaChart
                 data={chartData}
+                aria-label={`${selectedCoin} price history over 30 UTC calendar days`}
                 width={containerWidth}
                 height={168}
                 margin={{ top: 4, right: 4, left: 0, bottom: 0 }}

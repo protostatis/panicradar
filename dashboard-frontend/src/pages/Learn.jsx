@@ -24,21 +24,40 @@ const Learn = () => {
 
   return (
     <div className="space-y-12 sm:space-y-16">
-      <header className="radar-panel radar-panel--accent p-6 sm:p-8 lg:p-10">
-        <div className="radar-kicker radar-kicker--tick">Crypto sentiment, explained</div>
-        <h1 className="font-display mt-4 max-w-4xl text-3xl font-semibold leading-tight tracking-tight text-slate-50 sm:text-4xl lg:text-5xl">
-          Learn what a crypto fear number actually measures
-        </h1>
-        <p className="mt-5 max-w-3xl text-base leading-relaxed text-slate-400 sm:text-lg">
-          Short guides to the Panic Score, Fear &amp; Greed, and the questions worth asking before trusting any crowd indicator. Every live value stays tied to its inputs and timestamp.
-        </p>
-        <div className="mt-7 flex flex-wrap gap-3">
-          <Link to="/dashboard" className="radar-button-primary px-6 py-3 text-sm">
-            Open the live dashboard
-          </Link>
-          <a href="#guides" className="radar-button-ghost px-6 py-3 text-sm">
-            Browse the guides
-          </a>
+      <header className="radar-panel radar-panel--accent p-6 sm:p-8">
+        <div className="grid gap-8 lg:grid-cols-[2fr_1fr] lg:items-start">
+          <div>
+            <div className="radar-kicker radar-kicker--tick">Crypto sentiment, explained</div>
+            <h1 className="font-display mt-4 max-w-4xl text-3xl font-semibold leading-tight tracking-tight text-slate-50 sm:text-4xl lg:text-[2.75rem]">
+              Learn what a crypto fear number actually measures
+            </h1>
+            <p className="mt-5 max-w-3xl text-base leading-relaxed text-slate-400 sm:text-lg">
+              Short guides to the Panic Score, Fear &amp; Greed, and the questions worth asking before trusting any crowd indicator. Every live value stays tied to its inputs and timestamp.
+            </p>
+            <div className="mt-7 flex flex-wrap gap-3">
+              <Link to="/dashboard" className="radar-button-primary px-6 py-3 text-sm">
+                Open the live dashboard
+              </Link>
+              <Link to="/learn/panic-score" className="radar-button-ghost px-6 py-3 text-sm">
+                Start with the Panic Score guide
+              </Link>
+            </div>
+          </div>
+
+          <aside className="border-t border-slate-800/70 pt-6 lg:border-l lg:border-t-0 lg:pl-7 lg:pt-0">
+            <div className="flex items-center justify-between gap-3">
+              <div className="radar-kicker">Live example</div>
+              {loading && <span className="text-xs text-slate-500">Loading…</span>}
+            </div>
+            <p className="mt-2 text-sm leading-relaxed text-slate-400">
+              Three readings, side by side — each with a different input and window.
+            </p>
+            <div className="mt-4 grid gap-3">
+              {story.signals.map((signal) => (
+                <MarketSignalCard key={signal.key} signal={signal} />
+              ))}
+            </div>
+          </aside>
         </div>
       </header>
 
@@ -69,7 +88,7 @@ const Learn = () => {
               <p className="mt-3 flex-1 text-sm leading-relaxed text-slate-400">
                 {page.description}
               </p>
-              <span className="mt-5 border-t border-slate-800 pt-4 text-sm font-medium text-cyan-300 group-hover:text-cyan-200">
+              <span className="radar-link mt-auto border-t border-slate-800 pt-3 text-sm font-medium text-cyan-300 group-hover:text-cyan-200">
                 Read the guide →
               </span>
             </Link>
@@ -77,38 +96,19 @@ const Learn = () => {
         </div>
       </section>
 
-      <section className="grid gap-5 lg:grid-cols-[1.05fr_0.95fr]">
-        <div className="radar-panel p-6 sm:p-8">
-          <div className="radar-kicker radar-kicker--tick">Four-question checklist</div>
-          <h2 className="font-display mt-2 text-2xl font-semibold text-slate-50">
-            Before trusting a sentiment number
-          </h2>
-          <div className="mt-6 grid gap-5 sm:grid-cols-2">
-            {CHECKLIST.map(([question, answer], index) => (
-              <div key={question}>
-                <div className="font-mono text-xs text-cyan-300">0{index + 1}</div>
-                <h3 className="mt-2 text-sm font-semibold text-slate-100">{question}</h3>
-                <p className="mt-1 text-sm leading-relaxed text-slate-400">{answer}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        <div className="radar-panel p-6 sm:p-8">
-          <div className="flex items-center justify-between gap-3">
-            <div>
-              <div className="radar-kicker">Live example</div>
-              <h2 className="font-display mt-2 text-2xl font-semibold text-slate-50">
-                Three readings, side by side
-              </h2>
+      <section className="radar-panel p-6 sm:p-8">
+        <div className="radar-kicker radar-kicker--tick">Four-question checklist</div>
+        <h2 className="font-display mt-2 text-2xl font-semibold text-slate-50">
+          Before trusting a sentiment number
+        </h2>
+        <div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+          {CHECKLIST.map(([question, answer], index) => (
+            <div key={question}>
+              <div className="font-mono text-xs text-cyan-300">0{index + 1}</div>
+              <h3 className="mt-2 text-base font-semibold text-slate-100">{question}</h3>
+              <p className="mt-1 text-sm leading-relaxed text-slate-400">{answer}</p>
             </div>
-            {loading && <span className="text-xs text-slate-500">Loading…</span>}
-          </div>
-          <div className="mt-5 grid gap-3">
-            {story.signals.map((signal) => (
-              <MarketSignalCard key={signal.key} signal={signal} />
-            ))}
-          </div>
+          ))}
         </div>
       </section>
     </div>

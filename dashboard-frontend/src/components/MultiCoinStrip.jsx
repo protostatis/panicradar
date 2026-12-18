@@ -204,7 +204,7 @@ const MultiCoinStrip = () => {
   return (
     <div>
       <div className="mb-2.5 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-0.5">
-        <h3 className="text-xs font-medium text-slate-400">Other tracked markets</h3>
+        <p className="text-xs font-medium text-slate-400">Other tracked markets</p>
         <span className="text-[0.68rem] text-slate-400">
           24h change · sparklines cover 14 UTC calendar days · refreshes every 5 min
           {partialRefresh ? ' · some values kept from the last successful refresh' : ''}

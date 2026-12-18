@@ -137,7 +137,7 @@ const SentimentChart = ({ data, sourcesData }) => {
   }
 
   // Determine line color based on current sentiment
-  const lineColor = insights?.current > 0 ? '#22c55e' : insights?.current < 0 ? '#ef4444' : '#8b5cf6';
+  const lineColor = insights?.current > 0 ? '#22c55e' : insights?.current < 0 ? '#ef4444' : '#06b6d4';
 
   return (
     <div className="bg-slate-800/50 rounded-xl border border-slate-700 p-6">
@@ -153,7 +153,7 @@ const SentimentChart = ({ data, sourcesData }) => {
               <select
                 value={selectedSource}
                 onChange={(e) => setSelectedSource(e.target.value)}
-                className="bg-slate-700 border border-slate-600 rounded-lg px-3 py-1.5 text-sm text-slate-200 focus:outline-none focus:ring-2 focus:ring-purple-500"
+                className="bg-slate-700 border border-slate-600 rounded-lg px-3 py-1.5 text-sm text-slate-200 focus:outline-none focus:ring-2 focus:ring-cyan-400"
               >
                 <option value="aggregate">All Sources (Avg)</option>
                 <optgroup label="Individual Sources">
@@ -168,7 +168,7 @@ const SentimentChart = ({ data, sourcesData }) => {
           </div>
 
           <ResponsiveContainer width="100%" height={280}>
-            <LineChart data={chartData} margin={{ top: 10, right: 10, left: -10, bottom: 0 }}>
+            <LineChart data={chartData} margin={{ top: 10, right: 10, left: -10, bottom: 0 }} aria-label={`Sentiment score history for ${formatSourceName(selectedSource)}`}>
               <CartesianGrid strokeDasharray="3 3" stroke="#334155" vertical={false} />
 
               <XAxis

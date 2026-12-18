@@ -6,7 +6,6 @@ import { buildMarketStory } from '../utils/marketStory';
 import { trackEvent, GA_EVENTS } from '../utils/analytics';
 import MarketStoryHero from '../components/home/MarketStoryHero';
 import TodaysBriefing from '../components/home/TodaysBriefing';
-import GuideGrid from '../components/home/GuideGrid';
 import MethodPrinciples from '../components/home/MethodPrinciples';
 import WhyReadingsDiffer from '../components/WhyReadingsDiffer';
 
@@ -45,7 +44,17 @@ const Landing = () => {
 
       <TodaysBriefing briefing={briefingData} />
 
-      <GuideGrid />
+      <section className="flex flex-col items-start justify-between gap-4 border-y border-slate-800/70 py-6 sm:flex-row sm:items-center">
+        <div>
+          <div className="radar-kicker">New to the numbers?</div>
+          <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-slate-400">
+            Three plain-English guides explain the Panic Score, Fear &amp; Greed, and how to read source evidence.
+          </p>
+        </div>
+        <Link to="/learn" className="radar-button-ghost shrink-0 px-5 py-2.5 text-sm">
+          Read the guides →
+        </Link>
+      </section>
 
       <MethodPrinciples />
 

@@ -527,6 +527,7 @@ const HistoricalExplorer = () => {
             >
               {containerWidth > 0 && (
                 <ComposedChart
+                  aria-label="Historical sentiment, BTC price, and Fear and Greed explorer"
                   data={displayRows}
                   width={containerWidth}
                   height={330}

@@ -76,6 +76,7 @@ const PriceChart = ({ data }) => {
         <AreaChart
           data={chartData}
           margin={{ top: 5, right: 5, left: 5, bottom: 0 }}
+          aria-label="BTC price trend"
         >
           <defs>
             <linearGradient id="priceGradient" x1="0" y1="0" x2="0" y2="1">
