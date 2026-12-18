@@ -155,12 +155,25 @@ def build(source: Path, model: str, date: str):
         inputs = unavailable(
             "Adaptive Core feature snapshots are not included in committed replay artifact"
         )
-    costs = (
-        {"status": "recorded", "cost_bps": meta.get("cost_bps")}
-        if isinstance(meta.get("cost_bps"), (int, float))
-        and not isinstance(meta.get("cost_bps"), bool)
-        else unavailable("cost rule absent from source artifact")
-    )
+    cost_bps = meta.get("cost_bps")
+    if (
+        isinstance(cost_bps, (int, float))
+        and not isinstance(cost_bps, bool)
+        and math.isfinite(cost_bps)
+        and cost_bps >= 0
+    ):
+        costs = {
+            "status": "recorded",
+            "cost_bps": cost_bps,
+            "units": "bps per unit L1 turnover",
+            "scope": (
+                "active weeks only; static warmup has no explicit model cost"
+                if model == "ppo_macro_wf_early"
+                else "see source model protocol"
+            ),
+        }
+    else:
+        costs = unavailable("cost rule absent from source artifact")
     return {
         "schema": SCHEMA,
         "identity": {

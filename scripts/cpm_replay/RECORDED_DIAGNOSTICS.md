@@ -15,13 +15,15 @@ Macro proxy snapshots are not committed; PPO mean-action feature sensitivities w
 ## Frontend integration seam
 
 The branch also includes `dashboard-frontend/src/utils/recordedDiagnostics.js`
-(validated parser/formatters) and
+(validated parser/formatters with strict semantic checks) and
 `dashboard-frontend/src/components/portfolio/RecordedDiagnosticsPanel.jsx` (a
 responsive, accessible panel that renders recorded evidence and explicitly
-labels unavailable fields). They are tested with `npm test` in
-`dashboard-frontend/` but are not yet mounted on `/portfolio`: M1's dashboard
-artifact/page and M3's component should be connected in the integration PR so
-the selected model and decision date are shared explicitly.
+labels unavailable fields). The parser and formatters are covered by `npm test`
+in `dashboard-frontend/`; the component is lint-checked and built into the app
+only when imported, but has not yet been rendering-tested or mounted on
+`/portfolio`. M1's dashboard artifact/page and M3's component should be
+connected in the integration PR so the selected model and decision date are
+shared explicitly.
 
 M1 can call `build(source, model, date)` or consume its output JSON. M2 needs
 to capture versioned input snapshots and cutoffs; a future additive schema can

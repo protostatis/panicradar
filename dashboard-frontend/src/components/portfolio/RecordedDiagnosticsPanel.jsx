@@ -106,7 +106,12 @@ export default function RecordedDiagnosticsPanel({ diagnostics }) {
 
       <div className="grid gap-3 border-t border-slate-800/80 pt-4 text-xs sm:grid-cols-2">
         <p><span className="font-medium text-slate-300">Inputs:</span> {diagnostics.inputs.status === 'unavailable' ? diagnostics.inputs.reason : 'Recorded in source artifact.'}</p>
-        <p><span className="font-medium text-slate-300">Costs:</span> {diagnostics.costs.status === 'unavailable' ? diagnostics.costs.reason : `${diagnostics.costs.cost_bps} bps recorded`}</p>
+        <p>
+          <span className="font-medium text-slate-300">Costs:</span>{' '}
+          {diagnostics.costs.status === 'unavailable'
+            ? diagnostics.costs.reason
+            : `${diagnostics.costs.cost_bps} bps recorded${diagnostics.costs.units ? ` — ${diagnostics.costs.units}` : ''}${diagnostics.costs.scope ? `; ${diagnostics.costs.scope}` : ''}`}
+        </p>
         <p><span className="font-medium text-slate-300">Feature attribution:</span> {diagnostics.feature_attribution.reason || 'Recorded.'}</p>
         <p><span className="font-medium text-slate-300">Policy sensitivity:</span> {diagnostics.policy_sensitivity.reason || 'Recorded.'}</p>
       </div>

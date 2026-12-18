@@ -14,6 +14,10 @@ export const DIAGNOSTIC_MODELS = {
 const isObject = (value) => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 const isFiniteNumber = (value) => typeof value === 'number' && Number.isFinite(value);
 const isDate = (value) => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value);
+const isString = (value) => typeof value === 'string';
+const hasOwn = (object, key) => Object.prototype.hasOwnProperty.call(object, key);
+const isWeight = (value) => isFiniteNumber(value) && value >= 0 && value <= 1;
+const isStringArray = (value) => Array.isArray(value) && value.every(isString);
 
 const validStatus = (section) =>
   isObject(section) &&
@@ -36,13 +40,19 @@ const parseSeedDisagreement = (section) => {
   if (!validStatus(section)) return null;
   if (section.status === 'unavailable') return section;
   if (!isObject(section.per_asset)) return null;
+  if (!Number.isInteger(section.seed_count) || section.seed_count < 1) return null;
+  if (!isStringArray(section.seed_ids) || section.seed_ids.length !== section.seed_count) return null;
+  const missing = section.missing_seed_ids ?? [];
+  if (!isStringArray(missing)) return null;
   const perAsset = {};
   for (const asset of DIAGNOSTIC_ASSETS) {
     const entry = section.per_asset[asset];
     if (!isObject(entry)) return null;
     for (const key of ['min', 'max', 'range', 'mean']) {
-      if (!isFiniteNumber(entry[key])) return null;
+      if (!isWeight(entry[key])) return null;
     }
+    if (entry.min > entry.max || entry.range < -1e-9 || Math.abs(entry.range - (entry.max - entry.min)) > 1e-6) return null;
+    if (entry.mean < entry.min - 1e-6 || entry.mean > entry.max + 1e-6) return null;
     perAsset[asset] = {
       min: entry.min,
       max: entry.max,
@@ -50,26 +60,41 @@ const parseSeedDisagreement = (section) => {
       mean: entry.mean,
     };
   }
-  if (!Array.isArray(section.seed_ids) || !isFiniteNumber(section.seed_count)) return null;
-  return { ...section, per_asset: perAsset };
+  return { ...section, missing_seed_ids: missing, per_asset: perAsset };
 };
 
 export const parseRecordedDiagnostics = (raw) => {
   if (!isObject(raw) || raw.schema !== DIAGNOSTICS_SCHEMA) return null;
   if (!isObject(raw.identity) || !isDate(raw.identity.decision_date)) return null;
   const { model, label } = raw.identity;
-  if (!(model in DIAGNOSTIC_MODELS) || typeof label !== 'string') return null;
-  if (!isObject(raw.provenance) || typeof raw.provenance.source !== 'string') return null;
-  if (typeof raw.provenance.sha256 !== 'string' || raw.provenance.sha256.length < 16) return null;
+  if (!hasOwn(DIAGNOSTIC_MODELS, model) || !isString(label)) return null;
+  if (!isString(raw.identity.cutoff) || !isString(raw.identity.framing)) return null;
+  if (!isObject(raw.provenance) || !isString(raw.provenance.source)) return null;
+  if (!isString(raw.provenance.sha256) || !/^[0-9a-f]{64}$/i.test(raw.provenance.sha256)) return null;
+  if (!isString(raw.research_status) || !isString(raw.decision_status)) return null;
 
-  const allocation = parseAssetValues(raw.allocation, (value) => isFiniteNumber(value));
+  const allocation = parseAssetValues(raw.allocation, isWeight);
   if (!allocation) return null;
-  const delta = parseAssetValues(raw.delta_from_prior_frame, isFiniteNumber);
+  if (
+    allocation.status !== 'unavailable' &&
+    Math.abs(DIAGNOSTIC_ASSETS.reduce((sum, asset) => sum + allocation.assets[asset], 0) - 1) > 0.01
+  ) {
+    return null;
+  }
+  const delta = parseAssetValues(
+    raw.delta_from_prior_frame,
+    (value) => isFiniteNumber(value) && Math.abs(value) <= 1,
+  );
   if (!delta) return null;
   const seedDisagreement = parseSeedDisagreement(raw.seed_disagreement);
   if (!seedDisagreement) return null;
   for (const key of ['inputs', 'costs', 'policy_sensitivity', 'feature_attribution']) {
     if (!validStatus(raw[key])) return null;
+  }
+  if (raw.costs.status !== 'unavailable') {
+    if (!isFiniteNumber(raw.costs.cost_bps) || raw.costs.cost_bps < 0) return null;
+    if (raw.costs.units !== undefined && !isString(raw.costs.units)) return null;
+    if (raw.costs.scope !== undefined && !isString(raw.costs.scope)) return null;
   }
   return {
     ...raw,

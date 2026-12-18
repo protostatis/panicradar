@@ -83,3 +83,47 @@ test('diagnostic formatting keeps unavailable values explicit', () => {
   assert.equal(diagnosticStatusLabel(unavailable()), 'Unavailable');
   assert.equal(diagnosticStatusLabel(recorded({})), 'Recorded');
 });
+
+test('diagnostics parser rejects render-unsafe fields and invalid seed/cost semantics', () => {
+  const base = parseRecordedDiagnostics(fixture);
+  assert.ok(base);
+  assert.equal(
+    parseRecordedDiagnostics({ ...fixture, decision_status: { bad: true } }),
+    null,
+  );
+  assert.equal(
+    parseRecordedDiagnostics({ ...fixture, identity: { ...fixture.identity, model: 'toString' } }),
+    null,
+  );
+  assert.equal(
+    parseRecordedDiagnostics({
+      ...fixture,
+      seed_disagreement: { ...fixture.seed_disagreement, missing_seed_ids: 'seed-1' },
+    }),
+    null,
+  );
+  assert.equal(
+    parseRecordedDiagnostics({
+      ...fixture,
+      allocation: recorded({ BTC: 0.8, ETH: 0.8, USD: 0.0 }),
+    }),
+    null,
+  );
+  assert.equal(
+    parseRecordedDiagnostics({
+      ...fixture,
+      seed_disagreement: {
+        ...fixture.seed_disagreement,
+        per_asset: { ...fixture.seed_disagreement.per_asset, BTC: { min: 0.4, max: 0.2, range: -0.2, mean: 0.3 } },
+      },
+    }),
+    null,
+  );
+  assert.equal(
+    parseRecordedDiagnostics({
+      ...fixture,
+      costs: { status: 'recorded', cost_bps: Number.NaN },
+    }),
+    null,
+  );
+});
