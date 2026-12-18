@@ -1,5 +1,8 @@
 # Crypto Sentiment Crawler - Development Roadmap
 
+For the dashboard's model allocations, weekly inference, and paper performance,
+see the [PanicRadar Model Portfolio roadmap](docs/PORTFOLIO_ROADMAP.md).
+
 ## Project Goal
 Build an intelligent web crawler that uses Bayesian inference and causal discovery to maximize the informativeness of crawled crypto sentiment data for price prediction.
 
