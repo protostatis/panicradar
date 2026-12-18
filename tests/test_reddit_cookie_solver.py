@@ -145,8 +145,13 @@ def test_solver_cleanup_failure_does_not_mask_solve_error(monkeypatch) -> None:
         solver.solve("https://old.reddit.com/r/Bitcoin/new/")
 
 
-def test_unchained_env_adds_usr_sbin(monkeypatch) -> None:
+def test_unchained_env_adds_usr_sbin_and_strips_tokens(monkeypatch) -> None:
     from scripts.reddit_cookie_solver import unchained_env
 
     monkeypatch.setenv("PATH", "/usr/bin:/bin")
-    assert unchained_env()["PATH"].endswith("/usr/sbin")
+    monkeypatch.setenv("REDDIT_COOKIE_SOLVER_TOKEN", "secret-solver-token")
+    monkeypatch.setenv("UNBROWSER_COOKIE_SERVICE_TOKEN", "secret-service-token")
+    env = unchained_env()
+    assert env["PATH"].endswith("/usr/sbin")
+    assert "REDDIT_COOKIE_SOLVER_TOKEN" not in env
+    assert "UNBROWSER_COOKIE_SERVICE_TOKEN" not in env

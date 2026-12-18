@@ -32,7 +32,7 @@
 # (best-effort).  The script exits nonzero on failure so a cron/launchd wrapper
 # can alert further.  Run it periodically, e.g. every 5-10 minutes:
 #
-#   */10 * * * * /Users/zhiminzou/Projects/crypto_sentiment_crawler-release/scripts/check_cookie_tunnel.sh >> /Users/zhiminzou/Projects/crypto_sentiment_crawler-release/logs/cookie_tunnel_health.log 2>&1
+#   */10 * * * * /path/to/crypto_sentiment_crawler/scripts/check_cookie_tunnel.sh >> /path/to/crypto_sentiment_crawler/logs/cookie_tunnel_health.log 2>&1
 #
 # Environment:
 #   SSH_HOST            - ssh host alias (default: panicradar)

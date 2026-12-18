@@ -8,9 +8,9 @@ Type=simple
 WorkingDirectory=__REPO_PATH__
 Environment=HOME=__HOME__
 Environment=PATH=__HOME__/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
-Environment=REDDIT_SOLVER_PROFILE=reddit-crawler
-Environment=REDDIT_SOLVER_COOKIE_NAME=reddit_session
 EnvironmentFile=__HOME__/.config/panicradar/reddit-solver.env
+UMask=0077
+LimitCORE=0
 ExecStart=/usr/bin/env python3 __REPO_PATH__/scripts/reddit_cookie_solver.py --port 18766 --profile reddit-crawler --cookie-name reddit_session
 Restart=always
 RestartSec=5

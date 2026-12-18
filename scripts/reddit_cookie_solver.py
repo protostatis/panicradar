@@ -36,6 +36,10 @@ def unchained_env() -> dict[str, str]:
     if "/usr/sbin" not in parts:
         parts.append("/usr/sbin")
     env["PATH"] = os.pathsep.join(parts)
+    # Do not expose service credentials to the browser automation tool or the
+    # Chrome processes it launches.
+    env.pop("REDDIT_COOKIE_SOLVER_TOKEN", None)
+    env.pop("UNBROWSER_COOKIE_SERVICE_TOKEN", None)
     return env
 
 

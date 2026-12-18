@@ -78,6 +78,9 @@ PY
 systemctl --user daemon-reload
 systemctl --user enable --now panicradar-reddit-solver.service
 systemctl --user enable --now panicradar-reddit-tunnel.service
+# Required for user services to start at boot and survive logout (may prompt
+# for administrator/polkit authorization):
+loginctl enable-linger "$USER"
 loginctl show-user "$USER" | grep Linger=yes
 ```
 
@@ -111,6 +114,15 @@ read from macOS Keychain service `panicradar-reddit-solver-token`, account
 `reddit-crawler`. `scripts/check_cookie_tunnel.sh` is a manual diagnostic on
 Mac (it does not launch Chrome on a timer). When moving to Ubuntu, boot out and
 remove the Mac solver/tunnel/health launchd agents first.
+
+Monitoring layers are intentionally distinct: `systemd --user` supervises
+process restart, the unauthenticated tunnel/socket path is checked by the EC2
+watchdog/canary, and production impact is covered by Reddit-sentiment freshness
+transitions in `/api/ops/health` plus SES alerts (degraded after 1h without new
+Reddit scores, critical after 6h). There is no scheduled token-authenticated
+`/verify` or `/solve` probe on the Ubuntu runner; a token mismatch or expired
+session is detected by real crawl failures/freshness rather than synthetic
+Chrome launches.
 
 The runtime socket lives in the dedicated EC2 directory
 `/opt/crypto-sentiment/run/reddit-solver/`, and the crawler container mounts
