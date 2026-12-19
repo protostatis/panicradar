@@ -1,11 +1,13 @@
 # PanicRadar Model Portfolio roadmap
 
-**Status (2026-12-19):** M1 is shipped and the engineering for M2–M4 is
-implemented, including the server cron wrapper and weekly dashboard endpoint/UI
-(PR #159; merge and release pending). **Operational activation remains disabled**
-and **research validation is not complete**. The goal is a weekly paper portfolio
-where readers can see what a model allocated, what changed, what evidence is
-available, and how prior decisions performed. No wallet connection or order
+**Status (2026-12-19):** M1 is shipped, M2–M4 engineering is implemented and
+deployed in v1.53.0, and the product owner has explicitly promoted Macro Allocator
+as an **experimental paper strategy under a documented override**
+([PORTFOLIO_PROMOTION_OVERRIDE.md](PORTFOLIO_PROMOTION_OVERRIDE.md)). **Operational
+activation remains disabled** and **research validation is not complete**: the
+pre-registered gate report remains `do_not_promote`. The goal is a weekly paper
+portfolio where readers can see what a model allocated, what changed, what evidence
+is available, and how prior decisions performed. No wallet connection or order
 execution.
 
 We track three separate definitions of done:
@@ -16,7 +18,8 @@ We track three separate definitions of done:
   operator acknowledgements, alerting, backup/restore drill, and production
   migration are in place and a real schedule has run successfully.
 - **Research validated:** the pre-registered research protocol gates pass. They
-  currently do not.
+  currently do not; the owner override is a product/positioning decision, not a
+  research-gate pass.
 
 ## Starting point
 
@@ -33,6 +36,7 @@ panic-rule dashboard at `/portfolio` and a separate research replay at
 - M4 immutable forward ledger: **engineering complete, operationally inactive** — PR #139 ledger foundation, PR #144 publication bridge, PR #147/#148 read-only API/UI, PR #150/#152 outcome evaluator/price provider, PR #156 CLIs/admin backup; PR #159 enforces strictly future publication windows and cron preflights. No forward records are currently published.
 - Closure tooling: `evaluate_research_gates.py` produces a provisional gate report with missing-evidence gates explicitly marked; `verify_portfolio_activation.py` performs a read-only activation preflight and phase-scoped cron checks; `build_m2_snapshot_diagnostics.py` turns a recorded M2 snapshot into panel-compatible diagnostics with recorded cutoff/audit input metadata.
 - Server weekly cron and dashboard integration: `deploy/portfolio-weekly.sh` is installed by `deploy/release.sh` with weekly inference, outcome evaluation, and forward-ledger backup cron entries. It requires explicit operator acknowledgements, runs the phase preflight before each job, and is disabled by default in `/opt/crypto-sentiment/portfolio.env`. The API mounts `/opt/crypto-sentiment/portfolio` read-only, reads the forward ledger at `PANICRADAR_FORWARD_LEDGER_PATH`, and reads the M2 store at `PANICRADAR_M2_STORE_PATH` for weekly diagnostics. See `docs/PORTFOLIO_CRON.md`. No live provider, checkpoint, or forward record is activated.
+- Macro Allocator promotion override: owner decision recorded in [PORTFOLIO_PROMOTION_OVERRIDE.md](PORTFOLIO_PROMOTION_OVERRIDE.md); `/portfolio` labels Macro Allocator as **Owner-promoted experimental paper · gates not passed**, while the gate report remains `do_not_promote` and operational activation remains disabled.
 
 ## M1 — Drive the dashboard from replay artifacts · Complete
 
@@ -129,7 +133,9 @@ explicitly unavailable/empty until real publication.
   Core averages seed weights and equity separately. Use its recorded equity; do not
   reconstruct it from mean weights. Adaptive Core and replay benchmarks omit explicit costs.
 - **Research status:** label simulations and forward paper results separately, not as
-  live trading or investment advice. Keep previews `noindex` and out of the sitemap.
+  live trading or investment advice. The 2026-12-19 owner override changes only
+  Macro Allocator's experimental-paper positioning; it does not alter gate output
+  or operational activation. Keep previews `noindex` and out of the sitemap.
   The [research protocol](../scripts/cpm_replay/RESEARCH_PROTOCOL.md) and
   [findings review](../scripts/cpm_replay/PPO_FINDINGS_REVIEW.md) document outstanding
   validation checks and reconstructed macro history. Automation does not establish
@@ -162,9 +168,13 @@ enabled and no forward record was created.
 
 `evaluate_research_gates.py` currently reports `do_not_promote`: G1 materiality
 and G4 robustness fail; G2 cost stress, G3 risk-matched, G5 multiple testing, and
-G6 incrementality require additional evidence. Completion of the pre-registered
-research gates remains a separate blocker from engineering activation; automation
-must not imply model validity.
+G6 incrementality require additional evidence. The product owner has recorded an
+explicit experimental-paper promotion override for Macro Allocator based on
+drawdown and signal-coverage rationale ([PORTFOLIO_PROMOTION_OVERRIDE.md](PORTFOLIO_PROMOTION_OVERRIDE.md)).
+The gate result is unchanged; the override does not validate the model or activate
+cron/publication. Completion of the pre-registered research gates remains a
+separate blocker from engineering activation; automation must not imply model
+validity.
 
 ## Server weekly cron and dashboard integration
 

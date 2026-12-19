@@ -598,6 +598,14 @@ const ProvenanceSection = ({ catalog, model, benchmark }) => {
             <span className="font-medium text-slate-200">Research status:</span> {model.gates}
           </p>
         )}
+        {model.promotion && (
+          <p>
+            <span className="font-medium text-slate-200">Promotion override:</span>{' '}
+            {model.promotion.decision} ({model.promotion.approved_at}); gate decision remains{' '}
+            {model.promotion.gate_decision}. Scope: {model.promotion.scope} Rationale:{' '}
+            {model.promotion.rationale} Operational activation: {model.promotion.operational_activation}.
+          </p>
+        )}
         <p>
           <span className="font-medium text-slate-200">Comparison:</span>{' '}
           {benchmark?.label || 'Fixed Mix 60/30/10'} is a weekly-rebalanced constant-weight
@@ -788,7 +796,7 @@ export default function ModelPortfolio() {
                             : 'text-slate-400 hover:text-slate-200'
                         } disabled:cursor-not-allowed disabled:opacity-40`}
                       >
-                        {id === 'macro_allocator' ? 'Macro Allocator · experimental' : 'Adaptive Core'}
+                        {id === 'macro_allocator' ? 'Macro Allocator · experimental paper' : 'Adaptive Core'}
                       </button>
                     );
                   })}
