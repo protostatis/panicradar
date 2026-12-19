@@ -122,7 +122,18 @@ export const seoRoutes = [
     ogTitle: 'Crypto sentiment research log | PanicRadar',
     changefreq: 'weekly',
     priority: '0.8',
-    lastmod: '2026-12-18',
+    lastmod: '2026-12-19',
+  },
+  {
+    path: '/blog/adaptive-core-research',
+    title: 'Inside Adaptive Core: Cash Cushion, Drawdowns & Peaks | PanicRadar',
+    description:
+      'How PanicRadar’s Adaptive Core weekly GA-LSTM allocator uses a cash cushion to reduce crypto drawdowns while still participating in historical market peaks.',
+    ogTitle: 'Inside Adaptive Core: cash cushion, drawdowns, and peaks',
+    type: 'article',
+    changefreq: 'monthly',
+    priority: '0.8',
+    lastmod: '2026-12-19',
   },
   {
     path: '/blog/introducing-model-portfolio',

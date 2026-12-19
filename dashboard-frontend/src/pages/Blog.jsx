@@ -4,6 +4,14 @@ import { trackEvent, GA_EVENTS } from '../utils/analytics';
 
 const blogPosts = [
   {
+    slug: 'adaptive-core-research',
+    title: 'Inside Adaptive Core: A Cash Cushion for Drawdowns and Peaks',
+    date: '2026-12-19',
+    excerpt: 'Adaptive Core is not a market-timing oracle. It is a weekly GA-LSTM allocator with a structural cash sleeve — here is how it trades some upside for smaller drawdowns while still participating in crypto’s strongest years.',
+    category: 'Research',
+    readingTime: '8 min',
+  },
+  {
     slug: 'introducing-model-portfolio',
     title: 'Introducing PanicRadar’s Model Portfolio',
     date: '2026-12-18',
