@@ -65,9 +65,11 @@ states on desktop and mobile. No scheduled inference is required for this milest
   pass. On failure, alert the operator and mark the last valid snapshot stale with
   its original date, or show unavailable if none exists.
 - Cron wrapper enforces the operator acknowledgement config and runs a read-only
-  phase preflight before inference/publication/outcome/backup commands. The latest
-  recorded snapshot and stale state are exposed separately on `/portfolio` through
-  the read-only weekly diagnostics API without mutating the historical replay JSON.
+  phase preflight before inference/publication/outcome/backup commands. A weekly
+  preflight failure appends a failed attempt event without replacing the last valid
+  snapshot, so the dashboard marks it stale. The latest recorded snapshot and stale
+  state are exposed separately on `/portfolio` through the read-only weekly
+  diagnostics API without mutating the historical replay JSON.
 
 **Done when:** rerunning the same model and cutoff cannot duplicate a decision;
 late, missing, or invalid inputs cannot replace a valid snapshot. Demonstrate a
@@ -99,9 +101,12 @@ future approved model run.
   Append outcomes after the window closes; record corrections without overwriting history.
 - Start a separate forward series at the first eligible publication. Never backfill
   it from the replay or splice simulated results into the forward track record.
-- Publication CLI defaults to a future weekly UTC window (next Monday 00:00 UTC at
-  least 24h after publication, +7 days) and enforces `published_at < window_start`;
-  cron preflight requires an initialized verified ledger before publication.
+- Publication CLI derives a deterministic future weekly UTC window from the M2
+  cutoff (`[cutoff+7d, cutoff+14d)`) with a 24h publication deadline; late
+  recovery is refused as missed-window rather than colliding with the next cutoff,
+  the ledger enforces `published_at < window_start` and rejects overlapping windows,
+  and cron forbids timing overrides. Cron preflight requires an initialized verified
+  ledger before publication.
 
 **Done when:** the ledger reproduces reported returns, an open week has no realized
 result, and a retry or later model revision cannot rewrite a published decision.
@@ -135,14 +140,14 @@ explicitly unavailable/empty until real publication.
 ### Engineering complete in repository
 
 All code-automatable pieces are present: checkpoint-backed inference adapter,
-explicit private run, M2-to-M4 publication, strict future-weekly timing, outcome
-evaluator, local ledger administration/backup CLIs, provisional research-gate
-evaluator, activation preflight with phase-scoped cron checks, M2-snapshot
-diagnostics, server cron wrapper with enforced acknowledgements/preflights,
-read-only forward ledger API/UI, and read-only weekly diagnostics API/UI. The
-historical replay JSON artifacts remain deliberately immutable; weekly M2 and
-forward updates are served from read-only SQLite stores, never mixed into the
-historical replay artifact.
+explicit private run, M2-to-M4 publication with cutoff-derived non-overlapping
+weekly windows, outcome evaluator, local ledger administration/backup CLIs,
+provisional research-gate evaluator, activation preflight with phase-scoped cron
+checks, failure-attempt recording/stale propagation, M2-snapshot diagnostics,
+server cron wrapper with enforced acknowledgements/preflights, read-only forward
+ledger API/UI, and read-only weekly diagnostics API/UI. The historical replay JSON
+artifacts remain deliberately immutable; weekly M2 and forward updates are served
+from read-only SQLite stores, never mixed into the historical replay artifact.
 
 ### Operationally blocked (not enabled)
 

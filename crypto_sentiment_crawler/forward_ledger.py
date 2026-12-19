@@ -155,6 +155,13 @@ class ForwardLedger:
                     )
                 self.db.execute("ROLLBACK")
                 return False
+            overlap = self.db.execute(
+                "SELECT decision_id FROM published_decisions "
+                "WHERE window_start < ? AND window_end > ? LIMIT 1",
+                (data["window_end"], data["window_start"]),
+            ).fetchone()
+            if overlap:
+                raise LedgerError("return window overlaps an existing published decision")
             self.db.execute(
                 """INSERT INTO published_decisions
                 (decision_id,published_at,model_version,run_id,weights_json,benchmark_json,cost_bps,

@@ -44,6 +44,8 @@ const available = {
   source: 'weekly_inference',
   research_status: 'paper_only',
   disclaimer: 'Weekly private paper inference only.',
+  run_id: 'run-weekly',
+  model_version: 'approved-v1',
   diagnostics,
 };
 
@@ -61,6 +63,7 @@ test('weekly diagnostics reject malformed or unsupported evidence', () => {
   assert.equal(parseWeeklyDiagnostics(null), null);
   assert.equal(parseWeeklyDiagnostics({ ...available, source: 'forward_paper' }), null);
   assert.equal(parseWeeklyDiagnostics({ ...available, diagnostics: null }), null);
+  assert.equal(parseWeeklyDiagnostics({ ...available, run_id: '' }), null);
   assert.equal(parseWeeklyDiagnostics({ ...available, status: 'stale' }), null);
   assert.equal(parseWeeklyDiagnostics({ ...unavailable, diagnostics }), null);
   assert.equal(

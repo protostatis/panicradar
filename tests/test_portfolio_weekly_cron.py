@@ -67,9 +67,6 @@ def _config(tmp_path, root, *, enabled=1, publish=0, acks=1):
         f"PORTFOLIO_BACKUP_DIR={root / 'backups'}",
         "PORTFOLIO_BENCHMARK_JSON='{\"BTC\":0.6,\"ETH\":0.3,\"USD\":0.1}'",
         "PORTFOLIO_PREVIOUS_WEIGHTS_JSON='{\"BTC\":0,\"ETH\":0,\"USD\":1}'",
-        "PORTFOLIO_PUBLISHED_AT=2026-12-21T00:05:00Z",
-        "PORTFOLIO_WINDOW_START=2026-12-21T00:06:00Z",
-        "PORTFOLIO_WINDOW_END=2026-12-28T00:06:00Z",
     ]
     config.write_text("\n".join(lines) + "\n")
     return config
@@ -118,6 +115,8 @@ def test_weekly_inference_and_optional_publish_args(tmp_path):
     assert "--apply" in calls
     assert "--ledger /app/portfolio/forward.sqlite" in calls
     assert "--previous-weights" in calls
+    assert "--published-at" not in calls and "--window-start" not in calls
+    assert "PANICRADAR_CRON_PUBLISH=1" in calls
     assert "--benchmark {\"BTC\":0.6,\"ETH\":0.3,\"USD\":0.1}" in calls
 
 
@@ -159,6 +158,8 @@ def test_preflight_failure_blocks_inference(tmp_path):
     assert result.returncode != 0
     calls = log.read_text()
     assert "verify_portfolio_activation.py --phase weekly" in calls
+    assert "record_weekly_failure.py" in calls
+    assert "--message weekly activation preflight failed" in calls
     assert "run_weekly_inference.py" not in calls
 
 
@@ -375,7 +376,8 @@ def test_publication_cli_automatic_window_is_future_monday(tmp_path):
     from scripts.cpm_replay.weekly_inference import SnapshotStore
 
     published, start, end = resolve_publication_window(
-        now=datetime(2026, 12, 21, 0, 15, tzinfo=timezone.utc)
+        cutoff="2026-12-21T00:00:00+00:00",
+        now=datetime(2026, 12, 21, 0, 15, tzinfo=timezone.utc),
     )
     pub_dt = datetime.fromisoformat(published)
     start_dt = datetime.fromisoformat(start)
@@ -383,21 +385,34 @@ def test_publication_cli_automatic_window_is_future_monday(tmp_path):
     assert start_dt.weekday() == 0 and start_dt.hour == 0
     assert (start_dt - pub_dt).total_seconds() >= 24 * 3600
     assert end_dt - start_dt == timedelta(days=7)
+    assert start == "2026-12-28T00:00:00+00:00"
+    assert end == "2027-01-04T00:00:00+00:00"
+    import pytest
+    with pytest.raises(ValueError, match="deadline passed"):
+        resolve_publication_window(
+            cutoff="2026-12-21T00:00:00+00:00",
+            now=datetime(2026, 12, 27, 12, 0, tzinfo=timezone.utc),
+        )
+    with pytest.raises(ValueError, match="Monday"):
+        resolve_publication_window(
+            cutoff="2026-12-22T00:00:00+00:00",
+            now=datetime(2026, 12, 22, 0, 15, tzinfo=timezone.utc),
+        )
 
     store_path = tmp_path / "m2.sqlite"
     ledger_path = tmp_path / "forward.sqlite"
     SnapshotStore(store_path).publish({
         "run_id": "run-auto",
-        "decision_date": "2026-12-14",
-        "cutoff": "2026-12-14T00:00:00+00:00",
+        "decision_date": "2026-12-21",
+        "cutoff": "2026-12-21T00:00:00+00:00",
         "assets": ["BTC", "ETH", "USD"],
         "weights": {"BTC": 0.5, "ETH": 0.3, "USD": 0.2},
         "model": "ppo_macro_wf_early",
         "variant": "early_yearly_walkforward_macro",
         "model_version": "v1",
         "input_fingerprint": "sha256:input",
-        "input_available_at": "2026-12-14T00:00:00+00:00",
-        "input_captured_at": "2026-12-14T00:00:00+00:00",
+        "input_available_at": "2026-12-21T00:00:00+00:00",
+        "input_captured_at": "2026-12-21T00:00:00+00:00",
         "input_audit_status": "pit-audited",
         "costs": {"cost_bps": 10, "cost_rule": "10bps-per-unit-L1"},
         "status": "valid",
@@ -418,3 +433,52 @@ def test_publication_cli_automatic_window_is_future_monday(tmp_path):
         assert decision["published_at"] < decision["window_start"]
     finally:
         ledger.close()
+
+
+def test_cron_publication_rejects_timing_overrides(tmp_path):
+    import json
+    import sys
+
+    from scripts.cpm_replay.weekly_inference import SnapshotStore
+
+    store_path = tmp_path / "m2.sqlite"
+    ledger_path = tmp_path / "forward.sqlite"
+    SnapshotStore(store_path).publish({
+        "run_id": "run-override",
+        "decision_date": "2026-12-21",
+        "cutoff": "2026-12-21T00:00:00+00:00",
+        "assets": ["BTC", "ETH", "USD"],
+        "weights": {"BTC": 0.5, "ETH": 0.3, "USD": 0.2},
+        "model": "ppo_macro_wf_early",
+        "variant": "early_yearly_walkforward_macro",
+        "model_version": "v1",
+        "input_fingerprint": "sha256:input",
+        "input_available_at": "2026-12-21T00:00:00+00:00",
+        "input_captured_at": "2026-12-21T00:00:00+00:00",
+        "costs": {"cost_bps": 10, "cost_rule": "10bps-per-unit-L1"},
+        "status": "valid",
+    })
+    env = os.environ.copy()
+    env["PANICRADAR_CRON_PUBLISH"] = "1"
+    result = subprocess.run([
+        sys.executable, str(ROOT / "scripts/cpm_replay/publish_forward_snapshot.py"),
+        "--store", str(store_path), "--ledger", str(ledger_path),
+        "--benchmark", json.dumps({"BTC": 0.6, "ETH": 0.3, "USD": 0.1}),
+        "--previous-weights", json.dumps({"BTC": 0, "ETH": 0, "USD": 1}),
+        "--published-at", "2026-12-21T00:15:00Z", "--apply",
+    ], capture_output=True, text=True, cwd=ROOT, env=env)
+    assert result.returncode != 0
+    assert "timing overrides" in result.stdout
+    assert not ledger_path.exists()
+
+
+def test_cron_config_rejects_timing_overrides(tmp_path):
+    fakebin, log = _fakebin(tmp_path)
+    root = _paths(tmp_path)
+    config = _config(tmp_path, root, publish=1)
+    config.write_text(config.read_text() + "PORTFOLIO_WINDOW_START=2026-12-21T00:06:00Z\n")
+    result = _run(tmp_path, config, "weekly", fakebin, log)
+    assert result.returncode != 0
+    assert "not allowed in cron config" in result.stderr
+    assert "run_weekly_inference.py" not in log.read_text()
+    assert "publish_forward_snapshot.py" not in log.read_text()

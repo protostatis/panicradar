@@ -164,7 +164,13 @@ def test_concurrent_same_publish(tmp_path):
 
 def test_list_decisions_and_rejects_bad_prices_and_dates():
     db, args = fixture()
-    z = {**args, "decision_id": "decision-2", "run_id": "run-2"}
+    z = {
+        **args,
+        "decision_id": "decision-2",
+        "run_id": "run-2",
+        "window_start": "2027-01-01T00:00:00Z",
+        "window_end": "2027-01-08T00:00:00Z",
+    }
     db.publish(**args)
     db.publish(**z)
     assert [row["decision_id"] for row in db.list_decisions()] == ["decision-1", "decision-2"]
@@ -215,7 +221,13 @@ def test_identical_outcome_retry_is_idempotent_and_event_id_conflicts_are_reject
         prices_end=prices_end,
     ) is False
 
-    second = {**args, "decision_id": "decision-2", "run_id": "run-2"}
+    second = {
+        **args,
+        "decision_id": "decision-2",
+        "run_id": "run-2",
+        "window_start": "2027-01-01T00:00:00Z",
+        "window_end": "2027-01-08T00:00:00Z",
+    }
     db.publish(**second)
     with pytest.raises(LedgerError):
         db.append_outcome(
@@ -284,3 +296,26 @@ def test_concurrent_competing_initial_outcomes_only_one_wins(tmp_path):
     assert sum(results) == 1
     check = ForwardLedger(path)
     assert len(check.get("decision-1")["outcomes"]) == 1
+
+
+def test_rejects_overlapping_windows_across_decisions():
+    db, args = fixture()
+    db.publish(**args)
+    overlap = {
+        **args,
+        "decision_id": "decision-overlap",
+        "run_id": "run-overlap",
+        "window_start": "2026-12-31T00:00:00Z",
+        "window_end": "2027-01-02T00:00:00Z",
+    }
+    with pytest.raises(LedgerError, match="overlaps"):
+        db.publish(**overlap)
+    adjacent = {
+        **args,
+        "decision_id": "decision-adjacent",
+        "run_id": "run-adjacent",
+        "published_at": "2026-12-26T00:00:00Z",
+        "window_start": "2027-01-01T00:00:00Z",
+        "window_end": "2027-01-08T00:00:00Z",
+    }
+    assert db.publish(**adjacent)

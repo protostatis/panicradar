@@ -72,6 +72,7 @@ run_worker() {
     --name "crypto-portfolio-$MODE-$$" \
     -v "$DATA_ROOT:/app/portfolio" \
     -e PANICRADAR_PRIVATE_RUN=1 \
+    -e PANICRADAR_CRON_PUBLISH=1 \
     "$WORKER_IMAGE" "$@"
 }
 
@@ -85,6 +86,14 @@ run_preflight() {
     "$@"
 }
 
+record_failed_weekly_attempt() {
+  local container_store="$1" message="$2"
+  if ! run_worker uv run python scripts/cpm_replay/record_weekly_failure.py \
+    --store "$container_store" --message "$message"; then
+    log "WARNING: could not record failed weekly attempt"
+  fi
+}
+
 run_weekly() {
   local input_file manifest store container_input container_manifest container_store
   input_file="$(require PORTFOLIO_INPUT_FILE)"
@@ -93,10 +102,19 @@ run_weekly() {
   container_input="$(container_path "$input_file" PORTFOLIO_INPUT_FILE)"
   container_manifest="$(container_path "$manifest" PORTFOLIO_CHECKPOINT_MANIFEST)"
   container_store="$(container_path "$store" PORTFOLIO_M2_STORE)"
-  run_preflight weekly \
+  if [ "${PORTFOLIO_PUBLISH_ENABLED:-0}" = "1" ]; then
+    for name in PORTFOLIO_PUBLISHED_AT PORTFOLIO_WINDOW_START PORTFOLIO_WINDOW_END; do
+      [ -z "${!name:-}" ] || \
+        fail "$name is not allowed in cron config; publication uses automatic cutoff-based timing"
+    done
+  fi
+  if ! run_preflight weekly \
     --input-file "$container_input" \
     --checkpoint-manifest "$container_manifest" \
-    --m2-store "$container_store"
+    --m2-store "$container_store"; then
+    record_failed_weekly_attempt "$container_store" "weekly activation preflight failed"
+    fail "weekly activation preflight failed"
+  fi
   log "running private weekly inference"
   run_worker uv run python scripts/cpm_replay/run_weekly_inference.py \
     --input-file "$container_input" \
@@ -112,9 +130,6 @@ run_weekly() {
       --ledger "$container_ledger"
       --benchmark "$benchmark"
     )
-    [ -n "${PORTFOLIO_PUBLISHED_AT:-}" ] && args+=(--published-at "$PORTFOLIO_PUBLISHED_AT")
-    [ -n "${PORTFOLIO_WINDOW_START:-}" ] && args+=(--window-start "$PORTFOLIO_WINDOW_START")
-    [ -n "${PORTFOLIO_WINDOW_END:-}" ] && args+=(--window-end "$PORTFOLIO_WINDOW_END")
     [ -n "${PORTFOLIO_PREVIOUS_WEIGHTS_JSON:-}" ] && \
       args+=(--previous-weights "$PORTFOLIO_PREVIOUS_WEIGHTS_JSON")
     [ -n "${PORTFOLIO_DECISION_ID:-}" ] && args+=(--decision-id "$PORTFOLIO_DECISION_ID")

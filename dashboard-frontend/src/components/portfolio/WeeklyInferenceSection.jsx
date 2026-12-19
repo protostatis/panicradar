@@ -54,6 +54,9 @@ export default function WeeklyInferenceSection() {
                 date and recorded values remain visible.
               </p>
             )}
+            <p className="mb-3 text-xs text-slate-400">
+              Run <code>{data.run_id}</code> · model version <code>{data.model_version}</code>
+            </p>
             <RecordedDiagnosticsPanel
               diagnostics={data.diagnostics}
               evidenceLabel="Weekly inference evidence"

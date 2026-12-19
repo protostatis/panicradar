@@ -4,14 +4,23 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sqlite3
 from datetime import datetime, time, timedelta, timezone
 from pathlib import Path
 
-from crypto_sentiment_crawler.forward_ledger import ForwardLedger
-from crypto_sentiment_crawler.portfolio_publication import publish_validated_snapshot
+try:
+    from crypto_sentiment_crawler.forward_ledger import ForwardLedger
+    from crypto_sentiment_crawler.portfolio_publication import publish_validated_snapshot
+except ImportError:
+    import sys
+
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+    from crypto_sentiment_crawler.forward_ledger import ForwardLedger
+    from crypto_sentiment_crawler.portfolio_publication import publish_validated_snapshot
 
 MIN_WINDOW_LEAD_HOURS = 24
+CRON_PUBLISH_ENV = "PANICRADAR_CRON_PUBLISH"
 
 
 def _parse_utc_arg(value: str, label: str) -> datetime:
@@ -24,40 +33,48 @@ def _parse_utc_arg(value: str, label: str) -> datetime:
     return parsed.astimezone(timezone.utc)
 
 
-def _next_weekly_window(published: datetime) -> tuple[datetime, datetime]:
-    """Return the first Monday 00:00 UTC at least 24h after publication, plus 7 days."""
-    earliest = published + timedelta(hours=MIN_WINDOW_LEAD_HOURS)
-    days_ahead = (0 - earliest.weekday()) % 7
-    start = datetime.combine(
-        earliest.date() + timedelta(days=days_ahead), time.min, timezone.utc
-    )
-    if start < earliest:
-        start += timedelta(days=7)
-    return start, start + timedelta(days=7)
-
-
 def resolve_publication_window(
     published_at: str | None = None,
     window_start: str | None = None,
     window_end: str | None = None,
     *,
+    cutoff: str | None = None,
     now: datetime | None = None,
 ) -> tuple[str, str, str]:
-    """Resolve and validate publication timing; auto windows always start in the future."""
+    """Resolve and validate publication timing.
+
+    Automatic windows are deterministic from the M2 Monday 00:00 UTC cutoff:
+    [cutoff+7d, cutoff+14d). Publication must finish at least 24h before the
+    window starts; a later recovery is refused rather than joining a window
+    allocated to a newer cutoff. Explicit timestamps remain available for
+    manual CLI use and still require published_at < window_start < window_end.
+    """
     if published_at:
         published = _parse_utc_arg(published_at, "published_at")
     else:
         published = (now or datetime.now(timezone.utc)).astimezone(timezone.utc).replace(
             microsecond=0
         )
+    automatic = not window_start
     if window_start:
         start = _parse_utc_arg(window_start, "window_start")
         default_end = start + timedelta(days=7)
     else:
-        start, default_end = _next_weekly_window(published)
+        if not cutoff:
+            raise ValueError("input_cutoff is required for automatic publication window")
+        cutoff_dt = _parse_utc_arg(cutoff, "input_cutoff")
+        if cutoff_dt.weekday() != 0 or cutoff_dt.time() != time.min:
+            raise ValueError("automatic publication requires a Monday 00:00 UTC cutoff")
+        start = cutoff_dt + timedelta(days=7)
+        default_end = start + timedelta(days=7)
     end = _parse_utc_arg(window_end, "window_end") if window_end else default_end
     if start <= published:
         raise ValueError("window_start must be strictly after published_at")
+    if automatic and start - published < timedelta(hours=MIN_WINDOW_LEAD_HOURS):
+        raise ValueError(
+            "publication deadline passed: return window starts less than 24 hours "
+            "after publication"
+        )
     if end <= start:
         raise ValueError("window_end must be after window_start")
     return published.isoformat(), start.isoformat(), end.isoformat()
@@ -77,7 +94,10 @@ def main() -> int:
     p.add_argument("--input-cutoff")
     p.add_argument("--apply", action="store_true")
     a = p.parse_args()
+    cron_publish = os.environ.get(CRON_PUBLISH_ENV) == "1"
     try:
+        if cron_publish and any((a.published_at, a.window_start, a.window_end)):
+            raise ValueError("cron publication does not allow timing overrides")
         store_path = Path(a.store).resolve()
         if not store_path.is_file():
             raise ValueError("M2 snapshot store is unavailable")
@@ -98,10 +118,16 @@ def main() -> int:
                 raise ValueError("context must be JSON objects")
             return x
 
-        published_at, window_start, window_end = resolve_publication_window(
-            a.published_at, a.window_start, a.window_end
-        )
+        def timing():
+            return resolve_publication_window(
+                a.published_at,
+                a.window_start,
+                a.window_end,
+                cutoff=a.input_cutoff or snapshot.get("cutoff"),
+            )
+
         if not a.apply:
+            published_at, window_start, window_end = timing()
             print(
                 json.dumps(
                     {
@@ -151,6 +177,13 @@ def main() -> int:
                 previous_weights = decisions[-1]["weights"]
             else:
                 previous_weights = obj(a.previous_weights)
+            published_at, window_start, window_end = timing()
+            if cron_publish:
+                start_dt = _parse_utc_arg(window_start, "window_start")
+                current = datetime.now(timezone.utc)
+                min_lead = timedelta(hours=MIN_WINDOW_LEAD_HOURS) - timedelta(seconds=2)
+                if start_dt - current < min_lead:
+                    raise ValueError("publication deadline passed at write boundary")
             created = publish_validated_snapshot(
                 ledger,
                 snapshot,

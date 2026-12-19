@@ -17,7 +17,10 @@ Git at `/opt/crypto-sentiment/portfolio.env` (see
 The wrapper shares the deployment reconcile lock file, uses a 900 s hard timeout,
 the existing `crypto-sentiment-crawler:current` image (which includes the replay
 worker Python code, not research data/binaries), and writes logs under
-`/opt/crypto-sentiment/logs/portfolio-*.log`.
+`/opt/crypto-sentiment/logs/portfolio-*.log`. Cron schedules are expressed in UTC;
+verify the host crontab timezone is UTC before enabling. Existing WAL-mode SQLite
+stores must be opened once by their writer to convert to DELETE journal mode
+before the API reads them from a read-only mount.
 
 ## Enforced preflight and acknowledgements
 
@@ -42,8 +45,11 @@ matching phase and all three `--acknowledge-*` flags:
 - `outcomes` / `backup`: require a verified forward ledger and acknowledgements;
   backup is a no-op before the ledger exists.
 
-Any preflight failure blocks the command. The verifier is read-only and never
-fetches provider data or creates a publication.
+Any preflight failure blocks the command. If weekly preflight fails, the wrapper
+calls `record_weekly_failure.py` to append a failed attempt event to the M2 store
+without replacing the last valid snapshot; the dashboard then marks that snapshot
+stale at its original date until a valid recovery run. The verifier itself remains
+read-only and never fetches provider data or creates a publication.
 
 ## Enablement
 
@@ -55,8 +61,10 @@ fetches provider data or creates a publication.
    - benchmark weights in config; previous weights can be omitted after the first
      publication (derived from the latest ledger decision)
 2. Copy `deploy/portfolio.env.example` to `/opt/crypto-sentiment/portfolio.env`
-   and edit paths/timestamps. All data paths must be under `PORTFOLIO_DATA_ROOT`;
-   they are mounted into the worker at `/app/portfolio/...`.
+   and edit paths. All data paths must be under `PORTFOLIO_DATA_ROOT`; they are
+   mounted into the worker at `/app/portfolio/...`. Keep the default
+   `forward.sqlite` and `m2.sqlite` names at the data root because the API reads
+   `/app/portfolio/forward.sqlite` and `/app/portfolio/m2.sqlite`.
 3. Initialize and verify the forward ledger if publication/outcomes will be used:
 
    ```bash
@@ -83,13 +91,15 @@ fetches provider data or creates a publication.
 ## Publication timing guarantee
 
 For automatic publication the CLI sets `published_at` to the current UTC run time
-and derives the return window deterministically: `window_start` is the first
-Monday 00:00 UTC at least 24 hours after publication, and `window_end` is seven
-days later. The ledger and CLI reject `window_start <= published_at`, so a normal
-job (hard timeout 15 minutes) completes publication strictly before the return
-window starts. Explicit `PORTFOLIO_PUBLISHED_AT` / `PORTFOLIO_WINDOW_START` /
-`PORTFOLIO_WINDOW_END` overrides are allowed only when they preserve strict
-ordering.
+and derives the return window deterministically from the M2 Monday 00:00 UTC
+cutoff: `[cutoff+7d, cutoff+14d)`. Publication must complete at least 24 hours
+before `window_start`; a late recovery is refused as a missed window instead of
+competing with the newer cutoff's window. The wrapper does not forward timing
+overrides (and fails if they are present in cron config); the CLI rejects timing
+arguments when `PANICRADAR_CRON_PUBLISH=1`, and the ledger enforces
+`published_at < window_start` and rejects overlapping windows across published
+decisions atomically. Explicit timing flags remain available only for
+manual CLI use and must preserve strict ordering; the cron path never uses them.
 
 ## Dashboard integration
 

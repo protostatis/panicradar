@@ -185,7 +185,11 @@ def get_weekly_diagnostics():
             )
         else:
             response.update(status="available")
-        response["diagnostics"] = diagnostics
+        response.update(
+            run_id=snapshot.get("run_id"),
+            model_version=snapshot.get("model_version"),
+            diagnostics=diagnostics,
+        )
     except (OSError, ValueError, TypeError, KeyError, sqlite3.Error):
         # Keep storage details and paths out of the public response.
         return {

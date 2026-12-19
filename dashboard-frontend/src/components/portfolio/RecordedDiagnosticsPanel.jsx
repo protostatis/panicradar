@@ -118,7 +118,7 @@ export default function RecordedDiagnosticsPanel({
           <span className="font-medium text-slate-300">Costs:</span>{' '}
           {diagnostics.costs.status === 'unavailable'
             ? diagnostics.costs.reason
-            : `${diagnostics.costs.cost_bps} bps recorded${diagnostics.costs.units ? ` — ${diagnostics.costs.units}` : ''}${diagnostics.costs.scope ? `; ${diagnostics.costs.scope}` : ''}`}
+            : `${diagnostics.costs.cost_bps} bps recorded${diagnostics.costs.cost_rule ? ` — ${diagnostics.costs.cost_rule}` : ''}${diagnostics.costs.units ? ` — ${diagnostics.costs.units}` : ''}${diagnostics.costs.scope ? `; ${diagnostics.costs.scope}` : ''}`}
         </p>
         <p><span className="font-medium text-slate-300">Feature attribution:</span> {diagnostics.feature_attribution.reason || 'Recorded.'}</p>
         <p><span className="font-medium text-slate-300">Policy sensitivity:</span> {diagnostics.policy_sensitivity.reason || 'Recorded.'}</p>

@@ -21,6 +21,7 @@ export function parseWeeklyDiagnostics(raw) {
   }
   const diagnostics = parseRecordedDiagnostics(raw.diagnostics);
   if (!diagnostics || diagnostics.identity.model !== 'ppo_macro_wf_early') return null;
+  if (!str(raw.run_id) || !str(raw.model_version)) return null;
   if (raw.status === 'stale' && !str(raw.stale_reason)) return null;
   return { ...raw, diagnostics };
 }

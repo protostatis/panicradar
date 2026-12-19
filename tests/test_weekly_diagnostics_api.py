@@ -1,6 +1,9 @@
 import json
 import os
+import subprocess
+import sys
 from datetime import datetime, timezone
+from pathlib import Path
 
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
@@ -57,6 +60,8 @@ def test_current_snapshot_is_exposed_without_path_leak(tmp_path, monkeypatch):
     assert result["status"] == "available"
     assert result["source"] == "weekly_inference"
     assert result["research_status"] == "paper_only"
+    assert result["run_id"] == "run-weekly"
+    assert result["model_version"] == "approved-v1"
     assert result["diagnostics"]["schema"] == "panicradar.recorded-diagnostics.v1"
     assert result["diagnostics"]["identity"]["model"] == "ppo_macro_wf_early"
     assert result["diagnostics"]["allocation"]["assets"] == {
@@ -112,3 +117,23 @@ def test_store_is_readable_from_readonly_directory(tmp_path, monkeypatch):
         assert result["status"] == "available"
     finally:
         os.chmod(tmp_path, 0o755)
+
+
+def test_recorded_preflight_failure_marks_previous_snapshot_stale(tmp_path, monkeypatch):
+    root = Path(__file__).resolve().parents[1]
+    day = datetime.now(timezone.utc).date().isoformat()
+    path = tmp_path / "m2.sqlite"
+    SnapshotStore(path).publish(_snapshot(day))
+    env = os.environ.copy()
+    env["PANICRADAR_PRIVATE_RUN"] = "1"
+    recorded = subprocess.run([
+        sys.executable, str(root / "scripts/cpm_replay/record_weekly_failure.py"),
+        "--store", str(path), "--message", "weekly activation preflight failed",
+        "--now", datetime.now(timezone.utc).isoformat(),
+    ], capture_output=True, text=True, cwd=root, env=env)
+    assert recorded.returncode == 0, recorded.stdout + recorded.stderr
+    monkeypatch.setenv("PANICRADAR_M2_STORE_PATH", str(path))
+    result = client().get("/api/portfolio/weekly-diagnostics").json()
+    assert result["status"] == "stale"
+    assert result["stale_reason"] == "latest weekly run failed"
+    assert result["diagnostics"]["allocation"]["assets"]["BTC"] == 0.5

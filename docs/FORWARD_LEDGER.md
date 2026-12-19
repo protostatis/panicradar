@@ -23,9 +23,11 @@ Timestamps must be timezone-aware and are normalized to UTC. Publisher must set
 `input_cutoff <= published_at < window_start < window_end`.
 Weights and benchmark vectors are ordered BTC, ETH, USD, nonnegative and sum to one.
 The return window convention is an explicit half-open interval `[window_start,
-window_end)` provided by the publisher; the cron publisher defaults to the first
-Monday 00:00 UTC at least 24h after publication, with a 7-day end, and rejects
-timestamps not strictly after publication. For price endpoints, asset simple return is `end/start-1`.
+window_end)` provided by the publisher; the cron publisher derives it deterministically
+from the M2 cutoff as `[cutoff+7d, cutoff+14d)`, requires at least a 24h publication
+lead, rejects timing overrides, and rejects timestamps not strictly after publication.
+The ledger also rejects overlapping windows across published decisions atomically
+(adjacent half-open windows are allowed). For price endpoints, asset simple return is `end/start-1`.
 Portfolio gross return is target-weighted asset return. Turnover is L1 distance
 from the explicitly recorded pre-decision holdings (avoids assuming target weights
 are prior weights). Cost is `cost_bps/10000 * L1 turnover`, deducted from gross.

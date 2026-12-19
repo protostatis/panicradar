@@ -119,9 +119,11 @@ cutoff/audit metadata while keeping unavailable evidence explicit.
 and weekly inference/outcome/backup cron entries. It is disabled by default via
 `/opt/crypto-sentiment/portfolio.env` and requires explicit operator
 acknowledgement flags plus a phase-scoped read-only activation preflight before
-each job; see [`docs/PORTFOLIO_CRON.md`](../../docs/PORTFOLIO_CRON.md). The wrapper
-invokes the existing crawler image (which includes worker Python code, not
-research data), uses a lock/timeout, and logs to
-`/opt/crypto-sentiment/logs/portfolio-*.log`. The M2 store uses rollback-journal
-(DELETE) mode so the API can read the current snapshot from a read-only mount for
-`/api/portfolio/weekly-diagnostics`; historical replay JSON is never mutated.
+each job; failed weekly preflight records a failed attempt event via
+`record_weekly_failure.py` without replacing the last valid snapshot. See
+[`docs/PORTFOLIO_CRON.md`](../../docs/PORTFOLIO_CRON.md). The wrapper invokes the
+existing crawler image (which includes worker Python code, not research data),
+uses a lock/timeout, and logs to `/opt/crypto-sentiment/logs/portfolio-*.log`. The
+M2 store uses rollback-journal (DELETE) mode so the API can read the current
+snapshot from a read-only mount for `/api/portfolio/weekly-diagnostics`; historical
+replay JSON is never mutated.
