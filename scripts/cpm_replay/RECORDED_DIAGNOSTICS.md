@@ -52,7 +52,10 @@ cutoff, input fingerprint, audit status, availability/capture timestamps, weight
 and cost assumptions while keeping prior-frame delta, seed disagreement, policy
 sensitivity, and feature attribution explicitly unavailable. `recordedDiagnostics.js`
 validates these recorded input fields and `RecordedDiagnosticsPanel` displays them.
-This does not create a live forward record or claim PIT validation.
+The read-only API route `/api/portfolio/weekly-diagnostics` serves the current M2
+snapshot (with stale state) to the separate “Weekly paper inference” panel; it does
+not modify the historical replay JSON. This does not create a live forward record or
+claim PIT validation.
 
 ```bash
 python scripts/cpm_replay/build_m2_snapshot_diagnostics.py   --m2-store var/private_weekly_portfolio.sqlite3 --out /tmp/m2-diagnostics.json

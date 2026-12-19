@@ -516,6 +516,7 @@ docker run -d --name crypto-api --restart unless-stopped \
   -v /opt/crypto-sentiment/portfolio:/app/portfolio:ro \
   -e DATABASE_PATH=/app/data/sentiment.db \
   -e PANICRADAR_FORWARD_LEDGER_PATH=/app/portfolio/forward.sqlite \
+  -e PANICRADAR_M2_STORE_PATH=/app/portfolio/m2.sqlite \
   crypto-sentiment-api:current
 
 echo "Waiting for API to be healthy..."

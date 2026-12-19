@@ -13,7 +13,10 @@ const StatusNote = ({ section }) => (
  * one model and decision date. Callers must supply a parsed artifact and keep
  * unavailable fields unavailable; this panel never infers missing attribution.
  */
-export default function RecordedDiagnosticsPanel({ diagnostics }) {
+export default function RecordedDiagnosticsPanel({
+  diagnostics,
+  evidenceLabel = 'Historical replay evidence',
+}) {
   if (!diagnostics) {
     return (
       <section className="radar-card p-5 text-sm text-slate-400" aria-label="Recorded model diagnostics">
@@ -32,7 +35,7 @@ export default function RecordedDiagnosticsPanel({ diagnostics }) {
           Evidence recorded for {diagnostics.identity.label} · {diagnostics.identity.decision_date}
         </h3>
         <p className="mt-1 text-xs leading-relaxed text-slate-400">
-          Historical replay evidence, not a causal attribution, confidence estimate, or live signal.
+          {evidenceLabel}, not a causal attribution, confidence estimate, or live signal.
           {' '}Cutoff: {diagnostics.identity.cutoff}.
         </p>
         <p className="mt-1 text-xs text-amber-200">{diagnostics.decision_status}</p>

@@ -14,6 +14,7 @@ import {
 import { Kicker, Panel, SectionHeader, ToneBadge } from '../components/ui';
 import RecordedDiagnosticsPanel from '../components/portfolio/RecordedDiagnosticsPanel';
 import ForwardPaperSection from '../components/portfolio/ForwardPaperSection';
+import WeeklyInferenceSection from '../components/portfolio/WeeklyInferenceSection';
 import useSEO from '../hooks/useSEO';
 import { parseDiagnosticsBundle, resolveRecordedDiagnostics } from '../utils/recordedDiagnostics';
 import {
@@ -897,6 +898,7 @@ export default function ModelPortfolio() {
                       : null;
                   })()}
                 />
+                {selectedModel.id === 'macro_allocator' && <WeeklyInferenceSection />}
                 <ForwardPaperSection />
                 <ProvenanceSection
                   catalog={catalog}

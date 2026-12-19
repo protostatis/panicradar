@@ -17,6 +17,8 @@ def _fakebin(tmp_path):
         "docker": (
             "#!/bin/sh\n"
             'printf "%s\\n" "$*" >> "$FAKE_DOCKER_LOG"\n'
+            'if [ -n "${FAKE_DOCKER_FAIL_ON:-}" ] && '
+            'printf "%s" "$*" | grep -q "$FAKE_DOCKER_FAIL_ON"; then exit 7; fi\n'
             "exit 0\n"
         ),
         "timeout": (
@@ -48,11 +50,14 @@ def _paths(tmp_path):
     return root
 
 
-def _config(tmp_path, root, *, enabled=1, publish=0):
+def _config(tmp_path, root, *, enabled=1, publish=0, acks=1):
     config = tmp_path / "portfolio.env"
     lines = [
         f"PORTFOLIO_CRON_ENABLED={enabled}",
         f"PORTFOLIO_PUBLISH_ENABLED={publish}",
+        f"PORTFOLIO_ACK_SCHEDULER={acks}",
+        f"PORTFOLIO_ACK_ALERTING={acks}",
+        f"PORTFOLIO_ACK_BACKUP_RESTORE={acks}",
         f"PORTFOLIO_DATA_ROOT={root}",
         f"PORTFOLIO_INPUT_FILE={root / 'inputs' / 'current.json'}",
         f"PORTFOLIO_CHECKPOINT_MANIFEST={root / 'checkpoint' / 'manifest.json'}",
@@ -63,14 +68,14 @@ def _config(tmp_path, root, *, enabled=1, publish=0):
         "PORTFOLIO_BENCHMARK_JSON='{\"BTC\":0.6,\"ETH\":0.3,\"USD\":0.1}'",
         "PORTFOLIO_PREVIOUS_WEIGHTS_JSON='{\"BTC\":0,\"ETH\":0,\"USD\":1}'",
         "PORTFOLIO_PUBLISHED_AT=2026-12-21T00:05:00Z",
-        "PORTFOLIO_WINDOW_START=2026-12-21T00:05:00Z",
-        "PORTFOLIO_WINDOW_END=2026-12-28T00:05:00Z",
+        "PORTFOLIO_WINDOW_START=2026-12-21T00:06:00Z",
+        "PORTFOLIO_WINDOW_END=2026-12-28T00:06:00Z",
     ]
     config.write_text("\n".join(lines) + "\n")
     return config
 
 
-def _run(tmp_path, config, mode, fakebin, log):
+def _run(tmp_path, config, mode, fakebin, log, *, fail_on=None):
     env = os.environ.copy()
     env.update({
         "PATH": f"{fakebin}:{env['PATH']}",
@@ -79,6 +84,8 @@ def _run(tmp_path, config, mode, fakebin, log):
         "PORTFOLIO_WORKER_IMAGE": "crypto-sentiment-crawler:current",
         "FAKE_DOCKER_LOG": str(log),
     })
+    if fail_on:
+        env["FAKE_DOCKER_FAIL_ON"] = fail_on
     return subprocess.run(["bash", str(WRAPPER), mode], env=env, capture_output=True, text=True)
 
 
@@ -99,8 +106,13 @@ def test_weekly_inference_and_optional_publish_args(tmp_path):
     result = _run(tmp_path, config, "weekly", fakebin, log)
     assert result.returncode == 0, result.stderr
     calls = log.read_text()
-    assert "run_weekly_inference.py" in calls
+    weekly_preflight = calls.index("verify_portfolio_activation.py --phase weekly")
+    assert calls.index("run_weekly_inference.py") > weekly_preflight
     assert "--input-file /app/portfolio/inputs/current.json" in calls
+    assert "--acknowledge-backup-restore" in calls
+    publish_preflight = calls.index("verify_portfolio_activation.py --phase publish")
+    assert "--forward-ledger /app/portfolio/forward.sqlite" in calls
+    assert calls.index("publish_forward_snapshot.py") > publish_preflight
     assert "PANICRADAR_PRIVATE_RUN=1" in calls
     assert "publish_forward_snapshot.py" in calls
     assert "--apply" in calls
@@ -123,7 +135,31 @@ def test_publish_window_and_previous_weights_can_be_automatic(tmp_path):
     calls = log.read_text()
     assert "publish_forward_snapshot.py" in calls
     assert "--previous-weights" not in calls
-    assert "--published-at" in calls and "--window-end" in calls
+    assert "--published-at" not in calls and "--window-end" not in calls
+
+
+def test_enabled_cron_requires_operator_acknowledgements(tmp_path):
+    fakebin, log = _fakebin(tmp_path)
+    root = _paths(tmp_path)
+    config = _config(tmp_path, root, acks=0)
+    result = _run(tmp_path, config, "weekly", fakebin, log)
+    assert result.returncode != 0
+    assert "acknowledgement" in result.stderr
+    assert not log.exists()
+
+
+def test_preflight_failure_blocks_inference(tmp_path):
+    fakebin, log = _fakebin(tmp_path)
+    root = _paths(tmp_path)
+    config = _config(tmp_path, root, publish=0)
+    result = _run(
+        tmp_path, config, "weekly", fakebin, log,
+        fail_on="verify_portfolio_activation.py",
+    )
+    assert result.returncode != 0
+    calls = log.read_text()
+    assert "verify_portfolio_activation.py --phase weekly" in calls
+    assert "run_weekly_inference.py" not in calls
 
 
 def test_outcomes_backup_and_publish_disabled_paths(tmp_path):
@@ -136,8 +172,16 @@ def test_outcomes_backup_and_publish_disabled_paths(tmp_path):
     log.unlink()
     assert _run(tmp_path, config, "outcomes", fakebin, log).returncode == 0
     assert "evaluate_forward_outcomes.py" in log.read_text()
+    assert "verify_portfolio_activation.py --phase outcomes" in log.read_text()
     log.unlink()
+    backup = _run(tmp_path, config, "backup", fakebin, log)
+    assert backup.returncode == 0
+    assert "nothing to back up" in backup.stdout
+    assert "forward_ledger_admin.py backup" not in log.read_text()
+    log.unlink()
+    (root / "forward.sqlite").write_text("placeholder")
     assert _run(tmp_path, config, "backup", fakebin, log).returncode == 0
+    assert "verify_portfolio_activation.py --phase backup" in log.read_text()
     assert "forward_ledger_admin.py backup" in log.read_text()
 
 
@@ -163,6 +207,8 @@ def test_deploy_wiring_is_disabled_by_default_and_mounts_ledger():
     assert "portfolio-weekly.sh outcomes" in release
     assert "portfolio-weekly.sh backup" in release
     assert "PANICRADAR_FORWARD_LEDGER_PATH=/app/portfolio/forward.sqlite" in release
+    assert "PANICRADAR_M2_STORE_PATH=/app/portfolio/m2.sqlite" in release
+    assert "PORTFOLIO_ACK_SCHEDULER=0" in example
     ignore = (ROOT / ".dockerignore").read_text()
     assert "scripts/cpm_replay/out/" in ignore
     assert "scripts/cpm_replay/ppo_macro/runs/" in ignore
@@ -208,7 +254,7 @@ def test_publication_cli_derives_previous_weights_after_first_decision(tmp_path)
         [sys.executable, str(ROOT / "scripts/cpm_replay/publish_forward_snapshot.py"),
          *base_args, "--previous-weights", json.dumps({"BTC": 0, "ETH": 0, "USD": 1}),
          "--published-at", "2026-12-14T00:05:00Z",
-         "--window-start", "2026-12-14T00:05:00Z",
+         "--window-start", "2026-12-14T00:06:00Z",
          "--window-end", "2026-12-21T00:05:00Z"],
         capture_output=True, text=True, cwd=ROOT,
     )
@@ -217,7 +263,7 @@ def test_publication_cli_derives_previous_weights_after_first_decision(tmp_path)
     second = subprocess.run(
         [sys.executable, str(ROOT / "scripts/cpm_replay/publish_forward_snapshot.py"),
          *base_args, "--published-at", "2026-12-21T00:05:00Z",
-         "--window-start", "2026-12-21T00:05:00Z",
+         "--window-start", "2026-12-21T00:06:00Z",
          "--window-end", "2026-12-28T00:05:00Z"],
         capture_output=True, text=True, cwd=ROOT,
     )
@@ -250,7 +296,7 @@ def test_forward_ledger_is_readable_from_readonly_directory(tmp_path):
         cost_rule="10bps-per-unit-L1",
         input_cutoff="2026-12-14T00:00:00Z",
         input_identity="sha256:ro",
-        window_start="2026-12-15T00:05:00Z",
+        window_start="2026-12-15T00:06:00Z",
         window_end="2026-12-22T00:05:00Z",
     )
     db.close()
@@ -303,17 +349,72 @@ def test_publication_retry_for_same_m2_run_is_idempotent(tmp_path):
     ]
     first = subprocess.run([
         *base, "--published-at", "2026-12-21T00:05:00Z",
-        "--window-start", "2026-12-21T00:05:00Z", "--window-end", "2026-12-28T00:05:00Z",
+        "--window-start", "2026-12-21T00:06:00Z", "--window-end", "2026-12-28T00:05:00Z",
     ], capture_output=True, text=True, cwd=ROOT)
     assert first.returncode == 0, first.stderr
     second = subprocess.run([
         *base, "--published-at", "2026-12-21T00:06:00Z",
-        "--window-start", "2026-12-21T00:06:00Z", "--window-end", "2026-12-28T00:06:00Z",
+        "--window-start", "2026-12-21T00:07:00Z", "--window-end", "2026-12-28T00:06:00Z",
     ], capture_output=True, text=True, cwd=ROOT)
     assert second.returncode == 0, second.stderr
     assert json.loads(second.stdout)["status"] == "already-published"
     ledger = ForwardLedger(ledger_path)
     try:
         assert len(ledger.list_decisions()) == 1
+    finally:
+        ledger.close()
+
+
+def test_publication_cli_automatic_window_is_future_monday(tmp_path):
+    import json
+    import sys
+    from datetime import datetime, timedelta, timezone
+
+    from crypto_sentiment_crawler.forward_ledger import ForwardLedger
+    from scripts.cpm_replay.publish_forward_snapshot import resolve_publication_window
+    from scripts.cpm_replay.weekly_inference import SnapshotStore
+
+    published, start, end = resolve_publication_window(
+        now=datetime(2026, 12, 21, 0, 15, tzinfo=timezone.utc)
+    )
+    pub_dt = datetime.fromisoformat(published)
+    start_dt = datetime.fromisoformat(start)
+    end_dt = datetime.fromisoformat(end)
+    assert start_dt.weekday() == 0 and start_dt.hour == 0
+    assert (start_dt - pub_dt).total_seconds() >= 24 * 3600
+    assert end_dt - start_dt == timedelta(days=7)
+
+    store_path = tmp_path / "m2.sqlite"
+    ledger_path = tmp_path / "forward.sqlite"
+    SnapshotStore(store_path).publish({
+        "run_id": "run-auto",
+        "decision_date": "2026-12-14",
+        "cutoff": "2026-12-14T00:00:00+00:00",
+        "assets": ["BTC", "ETH", "USD"],
+        "weights": {"BTC": 0.5, "ETH": 0.3, "USD": 0.2},
+        "model": "ppo_macro_wf_early",
+        "variant": "early_yearly_walkforward_macro",
+        "model_version": "v1",
+        "input_fingerprint": "sha256:input",
+        "input_available_at": "2026-12-14T00:00:00+00:00",
+        "input_captured_at": "2026-12-14T00:00:00+00:00",
+        "input_audit_status": "pit-audited",
+        "costs": {"cost_bps": 10, "cost_rule": "10bps-per-unit-L1"},
+        "status": "valid",
+    })
+    result = subprocess.run([
+        sys.executable, str(ROOT / "scripts/cpm_replay/publish_forward_snapshot.py"),
+        "--store", str(store_path), "--ledger", str(ledger_path),
+        "--benchmark", json.dumps({"BTC": 0.6, "ETH": 0.3, "USD": 0.1}),
+        "--previous-weights", json.dumps({"BTC": 0, "ETH": 0, "USD": 1}),
+        "--published-at", "2026-12-21T00:15:00Z", "--apply",
+    ], capture_output=True, text=True, cwd=ROOT)
+    assert result.returncode == 0, result.stderr
+    ledger = ForwardLedger(ledger_path)
+    try:
+        decision = ledger.list_decisions()[0]
+        assert decision["window_start"] == "2026-12-28T00:00:00+00:00"
+        assert decision["window_end"] == "2027-01-04T00:00:00+00:00"
+        assert decision["published_at"] < decision["window_start"]
     finally:
         ledger.close()

@@ -5,15 +5,62 @@ from __future__ import annotations
 import argparse
 import json
 import sqlite3
+from datetime import datetime, time, timedelta, timezone
 from pathlib import Path
 
-try:
-    from crypto_sentiment_crawler.forward_ledger import ForwardLedger
-    from crypto_sentiment_crawler.portfolio_publication import publish_validated_snapshot
+from crypto_sentiment_crawler.forward_ledger import ForwardLedger
+from crypto_sentiment_crawler.portfolio_publication import publish_validated_snapshot
 
-except ImportError:
-    from crypto_sentiment_crawler.forward_ledger import ForwardLedger
-    from crypto_sentiment_crawler.portfolio_publication import publish_validated_snapshot
+MIN_WINDOW_LEAD_HOURS = 24
+
+
+def _parse_utc_arg(value: str, label: str) -> datetime:
+    try:
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError as exc:
+        raise ValueError(f"{label} must be a timezone-aware ISO timestamp") from exc
+    if parsed.tzinfo is None or parsed.utcoffset() is None:
+        raise ValueError(f"{label} must include a timezone")
+    return parsed.astimezone(timezone.utc)
+
+
+def _next_weekly_window(published: datetime) -> tuple[datetime, datetime]:
+    """Return the first Monday 00:00 UTC at least 24h after publication, plus 7 days."""
+    earliest = published + timedelta(hours=MIN_WINDOW_LEAD_HOURS)
+    days_ahead = (0 - earliest.weekday()) % 7
+    start = datetime.combine(
+        earliest.date() + timedelta(days=days_ahead), time.min, timezone.utc
+    )
+    if start < earliest:
+        start += timedelta(days=7)
+    return start, start + timedelta(days=7)
+
+
+def resolve_publication_window(
+    published_at: str | None = None,
+    window_start: str | None = None,
+    window_end: str | None = None,
+    *,
+    now: datetime | None = None,
+) -> tuple[str, str, str]:
+    """Resolve and validate publication timing; auto windows always start in the future."""
+    if published_at:
+        published = _parse_utc_arg(published_at, "published_at")
+    else:
+        published = (now or datetime.now(timezone.utc)).astimezone(timezone.utc).replace(
+            microsecond=0
+        )
+    if window_start:
+        start = _parse_utc_arg(window_start, "window_start")
+        default_end = start + timedelta(days=7)
+    else:
+        start, default_end = _next_weekly_window(published)
+    end = _parse_utc_arg(window_end, "window_end") if window_end else default_end
+    if start <= published:
+        raise ValueError("window_start must be strictly after published_at")
+    if end <= start:
+        raise ValueError("window_end must be after window_start")
+    return published.isoformat(), start.isoformat(), end.isoformat()
 
 
 def main() -> int:
@@ -22,9 +69,9 @@ def main() -> int:
     p.add_argument("--ledger", required=True)
     p.add_argument("--benchmark", required=True)
     p.add_argument("--previous-weights")
-    p.add_argument("--published-at", required=True)
-    p.add_argument("--window-start", required=True)
-    p.add_argument("--window-end", required=True)
+    p.add_argument("--published-at")
+    p.add_argument("--window-start")
+    p.add_argument("--window-end")
     p.add_argument("--decision-id")
     p.add_argument("--cost-rule")
     p.add_argument("--input-cutoff")
@@ -51,6 +98,9 @@ def main() -> int:
                 raise ValueError("context must be JSON objects")
             return x
 
+        published_at, window_start, window_end = resolve_publication_window(
+            a.published_at, a.window_start, a.window_end
+        )
         if not a.apply:
             print(
                 json.dumps(
@@ -58,6 +108,9 @@ def main() -> int:
                         "status": "dry-run",
                         "run_id": snapshot["run_id"],
                         "decision_date": snapshot["decision_date"],
+                        "published_at": published_at,
+                        "window_start": window_start,
+                        "window_end": window_end,
                     },
                     sort_keys=True,
                 )
@@ -101,9 +154,9 @@ def main() -> int:
             created = publish_validated_snapshot(
                 ledger,
                 snapshot,
-                published_at=a.published_at,
-                window_start=a.window_start,
-                window_end=a.window_end,
+                published_at=published_at,
+                window_start=window_start,
+                window_end=window_end,
                 benchmark=obj(a.benchmark),
                 previous_weights=previous_weights,
                 decision_id=a.decision_id,

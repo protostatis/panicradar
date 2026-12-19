@@ -106,8 +106,8 @@ class ForwardLedger:
             or not cost_rule
         ):
             raise LedgerError("decision/model/run/input/cost identities are required")
-        if cutoff > pub or start < pub or end <= start:
-            raise LedgerError("require input cutoff <= publication <= window start < window end")
+        if cutoff > pub or start <= pub or end <= start:
+            raise LedgerError("require input cutoff <= publication < window start < window end")
 
         def checked(values: Mapping[str, float], name: str) -> dict[str, float]:
             if tuple(values.keys()) != ASSETS:

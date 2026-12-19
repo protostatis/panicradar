@@ -77,8 +77,8 @@ version allowlisting are implemented. Before activation, external blockers remai
 - Make snapshot/event updates a single transaction and ensure failed events
   cannot prevent alert delivery; an older failure must not mask a newer valid
   cutoff, and a recovery must clear failure staleness.
-- Provision durable private storage with WAL-aware backups, restore tests,
-  and an independent failure-alert channel.
+- Provision durable private storage with verified backups, restore tests, and
+  an independent failure-alert channel.
 - The provider must supply captured, time-stamped, licensing-cleared market
   and macro data; the model checkpoint must be approved. Macro history is
   currently reconstructed rather than point-in-time vintage; that audit remains
@@ -117,7 +117,11 @@ cutoff/audit metadata while keeping unavailable evidence explicit.
 
 `deploy/release.sh` installs `/opt/crypto-sentiment/scripts/portfolio-weekly.sh`
 and weekly inference/outcome/backup cron entries. It is disabled by default via
-`/opt/crypto-sentiment/portfolio.env`; see
-[`docs/PORTFOLIO_CRON.md`](../../docs/PORTFOLIO_CRON.md). The wrapper invokes the
-existing crawler image (which includes worker Python code, not research data),
-uses a lock/timeout, and logs to `/opt/crypto-sentiment/logs/portfolio-*.log`.
+`/opt/crypto-sentiment/portfolio.env` and requires explicit operator
+acknowledgement flags plus a phase-scoped read-only activation preflight before
+each job; see [`docs/PORTFOLIO_CRON.md`](../../docs/PORTFOLIO_CRON.md). The wrapper
+invokes the existing crawler image (which includes worker Python code, not
+research data), uses a lock/timeout, and logs to
+`/opt/crypto-sentiment/logs/portfolio-*.log`. The M2 store uses rollback-journal
+(DELETE) mode so the API can read the current snapshot from a read-only mount for
+`/api/portfolio/weekly-diagnostics`; historical replay JSON is never mutated.

@@ -20,11 +20,12 @@ existing databases when opened by `ForwardLedger`. This makes the ledger
 tamper-evident, not a substitute for database access controls or backups.
 
 Timestamps must be timezone-aware and are normalized to UTC. Publisher must set
-`window_start >= published_at`, `input_cutoff <= published_at`, and start < end.
+`input_cutoff <= published_at < window_start < window_end`.
 Weights and benchmark vectors are ordered BTC, ETH, USD, nonnegative and sum to one.
 The return window convention is an explicit half-open interval `[window_start,
-window_end)` provided by the publisher; the weekly UTC cutover is not yet wired to
-an operational publisher. For price endpoints, asset simple return is `end/start-1`.
+window_end)` provided by the publisher; the cron publisher defaults to the first
+Monday 00:00 UTC at least 24h after publication, with a 7-day end, and rejects
+timestamps not strictly after publication. For price endpoints, asset simple return is `end/start-1`.
 Portfolio gross return is target-weighted asset return. Turnover is L1 distance
 from the explicitly recorded pre-decision holdings (avoids assuming target weights
 are prior weights). Cost is `cost_bps/10000 * L1 turnover`, deducted from gross.
@@ -61,10 +62,11 @@ service startup or migrations to avoid an unreviewed deployment schema change.
 * M1/M3 read `get(decision_id)` or `list_decisions()` (publication order) from this
   ledger, label source as forward paper, preserve `pending`/`unavailable`, and
   never merge with replay.
-* No live model publisher, authorized data provider, weekly scheduling, API/UI
-  integration, production migration, or real forward publication exists yet. This
-  is a foundational persistence/domain implementation, **not operational M4
-  completion**. No schedule was enabled and no production records were written.
+* The disabled-by-default cron wrapper, phase preflights, read-only API/UI, and
+  backup/admin CLIs are implemented; however no authorized data provider, live
+  schedule activation, production migration, or real forward publication exists
+  yet. This is engineering-ready, **not operational M4 completion**. No schedule
+  was enabled and no production records were written.
 
 ## Local administration and publication CLI
 

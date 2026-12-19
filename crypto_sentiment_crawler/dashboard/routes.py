@@ -11,6 +11,7 @@ from pathlib import Path
 from fastapi import APIRouter, HTTPException, Query
 
 from ..config import settings
+from ..portfolio_diagnostics import build_diagnostics
 from .affiliates import get_affiliates_for_context
 from .news_schemas import TrendingResponse
 from .queries import (
@@ -135,6 +136,65 @@ def get_forward_portfolio():
     except (sqlite3.Error, ValueError, TypeError, KeyError):
         # Keep storage details and paths out of the public response.
         return response
+    return response
+
+
+@router.get("/portfolio/weekly-diagnostics")
+def get_weekly_diagnostics():
+    """Expose the latest private weekly M2 diagnostics without writing the store."""
+    response = {
+        "status": "unavailable",
+        "source": "weekly_inference",
+        "research_status": "paper_only",
+        "disclaimer": (
+            "Weekly private paper inference only; not a live signal, investment advice, "
+            "or a historical replay result."
+        ),
+        "diagnostics": None,
+    }
+    path = os.environ.get("PANICRADAR_M2_STORE_PATH")
+    if not path or not Path(path).is_file():
+        return response
+    try:
+        uri = Path(path).resolve().as_uri() + "?mode=ro"
+        conn = sqlite3.connect(uri, uri=True, timeout=2)
+        try:
+            row = conn.execute(
+                "SELECT body FROM current_snapshot JOIN snapshots USING(run_id) "
+                "WHERE singleton=1"
+            ).fetchone()
+            if not row:
+                return response
+            snapshot = json.loads(row[0])
+            latest = conn.execute(
+                "SELECT status FROM run_events ORDER BY cutoff DESC, id DESC LIMIT 1"
+            ).fetchone()
+        finally:
+            conn.close()
+        diagnostics = build_diagnostics(snapshot, "weekly-inference")
+        asof = datetime.fromisoformat(snapshot["decision_date"]).date()
+        now_date = datetime.now(timezone.utc).date()
+        stale_by_age = (now_date - asof).days > 9
+        stale_by_failure = latest is not None and latest[0] == "failed"
+        if stale_by_age or stale_by_failure:
+            response.update(
+                status="stale",
+                stale_reason=(
+                    "latest weekly run failed" if stale_by_failure else "weekly snapshot is stale"
+                ),
+            )
+        else:
+            response.update(status="available")
+        response["diagnostics"] = diagnostics
+    except (OSError, ValueError, TypeError, KeyError, sqlite3.Error):
+        # Keep storage details and paths out of the public response.
+        return {
+            "status": "unavailable",
+            "source": "weekly_inference",
+            "research_status": "paper_only",
+            "disclaimer": response["disclaimer"],
+            "diagnostics": None,
+        }
     return response
 
 

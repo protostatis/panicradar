@@ -17,7 +17,7 @@ def snap():
 
 
 def publish(ledger, snapshot=None, **overrides):
-    args = dict(published_at="2026-12-15T00:00:00Z", window_start="2026-12-15T00:00:00Z",
+    args = dict(published_at="2026-12-15T00:00:00Z", window_start="2026-12-15T01:00:00Z",
                 window_end="2026-12-22T00:00:00Z", input_cutoff="2026-12-14T00:00:00Z",
                 benchmark={"BTC": 0.5, "ETH": 0.5, "USD": 0},
                 previous_weights={"BTC": 0, "ETH": 0, "USD": 1})

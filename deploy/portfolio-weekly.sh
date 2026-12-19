@@ -38,6 +38,10 @@ if [ "${PORTFOLIO_CRON_ENABLED:-0}" != "1" ]; then
   log "disabled (set PORTFOLIO_CRON_ENABLED=1 in $CONFIG_FILE to enable)"
   exit 0
 fi
+for name in PORTFOLIO_ACK_SCHEDULER PORTFOLIO_ACK_ALERTING PORTFOLIO_ACK_BACKUP_RESTORE; do
+  [ "${!name:-0}" = "1" ] || \
+    fail "$name=1 acknowledgement is required in $CONFIG_FILE before scheduled runs"
+done
 command -v docker >/dev/null 2>&1 || fail "docker is not available"
 command -v timeout >/dev/null 2>&1 || fail "timeout is not available"
 docker image inspect "$WORKER_IMAGE" >/dev/null 2>&1 || \
@@ -71,6 +75,16 @@ run_worker() {
     "$WORKER_IMAGE" "$@"
 }
 
+run_preflight() {
+  local phase="$1"
+  shift
+  log "running $phase activation preflight"
+  run_worker uv run python scripts/cpm_replay/verify_portfolio_activation.py \
+    --phase "$phase" \
+    --acknowledge-scheduler --acknowledge-alerting --acknowledge-backup-restore \
+    "$@"
+}
+
 run_weekly() {
   local input_file manifest store container_input container_manifest container_store
   input_file="$(require PORTFOLIO_INPUT_FILE)"
@@ -79,43 +93,34 @@ run_weekly() {
   container_input="$(container_path "$input_file" PORTFOLIO_INPUT_FILE)"
   container_manifest="$(container_path "$manifest" PORTFOLIO_CHECKPOINT_MANIFEST)"
   container_store="$(container_path "$store" PORTFOLIO_M2_STORE)"
+  run_preflight weekly \
+    --input-file "$container_input" \
+    --checkpoint-manifest "$container_manifest" \
+    --m2-store "$container_store"
   log "running private weekly inference"
   run_worker uv run python scripts/cpm_replay/run_weekly_inference.py \
     --input-file "$container_input" \
     --checkpoint-manifest "$container_manifest" \
     --store "$container_store"
   if [ "${PORTFOLIO_PUBLISH_ENABLED:-0}" = "1" ]; then
-    local ledger benchmark previous published_at window_start window_end
-    local container_ledger args
+    local ledger benchmark container_ledger args
     ledger="$(require PORTFOLIO_FORWARD_LEDGER)"
     benchmark="$(require PORTFOLIO_BENCHMARK_JSON)"
-    published_at="${PORTFOLIO_PUBLISHED_AT:-$(date -u +%Y-%m-%dT%H:%M:%SZ)}"
-    window_start="${PORTFOLIO_WINDOW_START:-$published_at}"
-    if [ -n "${PORTFOLIO_WINDOW_END:-}" ]; then
-      window_end="$PORTFOLIO_WINDOW_END"
-    else
-      window_end="$(python3 - "$window_start" <<'PY_WINDOW'
-import sys
-from datetime import datetime, timedelta, timezone
-start = datetime.fromisoformat(sys.argv[1].replace("Z", "+00:00")).astimezone(timezone.utc)
-print((start + timedelta(days=7)).strftime("%Y-%m-%dT%H:%M:%SZ"))
-PY_WINDOW
-)"
-    fi
     container_ledger="$(container_path "$ledger" PORTFOLIO_FORWARD_LEDGER)"
     args=(
       --store "$container_store"
       --ledger "$container_ledger"
       --benchmark "$benchmark"
-      --published-at "$published_at"
-      --window-start "$window_start"
-      --window-end "$window_end"
     )
+    [ -n "${PORTFOLIO_PUBLISHED_AT:-}" ] && args+=(--published-at "$PORTFOLIO_PUBLISHED_AT")
+    [ -n "${PORTFOLIO_WINDOW_START:-}" ] && args+=(--window-start "$PORTFOLIO_WINDOW_START")
+    [ -n "${PORTFOLIO_WINDOW_END:-}" ] && args+=(--window-end "$PORTFOLIO_WINDOW_END")
     [ -n "${PORTFOLIO_PREVIOUS_WEIGHTS_JSON:-}" ] && \
       args+=(--previous-weights "$PORTFOLIO_PREVIOUS_WEIGHTS_JSON")
     [ -n "${PORTFOLIO_DECISION_ID:-}" ] && args+=(--decision-id "$PORTFOLIO_DECISION_ID")
     [ -n "${PORTFOLIO_COST_RULE:-}" ] && args+=(--cost-rule "$PORTFOLIO_COST_RULE")
     [ -n "${PORTFOLIO_INPUT_CUTOFF:-}" ] && args+=(--input-cutoff "$PORTFOLIO_INPUT_CUTOFF")
+    run_preflight publish --forward-ledger "$container_ledger"
     log "publishing validated snapshot to forward ledger"
     run_worker uv run python scripts/cpm_replay/publish_forward_snapshot.py "${args[@]}" --apply
   else
@@ -131,18 +136,24 @@ run_outcomes() {
   container_price="$(container_path "$price_file" PORTFOLIO_PRICE_FILE)"
   args=(--ledger "$container_ledger" --price-file "$container_price" --apply)
   [ -n "${PORTFOLIO_OUTCOME_NOW:-}" ] && args+=(--now "$PORTFOLIO_OUTCOME_NOW")
+  run_preflight outcomes --forward-ledger "$container_ledger"
   log "evaluating closed forward windows"
   run_worker uv run python scripts/cpm_replay/evaluate_forward_outcomes.py "${args[@]}"
 }
 
 run_backup() {
-  local ledger backup_dir container_ledger container_out stamp
+  local ledger backup_dir container_ledger container_out_root container_out stamp
   ledger="$(require PORTFOLIO_FORWARD_LEDGER)"
   backup_dir="$(require PORTFOLIO_BACKUP_DIR)"
+  if [ ! -f "$ledger" ]; then
+    log "forward ledger is not initialized; nothing to back up"
+    return 0
+  fi
   container_ledger="$(container_path "$ledger" PORTFOLIO_FORWARD_LEDGER)"
   container_out_root="$(container_path "$backup_dir" PORTFOLIO_BACKUP_DIR)"
   stamp="$(date -u +%Y%m%dT%H%M%SZ)"
   container_out="${container_out_root%/}/forward-paper-${stamp}.sqlite"
+  run_preflight backup --forward-ledger "$container_ledger"
   log "backing up forward ledger"
   run_worker uv run python scripts/cpm_replay/forward_ledger_admin.py backup \
     --ledger "$container_ledger" --out "$container_out"
