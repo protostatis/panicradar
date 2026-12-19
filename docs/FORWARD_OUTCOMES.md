@@ -37,3 +37,7 @@ python scripts/cpm_replay/evaluate_forward_outcomes.py \
 Dry-run opens an existing ledger read-only; `--apply` explicitly appends outcomes.
 Neither mode enables scheduling, live operation, production records, nor provider
 activation. Validate provenance and point-in-time semantics independently.
+
+No live provider, schedule, approved PIT data/checkpoint, backup automation, production
+migration, or first forward publication has been activated. An empty ledger remains
+empty until an eligible decision is explicitly published.

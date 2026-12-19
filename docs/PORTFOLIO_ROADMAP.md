@@ -91,3 +91,14 @@ result, and a retry or later model revision cannot rewrite a published decision.
   [findings review](../scripts/cpm_replay/PPO_FINDINGS_REVIEW.md) document outstanding
   validation checks and reconstructed macro history. Automation does not establish
   model validity or confer rights to redistribute provider data.
+
+## Implementation status / external activation gates
+
+The repository now has a checkpoint-backed inference adapter and explicit private
+run, M2-to-M4 publication, and local ledger administration CLIs. These are offline
+building blocks, not activation. Remaining gates are an approved real PIT input
+provider and provenance, an approved checkpoint manifest, demonstrated failure and
+recovery with those inputs, operator-reviewed production migration, scheduler and
+alerting, automated backup/restore drills, and the first eligible forward record.
+No live provider or schedule was enabled and no forward record was created by this
+implementation.

@@ -92,3 +92,13 @@ input timestamps/audit status, `costs`, `status`) are the integration seam for
 M1/M3/M4. This is orchestration scaffolding with tested failure/recovery
 behavior; it does not claim successful real inference, PIT macro validity, or
 forward performance.
+
+## Private checkpoint-backed run CLI
+
+`run_weekly_inference.py` requires an existing captured input file and a hash-verified
+checkpoint manifest. Set `PANICRADAR_PRIVATE_RUN=1` explicitly and invoke it manually;
+there is no scheduler activation. The checkpoint format is
+`panicradar.macro_policy_checkpoint.v1` (feature_set `price+macro`, obs_dim 41,
+ensemble list of state/mu/sd members). Do not commit checkpoints or claim PIT audit
+unless the input provenance supports it. The CLI requires PIT audit by default;
+`--allow-non-pit-audit` is audit-only and must not be used for an operational run.
