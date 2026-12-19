@@ -150,6 +150,19 @@ case "$AVAIL_KB" in
     ;;
 esac
 if [ "$AVAIL_KB" -lt 8000000 ]; then
+  echo "Disk space is below 8GB (${AVAIL_KB}KB); reclaiming safe OS/app caches and expired logs/backups..."
+  sudo journalctl --vacuum-time=3d >/dev/null 2>&1 || true
+  sudo apt-get clean >/dev/null 2>&1 || true
+  sudo find /var/log -type f -name '*.gz' -mtime +7 -delete 2>/dev/null || true
+  find /opt/crypto-sentiment/logs -type f -mtime +14 -delete 2>/dev/null || true
+  find /opt/crypto-sentiment/backups -type f \
+    \( -name 'sentiment_daily_*' -o -name 'sentiment_predeploy_*' \
+       -o -name 'orchestrator_state_*' -o -name 'discovery_state_*' \) \
+    -mtime +14 -delete 2>/dev/null || true
+  AVAIL_KB=$(df -kP / | awk 'NR == 2 {print $4}')
+  df -h /
+fi
+if [ "$AVAIL_KB" -lt 8000000 ]; then
   echo "ERROR: Insufficient disk space. Need 8GB, have ${AVAIL_KB}KB"
   exit 1
 fi
