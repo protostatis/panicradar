@@ -466,7 +466,21 @@ const HistoricalExplorer = () => {
       )}
 
       {loading && !response ? (
-        <div className="mt-5 h-[360px] animate-pulse rounded-xl bg-slate-900/40" aria-busy="true" />
+        <div
+          className="mt-5 flex h-[360px] flex-col items-center justify-center gap-3 rounded-xl border border-slate-800/70 bg-slate-900/40 px-4 text-center"
+          aria-busy="true"
+          role="status"
+        >
+          <div className="flex items-end gap-1.5" aria-hidden="true">
+            <span className="h-4 w-1.5 animate-pulse rounded-full bg-cyan-400/50" />
+            <span className="h-7 w-1.5 animate-pulse rounded-full bg-cyan-400/70" style={{ animationDelay: '150ms' }} />
+            <span className="h-5 w-1.5 animate-pulse rounded-full bg-amber-300/60" style={{ animationDelay: '300ms' }} />
+            <span className="h-8 w-1.5 animate-pulse rounded-full bg-cyan-400/60" style={{ animationDelay: '450ms' }} />
+          </div>
+          <p className="text-xs font-medium text-slate-400">
+            Loading {rangeDays}-day sentiment &amp; BTC history…
+          </p>
+        </div>
       ) : error && !response ? (
         <div className="mt-5 flex h-[320px] flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-slate-800/80 px-4 text-center">
           <p className="text-sm text-slate-400">{error}</p>

@@ -191,19 +191,18 @@ const CoinPriceCard = () => {
       <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <div className="flex flex-wrap items-center gap-3">
-            <div className="relative">
+            <div>
               <label htmlFor="coin-price-select" className="sr-only">Select coin</label>
               <select
                 id="coin-price-select"
                 value={selectedCoin}
                 onChange={(event) => setSelectedCoin(event.target.value)}
-                className="appearance-none rounded-lg border border-slate-700/80 bg-slate-900/60 py-1.5 pl-3 pr-8 text-sm font-medium text-slate-200 transition-colors hover:border-slate-600 focus:border-cyan-400/60"
+                className="rounded-lg border border-slate-700/80 bg-slate-900/60 px-3 py-1.5 text-sm font-medium text-slate-200 transition-colors hover:border-slate-600 focus:border-cyan-400/60"
               >
                 {coins.map((coin) => (
                   <option key={coin} value={coin}>{coin}</option>
                 ))}
               </select>
-              <span aria-hidden="true" className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-slate-400">▾</span>
             </div>
             <span className="text-xs text-slate-400">Latest quote and daily averages · refreshes every 5 min</span>
           </div>

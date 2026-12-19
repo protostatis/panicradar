@@ -67,7 +67,7 @@ const CustomTooltip = ({ active, payload }) => {
   return null;
 };
 
-const BeliefsChart = ({ beliefs, onSourceClick, showInactive = false }) => {
+const BeliefsChart = ({ beliefs, onSourceClick, showInactive = false, onToggleInactive }) => {
   const [sortBy, setSortBy] = useState('accuracy'); // 'accuracy', 'samples', 'name'
   const [filterType, setFilterType] = useState('all'); // 'all', 'Momentum', 'Contrarian', 'Neutral'
   const containerRef = useRef(null);
@@ -168,7 +168,22 @@ const BeliefsChart = ({ beliefs, onSourceClick, showInactive = false }) => {
             <h3 className="text-lg font-semibold text-slate-200">
               Source Accuracy
             </h3>
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-3">
+              {onToggleInactive && (
+                <label
+                  htmlFor="showInactive"
+                  className="inline-flex cursor-pointer items-center gap-2 text-xs text-slate-400"
+                >
+                  <input
+                    type="checkbox"
+                    id="showInactive"
+                    checked={showInactive}
+                    onChange={(e) => onToggleInactive(e.target.checked)}
+                    className="radar-focus rounded border-slate-600 bg-slate-700 text-cyan-500"
+                  />
+                  Show inactive
+                </label>
+              )}
               {/* Filter by Type */}
               <select
                 value={filterType}
@@ -202,7 +217,7 @@ const BeliefsChart = ({ beliefs, onSourceClick, showInactive = false }) => {
                 aria-label="Observed source accuracy by source"
                 width={containerWidth}
                 height={Math.max(300, chartData.length * 28)}
-                margin={{ top: 5, right: 30, left: 100, bottom: 5 }}
+                margin={{ top: 5, right: 16, left: 4, bottom: 5 }}
               >
               <CartesianGrid strokeDasharray="3 3" stroke="#334155" horizontal={false} />
               <XAxis
@@ -217,7 +232,10 @@ const BeliefsChart = ({ beliefs, onSourceClick, showInactive = false }) => {
                 dataKey="displayName"
                 stroke="#64748b"
                 tick={{ fill: '#94a3b8', fontSize: 11 }}
-                width={90}
+                tickFormatter={(value) =>
+                  containerWidth < 480 && value.length > 14 ? `${value.slice(0, 13)}…` : value
+                }
+                width={containerWidth < 480 ? 104 : 138}
               />
               <Tooltip content={<CustomTooltip />} />
 
@@ -239,7 +257,7 @@ const BeliefsChart = ({ beliefs, onSourceClick, showInactive = false }) => {
           </div>
 
           {/* Legend */}
-          <div className="flex items-center justify-center gap-6 mt-4 text-sm">
+          <div className="mt-4 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-sm">
             <span className="flex items-center gap-2">
               <span className="w-4 h-3 bg-green-500 rounded"></span>
               <span className="text-slate-400">Momentum ({stats.momentum})</span>

@@ -199,15 +199,32 @@ const News = () => {
       {/* Signal cards — with filtering + search */}
       {data.signals?.length > 0 && <SignalsSection signals={data.signals} briefingDate={data.date} />}
 
-      {/* Trending Coins + Top Losers */}
-      <Reveal>
-        <TrendingCoinsTable coins={data.trending_coins} losers={data.top_losers} />
-      </Reveal>
+      {/* Trending Coins + Top Losers — only render full section when present */}
+      {(data.trending_coins?.length > 0 || data.top_losers?.length > 0) && (
+        <Reveal>
+          <TrendingCoinsTable coins={data.trending_coins} losers={data.top_losers} />
+        </Reveal>
+      )}
 
-      {/* DeFi Signals */}
-      <Reveal>
-        <DefiSignalsSection signals={data.defi_signals} />
-      </Reveal>
+      {/* DeFi Signals — only render full section when present */}
+      {data.defi_signals?.length > 0 && (
+        <Reveal>
+          <DefiSignalsSection signals={data.defi_signals} />
+        </Reveal>
+      )}
+
+      {/* Compact single-line disclosure when optional scan sections had no entries today */}
+      {(!(data.trending_coins?.length > 0 || data.top_losers?.length > 0) ||
+        !(data.defi_signals?.length > 0)) && (
+        <div className="rounded-xl border border-slate-800/70 bg-slate-900/40 px-4 py-3 text-xs text-slate-400">
+          {!(data.trending_coins?.length > 0 || data.top_losers?.length > 0) &&
+          !(data.defi_signals?.length > 0)
+            ? 'No notable coin movers or on-chain DeFi signals surfaced in today’s daily scan.'
+            : !(data.trending_coins?.length > 0 || data.top_losers?.length > 0)
+              ? 'No coin mover data surfaced in today’s daily scan.'
+              : 'No on-chain DeFi signals surfaced in today’s daily scan.'}
+        </div>
+      )}
 
       {/* Market Context (stats only — narrative lives in the hero) */}
       <Reveal>

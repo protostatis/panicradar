@@ -110,7 +110,11 @@ const SourceTable = ({ sources, lastUpdated }) => {
   };
 
   const renderTable = (rows) => (
-    <div className="overflow-x-auto">
+    <div>
+      <p className="mb-2 text-xs text-slate-500 sm:hidden">
+        Swipe table horizontally to view accuracy, label, and 4h samples →
+      </p>
+      <div className="overflow-x-auto">
       <table className="w-full min-w-[640px] text-sm">
         <caption className="sr-only">
           Crypto sentiment sources with published weight, historical accuracy, label, and evaluated 4h outcome sample size
@@ -163,6 +167,7 @@ const SourceTable = ({ sources, lastUpdated }) => {
           ))}
         </tbody>
       </table>
+      </div>
     </div>
   );
 
@@ -170,7 +175,7 @@ const SourceTable = ({ sources, lastUpdated }) => {
     <div className="radar-panel p-5 sm:p-6">
       <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <h2 className="text-lg font-semibold text-slate-200">Source evidence</h2>
+          <h2 className="text-lg font-semibold text-slate-200">Tracked communities</h2>
           <p className="mt-1 text-xs leading-relaxed text-slate-500">
             {sources.length} tracked sources · {observedCount} with evaluated 4h outcome samples. Accuracy is historical alignment with later price moves.
           </p>

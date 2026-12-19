@@ -703,8 +703,8 @@ function renderMarkdown(text) {
       }
       return `<tr>${cells.map(c => `<td>${c}</td>`).join('')}</tr>`;
     })
-    // Wrap consecutive table rows
-    .replace(/((?:<tr>.*<\/tr>\n?)+)/g, '<table>$1</table>')
+    // Wrap consecutive table rows in a horizontally scrollable container
+    .replace(/((?:<tr>.*<\/tr>\n?)+)/g, '<div class="my-4 overflow-x-auto"><table>$1</table></div>')
     .replace(/<!-- table separator -->\n?/g, '')
     // First row of each table to th
     .replace(/<table><tr>(.*?)<\/tr>/g, (match, cells) => {
@@ -731,7 +731,7 @@ function renderMarkdown(text) {
     // Numbered lists
     .replace(/^\d+\. (.+)$/gm, '<li>$1</li>')
     // Paragraphs (lines not already wrapped)
-    .replace(/^(?!<[hupolta]|<li|<hr|<\/|$)(.+)$/gm, '<p>$1</p>')
+    .replace(/^(?!<[hupolta]|<li|<hr|<div|<\/|$)(.+)$/gm, '<p>$1</p>')
     // Clean up empty paragraphs
     .replace(/<p>\s*<\/p>/g, '')
     // Fix nested issues

@@ -1,5 +1,5 @@
-const TickerItem = ({ label, value, isPositive, isNegative }) => (
-  <span className="inline-flex min-w-[8.5rem] flex-1 basis-36 items-center justify-between gap-2 whitespace-nowrap rounded-full border border-slate-700/70 bg-slate-950/80 px-3 py-1.5 sm:justify-center">
+const TickerItem = ({ label, value, suffix, isPositive, isNegative }) => (
+  <span className="inline-flex min-w-0 items-center justify-between gap-2 whitespace-nowrap rounded-full border border-slate-700/70 bg-slate-950/80 px-3 py-1.5 sm:flex-1 sm:basis-32 sm:justify-center">
     <span className="text-[0.65rem] font-semibold uppercase tracking-[0.18em] text-slate-500">{label}</span>
     <span
       className={
@@ -7,6 +7,7 @@ const TickerItem = ({ label, value, isPositive, isNegative }) => (
       }
     >
       {value}
+      {suffix ? <span className="ml-1 text-[0.65rem] opacity-85">{suffix}</span> : null}
     </span>
   </span>
 );
@@ -14,12 +15,15 @@ const TickerItem = ({ label, value, isPositive, isNegative }) => (
 const MarketTicker = ({ context }) => {
   if (!context) return null;
 
+  const btcDir = context.btc_price_direction;
+  const mcapChange = context.market_cap_change;
   const items = [
     context.btc_price && {
       label: 'BTC',
       value: context.btc_price,
-      isPositive: context.btc_price_direction === 'up',
-      isNegative: context.btc_price_direction === 'down',
+      suffix: btcDir === 'up' ? '▲' : btcDir === 'down' ? '▼' : '',
+      isPositive: btcDir === 'up',
+      isNegative: btcDir === 'down',
     },
     context.eth_price && { label: 'ETH', value: context.eth_price },
     context.sol_price && { label: 'SOL', value: context.sol_price },
@@ -29,8 +33,9 @@ const MarketTicker = ({ context }) => {
     context.market_cap && {
       label: 'MCAP',
       value: context.market_cap,
-      isPositive: context.market_cap_change?.startsWith('+'),
-      isNegative: context.market_cap_change?.startsWith('-'),
+      suffix: mcapChange && !String(context.market_cap).includes(mcapChange) ? mcapChange : '',
+      isPositive: mcapChange?.startsWith('+'),
+      isNegative: mcapChange?.startsWith('-'),
     },
     context.volume_24h && { label: 'VOL 24H', value: context.volume_24h },
     context.btc_dominance && { label: 'BTC.D', value: context.btc_dominance },
@@ -49,19 +54,21 @@ const MarketTicker = ({ context }) => {
   return (
     <div className="rounded-2xl border border-slate-800 bg-slate-950/80 p-2 shadow-lg shadow-slate-950/30">
       <div
-        className="flex flex-wrap items-center gap-2 font-mono text-xs"
+        className="flex flex-col gap-2 font-mono text-xs sm:flex-row sm:flex-wrap sm:items-center"
         role="group"
         aria-label="Daily market snapshot prices"
       >
         <span
-          className="inline-flex shrink-0 items-center rounded-full border border-emerald-400/20 bg-slate-950 px-3 py-1.5 text-[0.65rem] font-semibold uppercase tracking-[0.18em] text-cyan-300"
+          className="inline-flex w-fit shrink-0 items-center rounded-full border border-emerald-400/20 bg-slate-950 px-3 py-1.5 text-[0.65rem] font-semibold uppercase tracking-[0.18em] text-cyan-300"
           title="Snapshot captured by the daily scan, separate from the live dashboard feed"
         >
           Daily snapshot
         </span>
-        {items.map((item, i) => (
-          <TickerItem key={`${item.label}-${i}`} {...item} />
-        ))}
+        <div className="grid grid-cols-2 gap-2 sm:contents">
+          {items.map((item, i) => (
+            <TickerItem key={`${item.label}-${i}`} {...item} />
+          ))}
+        </div>
       </div>
     </div>
   );

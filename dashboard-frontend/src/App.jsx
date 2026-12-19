@@ -17,8 +17,9 @@ import PortfolioReplay from './pages/PortfolioReplay';
 import usePageTracking from './hooks/usePageTracking';
 
 const footerLinks = [
-  { to: '/news', label: 'Daily briefing' },
-  { to: '/dashboard', label: 'Live dashboard' },
+  { to: '/news', label: 'Briefing' },
+  { to: '/dashboard', label: 'Dashboard' },
+  { to: '/portfolio', label: 'Portfolio' },
   { to: '/learn', label: 'Learn' },
   { to: '/sources', label: 'Sources' },
   { to: '/beliefs', label: 'Beliefs' },
