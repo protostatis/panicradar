@@ -102,3 +102,13 @@ there is no scheduler activation. The checkpoint format is
 ensemble list of state/mu/sd members). Do not commit checkpoints or claim PIT audit
 unless the input provenance supports it. The CLI requires PIT audit by default;
 `--allow-non-pit-audit` is audit-only and must not be used for an operational run.
+
+## Preflight and snapshot diagnostics
+
+`verify_portfolio_activation.py` is a read-only preflight for captured input,
+checkpoint manifest, checkpoint adapter dry-run inference, M2 store, forward ledger
+and backup. Scheduler, alerting and restore-drill gates require explicit operator
+acknowledgement; the preflight does not validate those claims. It returns nonzero
+unless every gate passes or is acknowledged. `build_m2_snapshot_diagnostics.py`
+converts a recorded M2 snapshot into panel-compatible diagnostics with recorded
+cutoff/audit metadata while keeping unavailable evidence explicit.

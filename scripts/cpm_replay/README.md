@@ -33,6 +33,9 @@ scripts/cpm_replay/
   build_replay_dashboard.py   # joins datasets + seed runs -> JSON + HTML
   build_portfolio_models.py   # stdlib-only: reviewed replay JSON -> /portfolio artifact
   build_portfolio_diagnostics.py # stdlib-only: latest diagnostics -> /portfolio diagnostics bundle
+  build_m2_snapshot_diagnostics.py # recorded M2 snapshot -> panel diagnostics with input metadata
+  evaluate_research_gates.py  # provisional research-gate evaluation report
+  verify_portfolio_activation.py # read-only M2/M4 activation preflight
   replay_template.html        # full HTML/CSS/JS source; __DATA__ placeholder
   algorithms_template.html    # LaTeX-style mini paper -> public/replay/algorithms.html
   fast_replay.py              # vectorized weekly replay for one or more seeds

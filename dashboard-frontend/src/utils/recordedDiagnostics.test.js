@@ -202,3 +202,24 @@ test('historical diagnostics history resolves selected date with shared metadata
   });
   assert.equal(bad, null);
 });
+
+test('recorded M2 inputs metadata is accepted and validated', () => {
+  const withInputs = {
+    ...fixture,
+    inputs: {
+      status: 'recorded',
+      cutoff: '2026-12-14T00:00:00+00:00',
+      input_audit_status: 'pit-audited',
+      input_fingerprint: 'sha256:fixture',
+      input_available_at: '2026-12-14T00:00:00+00:00',
+      input_captured_at: '2026-12-14T00:00:00+00:00',
+    },
+  };
+  const parsed = parseRecordedDiagnostics(withInputs);
+  assert.ok(parsed);
+  assert.equal(parsed.inputs.input_audit_status, 'pit-audited');
+  assert.equal(
+    parseRecordedDiagnostics({ ...withInputs, inputs: { ...withInputs.inputs, cutoff: {} } }),
+    null,
+  );
+});
