@@ -20,11 +20,14 @@ existing databases when opened by `ForwardLedger`. This makes the ledger
 tamper-evident, not a substitute for database access controls or backups.
 
 Timestamps must be timezone-aware and are normalized to UTC. Publisher must set
-`window_start >= published_at`, `input_cutoff <= published_at`, and start < end.
+`input_cutoff <= published_at < window_start < window_end`.
 Weights and benchmark vectors are ordered BTC, ETH, USD, nonnegative and sum to one.
 The return window convention is an explicit half-open interval `[window_start,
-window_end)` provided by the publisher; the weekly UTC cutover is not yet wired to
-an operational publisher. For price endpoints, asset simple return is `end/start-1`.
+window_end)` provided by the publisher; the cron publisher derives it deterministically
+from the M2 cutoff as `[cutoff+7d, cutoff+14d)`, requires at least a 24h publication
+lead, rejects timing overrides, and rejects timestamps not strictly after publication.
+The ledger also rejects overlapping windows across published decisions atomically
+(adjacent half-open windows are allowed). For price endpoints, asset simple return is `end/start-1`.
 Portfolio gross return is target-weighted asset return. Turnover is L1 distance
 from the explicitly recorded pre-decision holdings (avoids assuming target weights
 are prior weights). Cost is `cost_bps/10000 * L1 turnover`, deducted from gross.
@@ -43,7 +46,8 @@ ledger = ForwardLedger("forward-paper.sqlite")
 
 Tests use temporary/in-memory SQLite only. No production database was modified.
 SQLite uniqueness and write transactions cover concurrent retries on a shared file;
-WAL and a busy timeout are enabled. The service currently uses SQLite through its
+Rollback-journal (DELETE) mode and a busy timeout are enabled so a clean
+ledger can be read from a read-only directory/mount with `mode=ro`. The service currently uses SQLite through its
 own async storage conventions, but this ledger is synchronous and not hooked into
 service startup or migrations to avoid an unreviewed deployment schema change.
 
@@ -60,10 +64,11 @@ service startup or migrations to avoid an unreviewed deployment schema change.
 * M1/M3 read `get(decision_id)` or `list_decisions()` (publication order) from this
   ledger, label source as forward paper, preserve `pending`/`unavailable`, and
   never merge with replay.
-* No live model publisher, authorized data provider, weekly scheduling, API/UI
-  integration, production migration, or real forward publication exists yet. This
-  is a foundational persistence/domain implementation, **not operational M4
-  completion**. No schedule was enabled and no production records were written.
+* The disabled-by-default cron wrapper, phase preflights, read-only API/UI, and
+  backup/admin CLIs are implemented; however no authorized data provider, live
+  schedule activation, production migration, or real forward publication exists
+  yet. This is engineering-ready, **not operational M4 completion**. No schedule
+  was enabled and no production records were written.
 
 ## Local administration and publication CLI
 

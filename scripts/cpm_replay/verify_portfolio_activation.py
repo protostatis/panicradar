@@ -97,8 +97,51 @@ def _check_ledger(path: Path):
         return _result("invalid", reason=str(exc))
 
 
+PHASES = ("activation", "weekly", "publish", "outcomes", "backup")
+PHASE_REQUIRED_CHECKS = {
+    "activation": (
+        "captured_input",
+        "checkpoint_manifest",
+        "adapter_inference",
+        "m2_store",
+        "forward_ledger",
+        "ledger_backup",
+        "scheduler",
+        "alerting",
+        "backup_restore_drill",
+    ),
+    "weekly": (
+        "captured_input",
+        "checkpoint_manifest",
+        "adapter_inference",
+        "scheduler",
+        "alerting",
+        "backup_restore_drill",
+    ),
+    "publish": (
+        "forward_ledger",
+        "scheduler",
+        "alerting",
+        "backup_restore_drill",
+    ),
+    "outcomes": (
+        "forward_ledger",
+        "scheduler",
+        "alerting",
+        "backup_restore_drill",
+    ),
+    "backup": (
+        "forward_ledger",
+        "scheduler",
+        "alerting",
+        "backup_restore_drill",
+    ),
+}
+
+
 def verify(
     *,
+    phase: str = "activation",
     input_file: str | None = None,
     checkpoint_manifest: str | None = None,
     m2_store: str | None = None,
@@ -109,6 +152,8 @@ def verify(
     acknowledge_backup_restore: bool = False,
     now: datetime | None = None,
 ):
+    if phase not in PHASES:
+        raise ValueError(f"phase must be one of {', '.join(PHASES)}")
     now = now or datetime.now(timezone.utc)
     if now.tzinfo is None:
         raise ValueError("now must be timezone-aware")
@@ -187,13 +232,18 @@ def verify(
             checks["adapter_inference"] = _result("pass", weights=weights)
         except Exception as exc:
             checks["adapter_inference"] = _result("invalid", reason=str(exc))
-    ready = all(
-        item["status"] in ("pass", "manual_acknowledged", "available")
-        for item in checks.values()
-    )
+    required = PHASE_REQUIRED_CHECKS[phase]
+    accepted = {"pass", "manual_acknowledged"}
+    if phase == "activation":
+        accepted.add("available")
+    ready = all(checks[name]["status"] in accepted for name in required)
+    if phase == "weekly" and checks["m2_store"]["status"] == "invalid":
+        ready = False
     return {
         "schema": "panicradar.activation_readiness.v1",
+        "phase": phase,
         "activation_ready": ready,
+        "required_checks": list(required),
         "checks": checks,
         "note": (
             "Read-only preflight; manual acknowledgements are attestations, not independent "
@@ -204,6 +254,7 @@ def verify(
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--phase", choices=PHASES, default="activation")
     parser.add_argument("--input-file")
     parser.add_argument("--checkpoint-manifest")
     parser.add_argument("--m2-store")
@@ -217,6 +268,7 @@ def main():
     try:
         now = _parse_utc(args.now, "now") if args.now else datetime.now(timezone.utc)
         result = verify(
+            phase=args.phase,
             input_file=args.input_file,
             checkpoint_manifest=args.checkpoint_manifest,
             m2_store=args.m2_store,

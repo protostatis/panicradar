@@ -151,7 +151,7 @@ def test_publication_cli_dry_run_and_apply(tmp_path: Path) -> None:
         "--published-at",
         "2026-12-15T00:00:00Z",
         "--window-start",
-        "2026-12-15T00:00:00Z",
+        "2026-12-15T01:00:00Z",
         "--window-end",
         "2026-12-22T00:00:00Z",
     )

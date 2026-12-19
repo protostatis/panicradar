@@ -104,6 +104,13 @@ class DiagnosticsTest(unittest.TestCase):
         self.assertIn("parseDiagnosticsBundle", page)
         self.assertIn("resolveRecordedDiagnostics", page)
         self.assertIn("candidate.provenance.source === selectedModel.source", page)
+        self.assertIn("WeeklyInferenceSection", page)
+        weekly = (
+            ROOT / "dashboard-frontend/src/components/portfolio/WeeklyInferenceSection.jsx"
+        ).read_text()
+        self.assertIn("/api/portfolio/weekly-diagnostics", weekly)
+        self.assertIn("evidenceLabel=\"Weekly inference evidence\"", weekly)
+        self.assertIn("stale_reason", weekly)
 
 
     def test_history_supports_historical_frame_selection(self):

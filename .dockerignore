@@ -54,8 +54,11 @@ tests/
 test_*.py
 *_test.py
 
-# Research artifacts (not needed in runtime images)
-scripts/cpm_replay/
+# Research data/results/binaries (worker Python code stays in runtime images)
+scripts/cpm_replay/datasets/
+scripts/cpm_replay/out/
+scripts/cpm_replay/ppo/checkpoints/
+scripts/cpm_replay/ppo_macro/runs/
 
 # Node (for frontend, handled separately)
 node_modules/

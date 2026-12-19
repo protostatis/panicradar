@@ -165,6 +165,47 @@ def test_activation_verifier_full_fixture_is_read_only(tmp_path):
     )
     assert ready["activation_ready"] is True
     assert ready["checks"]["adapter_inference"]["status"] == "pass"
+    weekly = verify(
+        phase="weekly",
+        input_file=str(input_file), checkpoint_manifest=str(manifest),
+        m2_store=str(store),
+        acknowledge_scheduler=True, acknowledge_alerting=True,
+        acknowledge_backup_restore=True,
+        now=datetime(2025, 1, 8, tzinfo=timezone.utc),
+    )
+    assert weekly["activation_ready"] is True
+    publish = verify(
+        phase="publish",
+        forward_ledger=str(ledger_path),
+        acknowledge_scheduler=True, acknowledge_alerting=True,
+        acknowledge_backup_restore=True,
+        now=datetime(2025, 1, 8, tzinfo=timezone.utc),
+    )
+    assert publish["activation_ready"] is True
+
+
+def test_cron_phases_fail_closed_and_scope_required_checks():
+    from scripts.cpm_replay.verify_portfolio_activation import verify
+
+    weekly = verify(
+        phase="weekly",
+        now=datetime(2025, 1, 8, tzinfo=timezone.utc),
+    )
+    assert weekly["phase"] == "weekly"
+    assert weekly["activation_ready"] is False
+    assert weekly["checks"]["captured_input"]["status"] == "missing"
+    assert "m2_store" not in weekly["required_checks"]
+
+    publish = verify(
+        phase="publish",
+        now=datetime(2025, 1, 8, tzinfo=timezone.utc),
+    )
+    assert publish["activation_ready"] is False
+    assert publish["checks"]["forward_ledger"]["status"] == "missing"
+    assert publish["checks"]["scheduler"]["status"] == "manual_required"
+
+    with pytest.raises(ValueError):
+        verify(phase="unknown")
 
 
 def test_activation_verifier_rejects_late_capture_against_runner_cutoff(tmp_path):

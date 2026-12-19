@@ -174,7 +174,7 @@ class SnapshotStore:
         try:
             conn.executescript(
                 """
-                PRAGMA journal_mode=WAL;
+                PRAGMA journal_mode=DELETE;
                 CREATE TABLE IF NOT EXISTS snapshots (
                   run_id TEXT PRIMARY KEY,
                   cutoff TEXT NOT NULL,

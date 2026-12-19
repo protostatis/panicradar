@@ -43,7 +43,7 @@ class ForwardLedger:
         self.db = sqlite3.connect(str(path), timeout=30, isolation_level=None)
         self.db.row_factory = sqlite3.Row
         self.db.execute("PRAGMA foreign_keys=ON")
-        self.db.execute("PRAGMA journal_mode=WAL")
+        self.db.execute("PRAGMA journal_mode=DELETE")
         self.db.executescript("""
             CREATE TABLE IF NOT EXISTS published_decisions (
               decision_id TEXT PRIMARY KEY,
@@ -106,8 +106,8 @@ class ForwardLedger:
             or not cost_rule
         ):
             raise LedgerError("decision/model/run/input/cost identities are required")
-        if cutoff > pub or start < pub or end <= start:
-            raise LedgerError("require input cutoff <= publication <= window start < window end")
+        if cutoff > pub or start <= pub or end <= start:
+            raise LedgerError("require input cutoff <= publication < window start < window end")
 
         def checked(values: Mapping[str, float], name: str) -> dict[str, float]:
             if tuple(values.keys()) != ASSETS:
@@ -155,6 +155,13 @@ class ForwardLedger:
                     )
                 self.db.execute("ROLLBACK")
                 return False
+            overlap = self.db.execute(
+                "SELECT decision_id FROM published_decisions "
+                "WHERE window_start < ? AND window_end > ? LIMIT 1",
+                (data["window_end"], data["window_start"]),
+            ).fetchone()
+            if overlap:
+                raise LedgerError("return window overlaps an existing published decision")
             self.db.execute(
                 """INSERT INTO published_decisions
                 (decision_id,published_at,model_version,run_id,weights_json,benchmark_json,cost_bps,
