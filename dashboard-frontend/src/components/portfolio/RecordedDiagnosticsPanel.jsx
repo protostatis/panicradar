@@ -105,7 +105,12 @@ export default function RecordedDiagnosticsPanel({ diagnostics }) {
       </div>
 
       <div className="grid gap-3 border-t border-slate-800/80 pt-4 text-xs sm:grid-cols-2">
-        <p><span className="font-medium text-slate-300">Inputs:</span> {diagnostics.inputs.status === 'unavailable' ? diagnostics.inputs.reason : 'Recorded in source artifact.'}</p>
+        <p>
+          <span className="font-medium text-slate-300">Inputs:</span>{' '}
+          {diagnostics.inputs.status === 'unavailable'
+            ? diagnostics.inputs.reason
+            : `cutoff ${diagnostics.inputs.cutoff} · audit ${diagnostics.inputs.input_audit_status} · fingerprint ${diagnostics.inputs.input_fingerprint}`}
+        </p>
         <p>
           <span className="font-medium text-slate-300">Costs:</span>{' '}
           {diagnostics.costs.status === 'unavailable'

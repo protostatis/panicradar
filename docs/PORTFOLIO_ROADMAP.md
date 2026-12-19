@@ -1,8 +1,10 @@
 # PanicRadar Model Portfolio roadmap
 
-**Next: M1 — historical model integration.** The goal is a weekly paper portfolio
-where readers can see what a model allocated, what changed, what evidence is
-available, and how prior decisions performed. No wallet connection or order execution.
+**Status:** M1 is shipped and all offline M2–M4 tooling is implemented; activation
+remains gated on approved external inputs/checkpoint and operational review. The goal
+is a weekly paper portfolio where readers can see what a model allocated, what
+changed, what evidence is available, and how prior decisions performed. No wallet
+connection or order execution.
 
 ## Starting point
 
@@ -15,8 +17,9 @@ panic-rule dashboard at `/portfolio` and a separate research replay at
 
 - M1 historical model dashboard: PR #138 (replay-backed artifact and `/portfolio` UI).
 - M2 private weekly inference scaffold: PR #141 (inactive until provider/checkpoint/activation gates are met).
-- M3 recorded diagnostics artifact and panel: PR #140, with `/portfolio` diagnostics panel and historical frame selection; input snapshots/cutoffs and real feature attribution remain pending M2/M3 work.
-- M4 immutable forward ledger foundation: PR #139; read-only API and `/portfolio` paper section are surfaced separately. No forward records are currently published and no production activation/live signals are enabled.
+- M3 recorded diagnostics artifact and panel: PR #140, with `/portfolio` diagnostics panel and historical frame selection; M2 snapshot diagnostics now carry recorded cutoff/audit input metadata, while replay-only inputs and real feature attribution remain explicitly unavailable.
+- M4 immutable forward ledger foundation: PR #139; read-only API and `/portfolio` paper section are surfaced separately. PR #156 added checkpoint-backed inference adapter, private run/publication/outcome CLIs, and ledger admin/backup tooling. No forward records are currently published and no production activation/live signals are enabled.
+- Closure tooling: `evaluate_research_gates.py` produces a provisional gate report with missing-evidence gates explicitly marked; `verify_portfolio_activation.py` performs a read-only activation preflight; `build_m2_snapshot_diagnostics.py` turns a recorded M2 snapshot into panel-compatible diagnostics with recorded cutoff/audit input metadata.
 
 ## M1 — Drive the dashboard from replay artifacts · Next
 
@@ -94,11 +97,13 @@ result, and a retry or later model revision cannot rewrite a published decision.
 
 ## Implementation status / external activation gates
 
-The repository now has a checkpoint-backed inference adapter and explicit private
-run, M2-to-M4 publication, and local ledger administration CLIs. These are offline
-building blocks, not activation. Remaining gates are an approved real PIT input
-provider and provenance, an approved checkpoint manifest, demonstrated failure and
-recovery with those inputs, operator-reviewed production migration, scheduler and
-alerting, automated backup/restore drills, and the first eligible forward record.
-No live provider or schedule was enabled and no forward record was created by this
-implementation.
+All code-automatable pieces are now present: checkpoint-backed inference adapter,
+explicit private run, M2-to-M4 publication, outcome evaluator, local ledger
+administration/backup CLIs, provisional research-gate evaluator, read-only activation
+preflight, and M2-snapshot diagnostics with recorded input metadata. These are
+offline building blocks, not activation. Remaining gates are an approved real PIT
+input provider/data with provenance, an approved checkpoint manifest, demonstrated
+failure and recovery with those inputs, operator-reviewed production migration,
+scheduler and alerting, automated backup/restore drills, completion of the
+pre-registered research gates, and the first eligible forward record. No live
+provider or schedule was enabled and no forward record was created.

@@ -150,6 +150,11 @@ export const parseRecordedDiagnostics = (raw) => {
   for (const key of ['inputs', 'costs', 'policy_sensitivity', 'feature_attribution']) {
     if (!validStatus(raw[key])) return null;
   }
+  if (raw.inputs.status !== 'unavailable') {
+    for (const field of ['cutoff', 'input_fingerprint', 'input_audit_status', 'input_available_at', 'input_captured_at']) {
+      if (!isString(raw.inputs[field]) || !raw.inputs[field]) return null;
+    }
+  }
   if (raw.costs.status !== 'unavailable') {
     if (!isFiniteNumber(raw.costs.cost_bps) || raw.costs.cost_bps < 0) return null;
     if (raw.costs.units !== undefined && !isString(raw.costs.units)) return null;

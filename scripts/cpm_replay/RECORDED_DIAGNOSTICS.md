@@ -43,3 +43,27 @@ supply those snapshots and explicitly computed, documented perturbation tests.
 M4 publication/forward-ledger traceability is separate and not asserted by
 this replay-derived artifact. These deliverables are integration-ready, not a
 claim that roadmap M3 is complete in the UI.
+
+## M2 snapshot evidence hook
+
+`build_m2_snapshot_diagnostics.py` converts a recorded M2 snapshot (from a JSON file
+or read-only current M2 SQLite store) into panel-compatible diagnostics. It records
+cutoff, input fingerprint, audit status, availability/capture timestamps, weights,
+and cost assumptions while keeping prior-frame delta, seed disagreement, policy
+sensitivity, and feature attribution explicitly unavailable. `recordedDiagnostics.js`
+validates these recorded input fields and `RecordedDiagnosticsPanel` displays them.
+This does not create a live forward record or claim PIT validation.
+
+```bash
+python scripts/cpm_replay/build_m2_snapshot_diagnostics.py   --m2-store var/private_weekly_portfolio.sqlite3 --out /tmp/m2-diagnostics.json
+```
+
+## Research gates and activation preflight
+
+`evaluate_research_gates.py` emits a provisional gate JSON report (materiality,
+risk-matched, robustness, optional DSR with explicit trial count, H3 incrementality)
+and marks gates requiring protocol/PIT evidence as `insufficient_evidence`.
+`verify_portfolio_activation.py` performs a read-only preflight over captured input,
+checkpoint manifest, adapter dry-run inference, M2 store, forward ledger, and backup;
+manual scheduler/alerting/restore gates require explicit operator acknowledgement.
+Neither script activates a provider, schedule, or live forward record.
