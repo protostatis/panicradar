@@ -167,3 +167,80 @@ def test_publication_cli_dry_run_and_apply(tmp_path: Path) -> None:
         assert len(ledger.list_decisions()) == 1
     finally:
         ledger.close()
+
+
+def test_private_run_records_checkpoint_init_failure(tmp_path: Path) -> None:
+    import hashlib
+    import os
+
+    from scripts.cpm_replay.m2_adapters import INPUT_SCHEMA
+    from scripts.cpm_replay.weekly_inference import SnapshotStore
+
+    cutoff = "2025-01-06T00:00:00+00:00"
+    payload = {
+        "feature_set": "price+macro",
+        "obs_dim": 41,
+        "features": [0.0] * 38,
+        "prev_weights": [1.0, 0.0, 0.0],
+    }
+    input_file = tmp_path / "inputs.json"
+    input_file.write_text(
+        json.dumps(
+            {
+                "schema": INPUT_SCHEMA,
+                "cutoff": cutoff,
+                "available_at": cutoff,
+                "captured_at": cutoff,
+                "audit_status": "pit-audited",
+                "payload": payload,
+                "fingerprint": "sha256:"
+                + hashlib.sha256(
+                    json.dumps(
+                        payload, sort_keys=True, separators=(",", ":"), allow_nan=False
+                    ).encode()
+                ).hexdigest(),
+            }
+        )
+    )
+    missing_manifest = tmp_path / "missing.json"
+    store_path = tmp_path / "store.sqlite"
+    store = SnapshotStore(store_path)
+    valid = {
+        "run_id": "prior-valid",
+        "decision_date": "2025-01-06",
+        "cutoff": cutoff,
+        "assets": ["BTC", "ETH", "USD"],
+        "weights": {"BTC": 0.5, "ETH": 0.3, "USD": 0.2},
+        "model": "ppo_macro_wf_early",
+        "variant": "early_yearly_walkforward_macro",
+        "model_version": "v1",
+        "input_fingerprint": "sha256:input",
+        "input_available_at": cutoff,
+        "input_captured_at": cutoff,
+        "costs": {"cost_bps": 10, "cost_rule": "10bps-per-unit-L1"},
+        "status": "valid",
+    }
+    assert store.publish(valid)
+    result = subprocess.run(
+        [
+            sys.executable,
+            str(ROOT / "scripts/cpm_replay/run_weekly_inference.py"),
+            "--input-file",
+            str(input_file),
+            "--checkpoint-manifest",
+            str(missing_manifest),
+            "--store",
+            str(store_path),
+            "--now",
+            "2025-01-08T00:00:00Z",
+        ],
+        cwd=ROOT,
+        env={**os.environ, "PANICRADAR_PRIVATE_RUN": "1"},
+        text=True,
+        capture_output=True,
+    )
+    assert result.returncode == 1
+    assert [e["status"] for e in store.events()] == ["failed"]
+    current = store.current()
+    assert current["run_id"] == "prior-valid"
+    assert current["visibility_status"] == "stale"
