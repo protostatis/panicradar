@@ -29,6 +29,21 @@ closed and records the failed run rather than inventing an allocation.
 
 ## Commands and tests
 
+`m2_adapters.py` provides offline prerequisite checks only. An explicitly
+provided `panicradar.weekly_inputs.v1` JSON snapshot is read-only and requires
+timezone-aware timestamps, object payload, and a `sha256:` fingerprint of
+canonical JSON (sorted keys, compact separators, NaN forbidden). Its cutoff
+must match the request. A `panicradar.checkpoint_manifest.v1` manifest checks
+model/variant, nonempty version, relative artifact path, and SHA-256; it never
+loads or executes the checkpoint.
+
+```bash
+python scripts/cpm_replay/m2_adapters.py --input-file captured-inputs.json
+python scripts/cpm_replay/m2_adapters.py --checkpoint-manifest checkpoint.json
+```
+
+CLI output is metadata only, not input payload or checkpoint contents.
+
 ```bash
 cd scripts/cpm_replay
 uv run --quiet --python 3.11 --with pytest python -m pytest \
@@ -51,10 +66,14 @@ A future private scheduler can invoke `run_once` (or the CLI once provider and
 model adapters are wired) weekly after the cutoff, with an operator alert
 channel and backup/restore for the SQLite file. Same-cutoff immutability, default
 14-day input freshness, optional `pit-audited` enforcement, and optional approved
-version allowlisting are implemented. Before activation:
+version allowlisting are implemented. Before activation, external blockers remain:
 
 - Provision and independently verify provider/checkpoint provenance and approval
   manifests; policy gates cannot establish the truth of caller-supplied metadata.
+- Obtain approved, licensing-cleared real PIT input data and verify macro
+  vintage validity; fixture snapshots are not production data.
+- Implement a real model adapter that loads the approved checkpoint after
+  manifest verification; manifest verification alone performs no inference.
 - Make snapshot/event updates a single transaction and ensure failed events
   cannot prevent alert delivery; an older failure must not mask a newer valid
   cutoff, and a recovery must clear failure staleness.
