@@ -34,7 +34,7 @@ def main() -> int:
         store_path = Path(a.store).resolve()
         if not store_path.is_file():
             raise ValueError("M2 snapshot store is unavailable")
-        reader = sqlite3.connect(f"file:{store_path}?mode=ro", uri=True)
+        reader = sqlite3.connect(store_path.as_uri() + "?mode=ro", uri=True)
         try:
             row = reader.execute(
                 "SELECT body FROM current_snapshot JOIN snapshots USING(run_id) WHERE singleton=1"

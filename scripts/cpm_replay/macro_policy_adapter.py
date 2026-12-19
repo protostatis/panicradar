@@ -5,8 +5,12 @@ from __future__ import annotations
 import math
 from typing import Any
 
-from .m2_adapters import verify_checkpoint_manifest
-from .weekly_inference import ASSETS, Inputs, ModelUnavailableError
+try:
+    from .m2_adapters import verify_checkpoint_manifest
+    from .weekly_inference import ASSETS, Inputs, ModelUnavailableError
+except ImportError:  # direct script/test import from scripts/cpm_replay
+    from m2_adapters import verify_checkpoint_manifest
+    from weekly_inference import ASSETS, Inputs, ModelUnavailableError
 
 CHECKPOINT_SCHEMA = "panicradar.macro_policy_checkpoint.v1"
 
@@ -22,7 +26,10 @@ class MacroPolicyAdapter:
         try:
             import torch
 
-            from .ppo_macro.ppo_lib import ActorCritic
+            try:
+                from .ppo_macro.ppo_lib import ActorCritic
+            except ImportError:
+                from ppo_macro.ppo_lib import ActorCritic
         except (ImportError, ModuleNotFoundError) as exc:
             raise ModelUnavailableError("Torch is unavailable for macro inference") from exc
         payload = inputs.payload

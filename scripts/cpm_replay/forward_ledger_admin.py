@@ -19,7 +19,7 @@ TRIGGERS = {
 
 
 def verify(path):
-    c = sqlite3.connect(f"file:{Path(path).resolve()}?mode=ro", uri=True)
+    c = sqlite3.connect(Path(path).resolve().as_uri() + "?mode=ro", uri=True)
     try:
         integrity = c.execute("PRAGMA integrity_check").fetchone()[0]
         tables = {x[0] for x in c.execute("SELECT name FROM sqlite_master WHERE type='table'")}
@@ -47,7 +47,7 @@ def main():
             result = verify(path)
         elif a.command == "status":
             verify(path)
-            c = sqlite3.connect(f"file:{path.resolve()}?mode=ro", uri=True)
+            c = sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True)
             try:
                 result = {
                     "decisions": c.execute("select count(*) from published_decisions").fetchone()[
@@ -64,7 +64,7 @@ def main():
             if out.exists():
                 raise ValueError("refusing to overwrite backup destination")
             verify(path)
-            src = sqlite3.connect(f"file:{path.resolve()}?mode=ro", uri=True)
+            src = sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True)
             dst = sqlite3.connect(out)
             try:
                 src.backup(dst)
