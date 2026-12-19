@@ -21,7 +21,7 @@ def main() -> int:
     p.add_argument("--store", required=True)
     p.add_argument("--ledger", required=True)
     p.add_argument("--benchmark", required=True)
-    p.add_argument("--previous-weights", required=True)
+    p.add_argument("--previous-weights")
     p.add_argument("--published-at", required=True)
     p.add_argument("--window-start", required=True)
     p.add_argument("--window-end", required=True)
@@ -65,6 +65,13 @@ def main() -> int:
             return 0
         ledger = ForwardLedger(a.ledger)
         try:
+            if a.previous_weights is None:
+                decisions = ledger.list_decisions()
+                if not decisions:
+                    raise ValueError("--previous-weights required for first forward publication")
+                previous_weights = decisions[-1]["weights"]
+            else:
+                previous_weights = obj(a.previous_weights)
             created = publish_validated_snapshot(
                 ledger,
                 snapshot,
@@ -72,7 +79,7 @@ def main() -> int:
                 window_start=a.window_start,
                 window_end=a.window_end,
                 benchmark=obj(a.benchmark),
-                previous_weights=obj(a.previous_weights),
+                previous_weights=previous_weights,
                 decision_id=a.decision_id,
                 input_cutoff=a.input_cutoff,
                 cost_rule=a.cost_rule,

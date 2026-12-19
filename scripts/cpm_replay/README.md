@@ -232,3 +232,10 @@ after refreshing data:
   keyboard controls. The builder injects `out/cpm_replay_data.json` into the
   `__DATA__` placeholder.
 - No external JS/CSS dependencies; the HTML/CSS/JS is self-contained.
+
+## Server cron wiring
+
+`deploy/portfolio-weekly.sh` (installed by `deploy/release.sh`) runs weekly
+inference, outcome evaluation, and forward-ledger backup modes from cron using
+`/opt/crypto-sentiment/portfolio.env`; it is disabled by default. See
+[`docs/PORTFOLIO_CRON.md`](../../docs/PORTFOLIO_CRON.md).

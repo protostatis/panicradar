@@ -24,7 +24,11 @@ sudo mkdir -p \
   /opt/crypto-sentiment/logs \
   /opt/crypto-sentiment/run \
   /opt/crypto-sentiment/run/reddit-solver \
-  /opt/crypto-sentiment/scripts
+  /opt/crypto-sentiment/scripts \
+  /opt/crypto-sentiment/portfolio/inputs \
+  /opt/crypto-sentiment/portfolio/checkpoint \
+  /opt/crypto-sentiment/portfolio/prices \
+  /opt/crypto-sentiment/portfolio/backups
 sudo chown -R ec2-user:ec2-user /opt/crypto-sentiment
 
 # Serialize with deploy/ensure-reddit-transport.sh, which may reconcile the
@@ -509,7 +513,9 @@ docker run -d --name crypto-api --restart unless-stopped \
   --network-alias api \
   -v /opt/crypto-sentiment/data:/app/data \
   -v /opt/crypto-sentiment/logs:/app/logs \
+  -v /opt/crypto-sentiment/portfolio:/app/portfolio:ro \
   -e DATABASE_PATH=/app/data/sentiment.db \
+  -e PANICRADAR_FORWARD_LEDGER_PATH=/app/portfolio/forward.sqlite \
   crypto-sentiment-api:current
 
 echo "Waiting for API to be healthy..."
@@ -710,28 +716,40 @@ chmod +x \
   deploy/backup-db.sh \
   deploy/ensure-reddit-transport.sh \
   deploy/alert-pipeline-health.sh \
+  deploy/portfolio-weekly.sh \
   scripts/daily_traffic_report.sh
 sudo mkdir -p /opt/crypto-sentiment/reports
 # Cron must not execute scripts from the checkout that is replaced before this
 # release is verified. Install stable copies only after runtime checks passed.
 install -m 755 deploy/ensure-reddit-transport.sh /opt/crypto-sentiment/scripts/ensure-reddit-transport.sh
 install -m 755 deploy/alert-pipeline-health.sh /opt/crypto-sentiment/scripts/alert-pipeline-health.sh
+install -m 755 deploy/portfolio-weekly.sh /opt/crypto-sentiment/scripts/portfolio-weekly.sh
+if [ ! -f /opt/crypto-sentiment/portfolio.env.example ]; then
+  install -m 644 deploy/portfolio.env.example /opt/crypto-sentiment/portfolio.env.example
+fi
 BACKUP_CRON="0 0 * * * /home/ec2-user/crypto_sentiment_crawler/deploy/backup-db.sh >> /opt/crypto-sentiment/logs/backup.log 2>&1"
 TRAFFIC_CRON="5 0 * * * REPORT_EMAIL_TO=protostatis.dev@gmail.com REPORT_EMAIL_FROM=protostatis.dev@gmail.com /home/ec2-user/crypto_sentiment_crawler/scripts/daily_traffic_report.sh >> /opt/crypto-sentiment/logs/traffic_report.log 2>&1"
 MORNING_TRAFFIC_CRON="0 12 * * * REPORT_EMAIL_TO=protostatis.dev@gmail.com REPORT_EMAIL_FROM=protostatis.dev@gmail.com /home/ec2-user/crypto_sentiment_crawler/scripts/daily_traffic_report.sh --date \$(date -u +\%Y-\%m-\%d) >> /opt/crypto-sentiment/logs/traffic_report.log 2>&1"
 TRANSPORT_WATCHDOG_CRON="*/5 * * * * timeout -k 30 240 /opt/crypto-sentiment/scripts/ensure-reddit-transport.sh >> /opt/crypto-sentiment/logs/reddit-transport-watchdog.log 2>&1"
 PIPELINE_HEALTH_ALERT_CRON="*/10 * * * * ALERT_EMAIL_TO=protostatis.dev@gmail.com ALERT_EMAIL_FROM=protostatis.dev@gmail.com timeout -k 30 120 /opt/crypto-sentiment/scripts/alert-pipeline-health.sh >> /opt/crypto-sentiment/logs/pipeline-health-alert.log 2>&1"
+PORTFOLIO_WEEKLY_CRON="15 0 * * 1 /opt/crypto-sentiment/scripts/portfolio-weekly.sh weekly >> /opt/crypto-sentiment/logs/portfolio-weekly.log 2>&1"
+PORTFOLIO_OUTCOMES_CRON="45 0 * * 1 /opt/crypto-sentiment/scripts/portfolio-weekly.sh outcomes >> /opt/crypto-sentiment/logs/portfolio-outcomes.log 2>&1"
+PORTFOLIO_BACKUP_CRON="25 0 * * * /opt/crypto-sentiment/scripts/portfolio-weekly.sh backup >> /opt/crypto-sentiment/logs/portfolio-backup.log 2>&1"
 {
   crontab -l 2>/dev/null | \
     grep -v "backup-db.sh" | \
     grep -v "daily_traffic_report.sh" | \
     grep -v "ensure-reddit-transport.sh" | \
-    grep -v "alert-pipeline-health.sh" || true
+    grep -v "alert-pipeline-health.sh" | \
+    grep -v "portfolio-weekly.sh" || true
   echo "$BACKUP_CRON"
   echo "$TRAFFIC_CRON"
   echo "$MORNING_TRAFFIC_CRON"
   echo "$TRANSPORT_WATCHDOG_CRON"
   echo "$PIPELINE_HEALTH_ALERT_CRON"
+  echo "$PORTFOLIO_WEEKLY_CRON"
+  echo "$PORTFOLIO_OUTCOMES_CRON"
+  echo "$PORTFOLIO_BACKUP_CRON"
 } | crontab -
 
 echo "========== DEPLOYMENT COMPLETE =========="

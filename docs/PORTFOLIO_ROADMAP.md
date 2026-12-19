@@ -1,10 +1,11 @@
 # PanicRadar Model Portfolio roadmap
 
-**Status:** M1 is shipped and all offline M2–M4 tooling is implemented; activation
-remains gated on approved external inputs/checkpoint and operational review. The goal
-is a weekly paper portfolio where readers can see what a model allocated, what
-changed, what evidence is available, and how prior decisions performed. No wallet
-connection or order execution.
+**Status:** M1 is shipped, all offline M2–M4 tooling is implemented, and server
+weekly cron wiring is installed but disabled by default; activation remains gated
+on approved external inputs/checkpoint and operational review. The goal is a weekly
+paper portfolio where readers can see what a model allocated, what changed, what
+evidence is available, and how prior decisions performed. No wallet connection or
+order execution.
 
 ## Starting point
 
@@ -20,6 +21,7 @@ panic-rule dashboard at `/portfolio` and a separate research replay at
 - M3 recorded diagnostics artifact and panel: PR #140, with `/portfolio` diagnostics panel and historical frame selection; M2 snapshot diagnostics now carry recorded cutoff/audit input metadata, while replay-only inputs and real feature attribution remain explicitly unavailable.
 - M4 immutable forward ledger foundation: PR #139; read-only API and `/portfolio` paper section are surfaced separately. PR #156 added checkpoint-backed inference adapter, private run/publication/outcome CLIs, and ledger admin/backup tooling. No forward records are currently published and no production activation/live signals are enabled.
 - Closure tooling: `evaluate_research_gates.py` produces a provisional gate report with missing-evidence gates explicitly marked; `verify_portfolio_activation.py` performs a read-only activation preflight; `build_m2_snapshot_diagnostics.py` turns a recorded M2 snapshot into panel-compatible diagnostics with recorded cutoff/audit input metadata.
+- Server weekly cron scaffold: `deploy/portfolio-weekly.sh` is installed by `deploy/release.sh` with weekly inference, outcome evaluation, and forward-ledger backup cron entries; `/opt/crypto-sentiment/portfolio.env` defaults disabled; API mounts the portfolio directory read-only and reads `PANICRADAR_FORWARD_LEDGER_PATH=/app/portfolio/forward.sqlite`. See `docs/PORTFOLIO_CRON.md`. No live provider, checkpoint, or forward record is activated.
 
 ## M1 — Drive the dashboard from replay artifacts · Next
 
@@ -107,3 +109,19 @@ failure and recovery with those inputs, operator-reviewed production migration,
 scheduler and alerting, automated backup/restore drills, completion of the
 pre-registered research gates, and the first eligible forward record. No live
 provider or schedule was enabled and no forward record was created.
+
+## Server weekly cron
+
+Cron wiring is implemented in `deploy/portfolio-weekly.sh` and installed by
+`deploy/release.sh`; it is disabled until `/opt/crypto-sentiment/portfolio.env`
+sets `PORTFOLIO_CRON_ENABLED=1`. It supports `weekly` (M2 inference plus optional
+approved forward publication), `outcomes` (closed-window evaluation from an
+authorized price snapshot), and `backup` (online ledger backup). The API container
+mounts `/opt/crypto-sentiment/portfolio` read-only and reads the forward ledger
+when present. See [PORTFOLIO_CRON.md](PORTFOLIO_CRON.md).
+
+Still required before enabling: approved PIT input producer writing
+`inputs/current.json`, approved checkpoint manifest/checkpoint, authorized price
+snapshot producer, operator-reviewed publication window/config, alerting and
+backup/restore drill, and first eligible forward record. No live values or records
+are fabricated by the cron scaffold.

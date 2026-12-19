@@ -112,3 +112,12 @@ acknowledgement; the preflight does not validate those claims. It returns nonzer
 unless every gate passes or is acknowledged. `build_m2_snapshot_diagnostics.py`
 converts a recorded M2 snapshot into panel-compatible diagnostics with recorded
 cutoff/audit metadata while keeping unavailable evidence explicit.
+
+## Server cron
+
+`deploy/release.sh` installs `/opt/crypto-sentiment/scripts/portfolio-weekly.sh`
+and weekly inference/outcome/backup cron entries. It is disabled by default via
+`/opt/crypto-sentiment/portfolio.env`; see
+[`docs/PORTFOLIO_CRON.md`](../../docs/PORTFOLIO_CRON.md). The wrapper invokes the
+existing crawler image (which includes worker Python code, not research data),
+uses a lock/timeout, and logs to `/opt/crypto-sentiment/logs/portfolio-*.log`.
