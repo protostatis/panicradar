@@ -64,3 +64,12 @@ service startup or migrations to avoid an unreviewed deployment schema change.
   integration, production migration, or real forward publication exists yet. This
   is a foundational persistence/domain implementation, **not operational M4
   completion**. No schedule was enabled and no production records were written.
+
+## Local administration and publication CLI
+
+`scripts/cpm_replay/forward_ledger_admin.py` supports `init`, read-only `status` and
+`verify`, and `backup --out PATH` (SQLite online backup, destination must not exist).
+Restore is intentionally manual: verify the backup, stop any writers, preserve the
+live file, and perform an operator-reviewed restore. `publish_forward_snapshot.py`
+reads current M2 and defaults to a no-write dry-run; only `--apply` writes the
+ledger. Neither CLI activates production migration or scheduling.
