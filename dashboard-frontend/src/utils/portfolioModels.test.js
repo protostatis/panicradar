@@ -47,7 +47,17 @@ const catalog = {
       variant: 'ppo_macro_wf_early',
       label: 'Macro Allocator',
       method: 'Macro-conditioned learned policy (PPO), yearly walk-forward',
-      status_label: 'Research preview · not validated',
+      status: 'owner_override_experimental_paper',
+      status_label: 'Owner-promoted experimental paper · gates not passed',
+      promotion: {
+        decision: 'owner_override_experimental_paper',
+        approved_at: '2026-12-19',
+        gate_decision: 'do_not_promote',
+        scope: 'Experimental paper positioning only.',
+        rationale: 'Owner risk acceptance.',
+        operational_activation: 'disabled',
+      },
+      gates: 'Research gate report remains do_not_promote.',
       ensemble: 'Action ensemble',
       cost_treatment: '10 bps per unit L1 turnover',
       metrics,
@@ -88,6 +98,8 @@ test('valid catalog is accepted and normalized', () => {
   assert.ok(parsed);
   assert.equal(parsed.models.length, 2);
   assert.equal(parsed.models[0].metrics.final_value, 101697.8);
+  assert.equal(parsed.models[0].promotion.gate_decision, 'do_not_promote');
+  assert.equal(parsed.models[0].promotion.operational_activation, 'disabled');
   assert.equal(parsed.models[0].frames.length, 3);
   assert.equal(parsed.benchmarks[0].frames.length, 3);
 });

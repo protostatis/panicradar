@@ -215,8 +215,22 @@ def build_catalog(data, source_path="scripts/cpm_replay/out/cpm_replay_data.json
                 "variant": MACRO_VARIANT,
                 "label": "Macro Allocator",
                 "method": "Macro-conditioned learned policy (PPO), yearly walk-forward",
-                "status": "research_preview",
-                "status_label": "Research preview · not validated",
+                "status": "owner_override_experimental_paper",
+                "status_label": "Owner-promoted experimental paper · gates not passed",
+                "promotion": {
+                    "decision": "owner_override_experimental_paper",
+                    "approved_at": "2026-12-19",
+                    "gate_decision": "do_not_promote",
+                    "scope": (
+                        "Experimental paper positioning and future paper tracking only; "
+                        "not validated and not a live signal."
+                    ),
+                    "rationale": (
+                        "Owner risk acceptance citing drawdown and signal-coverage "
+                        "advantage versus simple and Adaptive Core comparators."
+                    ),
+                    "operational_activation": "disabled",
+                },
                 "window": {
                     "start": dates[0],
                     "end": dates[-1],
@@ -231,7 +245,12 @@ def build_catalog(data, source_path="scripts/cpm_replay/out/cpm_replay_data.json
                 else None,
                 "ensemble": "Action ensemble: mean target weights across seeds each week, compounded as one portfolio; band = individual seed paths.",
                 "cost_treatment": "10 bps per unit L1 turnover; drift-aware.",
-                "gates": "Pre-registered protocol gates not all passed; macro history reconstructed, not PIT vintage.",
+                "gates": (
+                    "Research gate report remains do_not_promote (G1/G4 fail; "
+                    "G2/G3/G5/G6 insufficient evidence). Owner override promotes Macro "
+                    "Allocator only as experimental paper; macro history reconstructed, "
+                    "not PIT vintage; operational cron/publication disabled."
+                ),
                 "source": "scripts/cpm_replay/out/ppo_macro_wf_early_replay_data.json",
                 "frames": [
                     {"date": frame["d"], "weights": frame["w"], "equity": frame["eq"]}
