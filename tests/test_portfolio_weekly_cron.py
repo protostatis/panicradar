@@ -21,7 +21,13 @@ def _fakebin(tmp_path):
         ),
         "timeout": (
             "#!/bin/sh\n"
-            "shift\n"
+            "while [ \"$#\" -gt 0 ]; do\n"
+            '  case "$1" in\n'
+            "    -k|-s|--signal) shift 2 ;;\n"
+            "    -*) shift ;;\n"
+            "    *) shift; break ;;\n"
+            "  esac\n"
+            "done\n"
             'exec "$@"\n'
         ),
         "flock": "#!/bin/sh\nexit 0\n",
@@ -54,8 +60,8 @@ def _config(tmp_path, root, *, enabled=1, publish=0):
         f"PORTFOLIO_FORWARD_LEDGER={root / 'forward.sqlite'}",
         f"PORTFOLIO_PRICE_FILE={root / 'prices' / 'current.json'}",
         f"PORTFOLIO_BACKUP_DIR={root / 'backups'}",
-        "PORTFOLIO_BENCHMARK_JSON={\"BTC\":0.6,\"ETH\":0.3,\"USD\":0.1}",
-        "PORTFOLIO_PREVIOUS_WEIGHTS_JSON={\"BTC\":0,\"ETH\":0,\"USD\":1}",
+        "PORTFOLIO_BENCHMARK_JSON='{\"BTC\":0.6,\"ETH\":0.3,\"USD\":0.1}'",
+        "PORTFOLIO_PREVIOUS_WEIGHTS_JSON='{\"BTC\":0,\"ETH\":0,\"USD\":1}'",
         "PORTFOLIO_PUBLISHED_AT=2026-12-21T00:05:00Z",
         "PORTFOLIO_WINDOW_START=2026-12-21T00:05:00Z",
         "PORTFOLIO_WINDOW_END=2026-12-28T00:05:00Z",
@@ -100,6 +106,7 @@ def test_weekly_inference_and_optional_publish_args(tmp_path):
     assert "--apply" in calls
     assert "--ledger /app/portfolio/forward.sqlite" in calls
     assert "--previous-weights" in calls
+    assert "--benchmark {\"BTC\":0.6,\"ETH\":0.3,\"USD\":0.1}" in calls
 
 
 def test_publish_window_and_previous_weights_can_be_automatic(tmp_path):
@@ -220,5 +227,93 @@ def test_publication_cli_derives_previous_weights_after_first_decision(tmp_path)
         decisions = ledger.list_decisions()
         assert len(decisions) == 2
         assert decisions[1]["previous_weights"] == {"BTC": 0.5, "ETH": 0.3, "USD": 0.2}
+    finally:
+        ledger.close()
+
+
+def test_forward_ledger_is_readable_from_readonly_directory(tmp_path):
+    import os
+    import sqlite3
+
+    from crypto_sentiment_crawler.forward_ledger import ForwardLedger
+
+    path = tmp_path / "ledger.sqlite"
+    db = ForwardLedger(path)
+    db.publish(
+        decision_id="ro-1",
+        published_at="2026-12-15T00:05:00Z",
+        model_version="v1",
+        run_id="run-ro",
+        weights={"BTC": 0.5, "ETH": 0.3, "USD": 0.2},
+        benchmark={"BTC": 0.6, "ETH": 0.3, "USD": 0.1},
+        cost_bps=10,
+        cost_rule="10bps-per-unit-L1",
+        input_cutoff="2026-12-14T00:00:00Z",
+        input_identity="sha256:ro",
+        window_start="2026-12-15T00:05:00Z",
+        window_end="2026-12-22T00:05:00Z",
+    )
+    db.close()
+    os.chmod(tmp_path, 0o555)
+    try:
+        uri = path.resolve().as_uri() + "?mode=ro"
+        conn = sqlite3.connect(uri, uri=True, timeout=2)
+        try:
+            count = conn.execute("SELECT COUNT(*) FROM published_decisions").fetchone()[0]
+        finally:
+            conn.close()
+        assert count == 1
+    finally:
+        os.chmod(tmp_path, 0o755)
+
+
+def test_publication_retry_for_same_m2_run_is_idempotent(tmp_path):
+    import json
+    import sys
+
+    from crypto_sentiment_crawler.forward_ledger import ForwardLedger
+    from scripts.cpm_replay.weekly_inference import SnapshotStore
+
+    store_path = tmp_path / "m2.sqlite"
+    ledger_path = tmp_path / "forward.sqlite"
+    store = SnapshotStore(store_path)
+    snapshot = {
+        "run_id": "run-retry",
+        "decision_date": "2026-12-21",
+        "cutoff": "2026-12-21T00:00:00+00:00",
+        "assets": ["BTC", "ETH", "USD"],
+        "weights": {"BTC": 0.5, "ETH": 0.3, "USD": 0.2},
+        "model": "ppo_macro_wf_early",
+        "variant": "early_yearly_walkforward_macro",
+        "model_version": "v1",
+        "input_fingerprint": "sha256:input",
+        "input_available_at": "2026-12-21T00:00:00+00:00",
+        "input_captured_at": "2026-12-21T00:00:00+00:00",
+        "input_audit_status": "pit-audited",
+        "costs": {"cost_bps": 10, "cost_rule": "10bps-per-unit-L1"},
+        "status": "valid",
+    }
+    store.publish(snapshot)
+    base = [
+        sys.executable, str(ROOT / "scripts/cpm_replay/publish_forward_snapshot.py"),
+        "--store", str(store_path), "--ledger", str(ledger_path),
+        "--benchmark", json.dumps({"BTC": 0.6, "ETH": 0.3, "USD": 0.1}),
+        "--previous-weights", json.dumps({"BTC": 0, "ETH": 0, "USD": 1}),
+        "--apply",
+    ]
+    first = subprocess.run([
+        *base, "--published-at", "2026-12-21T00:05:00Z",
+        "--window-start", "2026-12-21T00:05:00Z", "--window-end", "2026-12-28T00:05:00Z",
+    ], capture_output=True, text=True, cwd=ROOT)
+    assert first.returncode == 0, first.stderr
+    second = subprocess.run([
+        *base, "--published-at", "2026-12-21T00:06:00Z",
+        "--window-start", "2026-12-21T00:06:00Z", "--window-end", "2026-12-28T00:06:00Z",
+    ], capture_output=True, text=True, cwd=ROOT)
+    assert second.returncode == 0, second.stderr
+    assert json.loads(second.stdout)["status"] == "already-published"
+    ledger = ForwardLedger(ledger_path)
+    try:
+        assert len(ledger.list_decisions()) == 1
     finally:
         ledger.close()

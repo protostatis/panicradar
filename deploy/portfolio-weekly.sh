@@ -7,7 +7,7 @@ set -euo pipefail
 MODE="${1:-weekly}"
 CONFIG_FILE="${PORTFOLIO_CONFIG_FILE:-/opt/crypto-sentiment/portfolio.env}"
 DATA_ROOT="${PORTFOLIO_DATA_ROOT:-/opt/crypto-sentiment/portfolio}"
-LOCK_FILE="${PORTFOLIO_LOCK_FILE:-/opt/crypto-sentiment/run/portfolio-weekly.lock}"
+LOCK_FILE="${PORTFOLIO_LOCK_FILE:-/opt/crypto-sentiment/run/crawler-reconcile.lock}"
 WORKER_IMAGE="${PORTFOLIO_WORKER_IMAGE:-crypto-sentiment-crawler:current}"
 
 if [ -f "$CONFIG_FILE" ]; then
@@ -64,7 +64,7 @@ container_path() {
 }
 
 run_worker() {
-  timeout 900 docker run --rm \
+  timeout -k 30 900 docker run --rm \
     --name "crypto-portfolio-$MODE-$$" \
     -v "$DATA_ROOT:/app/portfolio" \
     -e PANICRADAR_PRIVATE_RUN=1 \

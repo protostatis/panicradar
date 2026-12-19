@@ -43,7 +43,8 @@ ledger = ForwardLedger("forward-paper.sqlite")
 
 Tests use temporary/in-memory SQLite only. No production database was modified.
 SQLite uniqueness and write transactions cover concurrent retries on a shared file;
-WAL and a busy timeout are enabled. The service currently uses SQLite through its
+Rollback-journal (DELETE) mode and a busy timeout are enabled so a clean
+ledger can be read from a read-only directory/mount with `mode=ro`. The service currently uses SQLite through its
 own async storage conventions, but this ledger is synchronous and not hooked into
 service startup or migrations to avoid an unreviewed deployment schema change.
 

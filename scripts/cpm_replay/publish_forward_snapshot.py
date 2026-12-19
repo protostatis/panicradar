@@ -65,8 +65,34 @@ def main() -> int:
             return 0
         ledger = ForwardLedger(a.ledger)
         try:
+            decisions = ledger.list_decisions()
+            existing = next(
+                (item for item in decisions if item["run_id"] == snapshot["run_id"]),
+                None,
+            )
+            if existing is not None:
+                weights = snapshot.get("weights", {})
+                same_weights = all(
+                    abs(
+                        float(existing["weights"].get(asset, 0.0))
+                        - float(weights.get(asset, -1.0))
+                    )
+                    <= 1e-8
+                    for asset in ("BTC", "ETH", "USD")
+                )
+                if (
+                    existing["model_version"] != snapshot.get("model_version")
+                    or not same_weights
+                ):
+                    raise ValueError("existing publication for run_id conflicts with snapshot")
+                print(
+                    json.dumps(
+                        {"status": "already-published", "run_id": snapshot["run_id"]},
+                        sort_keys=True,
+                    )
+                )
+                return 0
             if a.previous_weights is None:
-                decisions = ledger.list_decisions()
                 if not decisions:
                     raise ValueError("--previous-weights required for first forward publication")
                 previous_weights = decisions[-1]["weights"]

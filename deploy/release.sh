@@ -734,7 +734,7 @@ TRANSPORT_WATCHDOG_CRON="*/5 * * * * timeout -k 30 240 /opt/crypto-sentiment/scr
 PIPELINE_HEALTH_ALERT_CRON="*/10 * * * * ALERT_EMAIL_TO=protostatis.dev@gmail.com ALERT_EMAIL_FROM=protostatis.dev@gmail.com timeout -k 30 120 /opt/crypto-sentiment/scripts/alert-pipeline-health.sh >> /opt/crypto-sentiment/logs/pipeline-health-alert.log 2>&1"
 PORTFOLIO_WEEKLY_CRON="15 0 * * 1 /opt/crypto-sentiment/scripts/portfolio-weekly.sh weekly >> /opt/crypto-sentiment/logs/portfolio-weekly.log 2>&1"
 PORTFOLIO_OUTCOMES_CRON="45 0 * * 1 /opt/crypto-sentiment/scripts/portfolio-weekly.sh outcomes >> /opt/crypto-sentiment/logs/portfolio-outcomes.log 2>&1"
-PORTFOLIO_BACKUP_CRON="25 0 * * * /opt/crypto-sentiment/scripts/portfolio-weekly.sh backup >> /opt/crypto-sentiment/logs/portfolio-backup.log 2>&1"
+PORTFOLIO_BACKUP_CRON="0 1 * * * /opt/crypto-sentiment/scripts/portfolio-weekly.sh backup >> /opt/crypto-sentiment/logs/portfolio-backup.log 2>&1"
 {
   crontab -l 2>/dev/null | \
     grep -v "backup-db.sh" | \

@@ -12,9 +12,9 @@ Git at `/opt/crypto-sentiment/portfolio.env` (see
 |---|---|---|
 | Monday 00:15 | `weekly` | Run private M2 inference; optionally publish to forward ledger when `PORTFOLIO_PUBLISH_ENABLED=1` |
 | Monday 00:45 | `outcomes` | Evaluate closed return windows from the configured weekly price file |
-| Daily 00:25 | `backup` | Online backup of the forward ledger under `/opt/crypto-sentiment/portfolio/backups` |
+| Daily 01:00 | `backup` | Online backup of the forward ledger under `/opt/crypto-sentiment/portfolio/backups` |
 
-The wrapper uses a lock file, a 900 s timeout, the existing
+The wrapper shares the deployment reconcile lock file, uses a 900 s hard timeout, the existing
 `crypto-sentiment-crawler:current` image (which now includes the replay worker
 Python code, not research data/binaries), and writes logs under
 `/opt/crypto-sentiment/logs/portfolio-*.log`.

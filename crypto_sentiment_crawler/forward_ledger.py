@@ -43,7 +43,7 @@ class ForwardLedger:
         self.db = sqlite3.connect(str(path), timeout=30, isolation_level=None)
         self.db.row_factory = sqlite3.Row
         self.db.execute("PRAGMA foreign_keys=ON")
-        self.db.execute("PRAGMA journal_mode=WAL")
+        self.db.execute("PRAGMA journal_mode=DELETE")
         self.db.executescript("""
             CREATE TABLE IF NOT EXISTS published_decisions (
               decision_id TEXT PRIMARY KEY,
