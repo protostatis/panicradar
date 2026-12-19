@@ -149,16 +149,40 @@ case "$AVAIL_KB" in
     exit 1
     ;;
 esac
-if [ "$AVAIL_KB" -lt 8000000 ]; then
-  echo "Disk space is below 8GB (${AVAIL_KB}KB); reclaiming safe OS/app caches and expired logs/backups..."
+disk_reclaim() {
+  echo "Disk space is below 8GB (${AVAIL_KB}KB); reclaiming safe OS/app caches and old local backups..."
+  du -sh /opt/crypto-sentiment/backups /opt/crypto-sentiment/logs /opt/crypto-sentiment/data 2>/dev/null || true
   sudo journalctl --vacuum-time=3d >/dev/null 2>&1 || true
   sudo apt-get clean >/dev/null 2>&1 || true
   sudo find /var/log -type f -name '*.gz' -mtime +7 -delete 2>/dev/null || true
   find /opt/crypto-sentiment/logs -type f -mtime +14 -delete 2>/dev/null || true
-  find /opt/crypto-sentiment/backups -type f \
-    \( -name 'sentiment_daily_*' -o -name 'sentiment_predeploy_*' \
-       -o -name 'orchestrator_state_*' -o -name 'discovery_state_*' \) \
-    -mtime +14 -delete 2>/dev/null || true
+  prune_backups() {
+    local pattern="$1" keep="$2"
+    mapfile -t old < <(
+      find /opt/crypto-sentiment/backups -maxdepth 1 -type f -name "$pattern" \
+        -printf '%T@ %p\n' 2>/dev/null | sort -nr | tail -n +$((keep + 1)) | cut -d' ' -f2-
+    )
+    if [ "${#old[@]}" -gt 0 ]; then
+      rm -f -- "${old[@]}"
+    fi
+  }
+  # Keep the newest two predeploy backups and newest three daily/state backups;
+  # a deploy burst can create many large predeploy copies on the small root disk.
+  prune_backups 'sentiment_predeploy_*.db' 2
+  prune_backups 'orchestrator_state_predeploy_*.json' 2
+  prune_backups 'discovery_state_predeploy_*.json' 2
+  prune_backups 'sentiment_daily_*.db' 3
+  prune_backups 'orchestrator_state_*.json' 3
+  prune_backups 'discovery_state_*.json' 3
+  AVAIL_KB=$(df -kP / | awk 'NR == 2 {print $4}')
+  df -h /
+}
+if [ "$AVAIL_KB" -lt 8000000 ]; then
+  disk_reclaim
+fi
+if [ "$AVAIL_KB" -lt 8000000 ]; then
+  echo "Still below 8GB; pruning older app logs (>1 day) as a final emergency reclaim..."
+  find /opt/crypto-sentiment/logs -type f -mtime +1 -delete 2>/dev/null || true
   AVAIL_KB=$(df -kP / | awk 'NR == 2 {print $4}')
   df -h /
 fi
