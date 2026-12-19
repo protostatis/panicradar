@@ -25,8 +25,9 @@ Recorded comparison context:
 
 ## What this override does
 
-- Labels Macro Allocator on `/portfolio` as **Owner-promoted experimental paper ·
-  gates not passed** and records override metadata in the generated catalog.
+- Labels Macro Allocator on `/portfolio` as **Experimental paper** and records
+  override metadata plus the unchanged gate status in the generated catalog and
+  provenance section.
 - Keeps the complete research-gate status visible in the dashboard provenance.
 - Permits positioning Macro Allocator as an experimental paper candidate for
   future paper tracking, subject to the separate operational activation gates.

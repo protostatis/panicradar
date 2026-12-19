@@ -183,7 +183,8 @@ def test_portfolio_catalog_matches_reviewed_replay():
     macro = models["macro_allocator"]
     assert macro["variant"] == "ppo_macro_wf_early"
     assert macro["status"] == "owner_override_experimental_paper"
-    assert "Owner-promoted experimental paper" in macro["status_label"]
+    assert macro["status_label"] == "Experimental paper"
+    assert "gates not passed" not in macro["status_label"].lower()
     assert macro["promotion"]["gate_decision"] == "do_not_promote"
     assert macro["promotion"]["operational_activation"] == "disabled"
     assert (ROOT / "docs" / "PORTFOLIO_PROMOTION_OVERRIDE.md").is_file()
