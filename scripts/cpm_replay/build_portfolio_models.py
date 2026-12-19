@@ -216,7 +216,7 @@ def build_catalog(data, source_path="scripts/cpm_replay/out/cpm_replay_data.json
                 "label": "Macro Allocator",
                 "method": "Macro-conditioned learned policy (PPO), yearly walk-forward",
                 "status": "owner_override_experimental_paper",
-                "status_label": "Owner-promoted experimental paper · gates not passed",
+                "status_label": "Experimental paper",
                 "promotion": {
                     "decision": "owner_override_experimental_paper",
                     "approved_at": "2026-12-19",
