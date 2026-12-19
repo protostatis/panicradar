@@ -38,6 +38,7 @@ test('previously missing SEO routes are present', () => {
   for (const path of [
     '/news',
     '/blog/measuring-ourselves',
+    '/blog/adaptive-core-research',
     '/learn',
     '/learn/panic-score',
     '/learn/fear-and-greed',

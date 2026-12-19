@@ -263,3 +263,15 @@ def test_portfolio_seo_is_research_historical_and_noindex():
     for page in ("ModelPortfolio.jsx", "ModelPortfolioFull.jsx", "PortfolioReplay.jsx"):
         text = (ROOT / "dashboard-frontend" / "src" / "pages" / page).read_text()
         assert "noindex: true" in text, page
+
+
+def test_adaptive_core_research_blog_route_and_content():
+    routes = (ROOT / "dashboard-frontend" / "src" / "content" / "seoRoutes.js").read_text()
+    post = (ROOT / "dashboard-frontend" / "src" / "pages" / "BlogPost.jsx").read_text()
+    listing = (ROOT / "dashboard-frontend" / "src" / "pages" / "Blog.jsx").read_text()
+    assert "/blog/adaptive-core-research" in routes
+    assert "adaptive-core-research" in post
+    assert "adaptive-core-research" in listing
+    assert "cpm_ga_lstm" in post
+    assert "cash cushion" in post.lower()
+    assert "not a live trading signal" in post.lower()

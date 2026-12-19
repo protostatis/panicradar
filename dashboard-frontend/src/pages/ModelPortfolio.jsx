@@ -598,6 +598,15 @@ const ProvenanceSection = ({ catalog, model, benchmark }) => {
             <span className="font-medium text-slate-200">Research status:</span> {model.gates}
           </p>
         )}
+        {model.id === 'adaptive_core' && (
+          <p>
+            <span className="font-medium text-slate-200">Research note:</span>{' '}
+            <Link to="/blog/adaptive-core-research" className="text-cyan-300 underline">
+              Inside Adaptive Core: cash cushion, drawdowns, and peaks
+            </Link>
+            .
+          </p>
+        )}
         {model.promotion && (
           <p>
             <span className="font-medium text-slate-200">Promotion override:</span>{' '}

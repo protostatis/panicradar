@@ -10,6 +10,95 @@ const customPosts = {
 };
 
 const posts = {
+  'adaptive-core-research': {
+    title: 'Inside Adaptive Core: A Cash Cushion for Drawdowns and Peaks',
+    date: '2026-12-19',
+    category: 'Research',
+    description:
+      'How PanicRadar’s Adaptive Core weekly GA-LSTM allocator trades some upside for a cash cushion, smaller drawdowns, and participation in crypto market peaks. Historical research replay only.',
+    keywords: 'Adaptive Core, CPM GA LSTM, crypto portfolio allocation, drawdown risk, cash cushion, weekly rebalancing, research backtest',
+    cta: {
+      title: 'Inspect the Adaptive Core replay week by week',
+      description: 'Switch to Adaptive Core on Model Portfolio to see target weights, drawdowns, and allocation changes across 552 weekly frames.',
+      primary: { to: '/portfolio', label: 'Open Model Portfolio' },
+      secondary: { to: '/portfolio/replay?policy=ai', label: 'Open Adaptive Core replay' },
+    },
+    content: `
+*Adaptive Core is a historical research model on [Model Portfolio](/portfolio), not a live trading signal or investment advice. All figures below come from the 552-week replay covering May 26, 2016 through December 17, 2026.*
+
+## The goal: a weekly recipe, not a crystal ball
+
+Adaptive Core — the model behind the \`cpm_ga_lstm\` replay — tries to answer a practical weekly question: **given only the seven days that just ended, what mix of BTC, ETH, and cash would have worked best, and should we hold that mix for the next seven days?**
+
+Each week a genetic algorithm (GA) tunes a small LSTM network over the most recent 7-day slice. The network proposes target weights for BTC, ETH, and USD; the GA rewards candidates that would have produced stronger portfolio value while subtracting penalties for turnover and extreme allocations. The best recipe is then held for the following week. No future data is used.
+
+We average eight independently seeded runs so the public line is an ensemble rather than one lucky optimization path. The important consequence is that Adaptive Core is **a slow momentum tilt with a cash cushion**, not a price predictor. It responds to what already happened; it does not know what happens next.
+
+## What it actually holds
+
+Across the full replay the ensemble averages roughly one-third cash, with the rest split between BTC and ETH:
+
+| Asset | Average weight | Range across 552 weeks |
+|---|---:|---:|
+| BTC | 36.7% | 22.4%–60.0% |
+| ETH | 30.3% | 16.8%–56.3% |
+| USD / cash | 33.0% | 14.9%–57.9% |
+
+The cash sleeve is not a separate panic button. It is part of the target-weight output: when the optimizer’s recent-week fit favors a smaller crypto allocation, USD absorbs the remainder. The largest recorded cash target was **57.9% on June 16, 2022**, after the initial sell-off — and, importantly, that decision applied to the *following* week, not the losses already on the screen. The model is rebalanced weekly, stays long-only, and never uses leverage or shorts.
+
+## Why drawdowns are smaller
+
+The most consistent thing Adaptive Core buys with that cash cushion is a shallower ride. Over the full replay:
+
+| Strategy | Final value ($1,000 start) | CAGR | Sharpe | Max drawdown |
+|---|---:|---:|---:|---:|
+| Adaptive Core | 101,698 | 54.7% | 1.06 | -66.4% |
+| Fixed Mix 60/30/10 | 146,394 | 60.1% | 1.04 | -79.3% |
+| BTC | 100,218 | 54.5% | 0.96 | -81.2% |
+| ETH | 125,498 | 57.8% | 0.88 | -92.6% |
+| Macro Allocator | 157,122 | 61.2% | 1.10 | -79.3% |
+
+The drawdown gap appears in the worst periods:
+
+- **2018:** Adaptive Core -55.0% vs Fixed Mix -73.0% and BTC -75.1%.
+- **2022:** Adaptive Core -46.0% vs Fixed Mix -59.2% and BTC -63.4%.
+- **Worst peak-to-trough episode:** Adaptive Core -66.4% vs Fixed Mix -79.3%, BTC -81.2%, and ETH -92.6%.
+- **Underwater time:** Adaptive Core recovered to its prior peak on 2020-11-05, about 99 weeks after the 2018 trough; Fixed Mix took 100 weeks, BTC 101 weeks, and ETH 108 weeks.
+
+On average across weeks, Adaptive Core also lost less when BTC fell: **-3.76% average down-week return vs -6.05% for BTC**, while capturing **+5.01% average up-week return vs +7.18% for BTC**.
+
+That is a real risk-management trade-off, but not magic timing. The replay glossary is explicit that the smoother ride comes mostly from the cash cushion, and that in 2022–2026 Adaptive Core’s active timing added nothing measurable over equal weight. Adaptive Core is **not** defended against losses — a -66.4% drawdown is still severe — it simply has a structurally smaller crypto exposure than a 90% crypto fixed mix.
+
+## Does it still hit the peaks?
+
+Yes — it participates in major upswings and still compounds. Over the full replay Adaptive Core ends at **$101,698**, slightly above BTC’s $100,218, with a higher Sharpe (1.06 vs 0.96) and much smaller worst drawdown. It also outperforms Fixed Mix in several defensive years:
+
+| Year | Adaptive Core | Fixed Mix 60/30/10 | BTC |
+|---|---:|---:|---:|
+| 2017 | +1,640.3% | +2,608.1% | +1,370.6% |
+| 2020 | +214.7% | +319.0% | +302.0% |
+| 2021 | +124.3% | +132.7% | +62.7% |
+| 2023 | +78.0% | +118.9% | +156.6% |
+| 2024 | +54.5% | +85.7% | +124.8% |
+| 2025 | -1.8% | -6.7% | -8.9% |
+| 2026 | -33.3% | -44.6% | -48.6% |
+
+The trade-off is clear: in powerful bull runs Adaptive Core gives up upside to its cash sleeve and ends well below Fixed Mix’s $146,394 over the full period. It tends to protect capital in drawdown years and still posts strong positive years when crypto rises. That is why its Sharpe is similar to Fixed Mix despite lower CAGR, and why it can be useful as a core holding rather than a maximum-return bet.
+
+## What the model does not know
+
+- **Costs:** Adaptive Core and Fixed Mix omit explicit transaction costs in this replay. Macro Allocator’s figures include 10 bps per unit of L1 turnover; don’t compare costless and costed series as if they were identical.
+- **No live track record:** all 552 frames are historical simulations. Adaptive Core has no published forward-paper decisions yet, and nothing on the dashboard is a live signal.
+- **Seed and data limits:** the 8-seed ensemble shows meaningful dispersion; provider price data is derived from Coinbase daily candles plus the committed research replay dataset and is not redistributed here. Feature attribution and policy sensitivity are not recorded for Adaptive Core.
+- **Past behavior is not a promise:** the exact weights, drawdowns, and peaks belong to this historical sample. A cash cushion reduces exposure; it does not eliminate risk.
+
+## Explore it yourself
+
+Open [Model Portfolio](/portfolio) and switch between **Adaptive Core**, **Macro Allocator**, and **Fixed Mix 60/30/10**; every weekly weight, change, and drawdown is dated and reproducible. Or open the [Adaptive Core replay](/portfolio/replay?policy=ai) directly and step through the 552 weekly frames.
+
+*Research backtests only — not live signals, not personalized advice, and not investment advice.*
+    `,
+  },
   'introducing-model-portfolio': {
     title: 'Introducing PanicRadar’s Model Portfolio',
     date: '2026-12-18',
