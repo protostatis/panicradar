@@ -191,21 +191,8 @@ const Beliefs = () => {
         beliefs={beliefs?.beliefs || []}
         onSourceClick={handleSourceClick}
         showInactive={showInactive}
+        onToggleInactive={setShowInactive}
       />
-
-      {/* Toggle for inactive sources */}
-      <div className="flex items-center gap-2">
-        <input
-          type="checkbox"
-          id="showInactive"
-          checked={showInactive}
-          onChange={(e) => setShowInactive(e.target.checked)}
-          className="radar-focus rounded border-slate-600 bg-slate-700 text-cyan-500"
-        />
-        <label htmlFor="showInactive" className="text-sm text-slate-400">
-          Show inactive sources (no data)
-        </label>
-      </div>
 
       {/* Methodology */}
       <div className="radar-panel p-6">

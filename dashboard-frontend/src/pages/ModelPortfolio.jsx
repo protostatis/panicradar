@@ -18,6 +18,10 @@ import WeeklyInferenceSection from '../components/portfolio/WeeklyInferenceSecti
 import useSEO from '../hooks/useSEO';
 import { parseDiagnosticsBundle, resolveRecordedDiagnostics } from '../utils/recordedDiagnostics';
 import {
+  ALLOCATION_HISTORY_TICKS,
+  formatAllocationHistoryTick,
+} from '../utils/allocationHistory';
+import {
   buildComparisonSeries,
   computeSeriesStats,
   formatModelMoney,
@@ -424,8 +428,9 @@ const AllocationHistorySection = ({ model }) => {
               />
               <YAxis
                 domain={[0, 100]}
+                ticks={ALLOCATION_HISTORY_TICKS}
                 tick={{ fill: '#64748b', fontSize: 11 }}
-                tickFormatter={(value) => `${value}%`}
+                tickFormatter={formatAllocationHistoryTick}
                 width={44}
                 axisLine={false}
                 tickLine={false}
@@ -585,7 +590,7 @@ const ProvenanceSection = ({ catalog, model, benchmark }) => {
       <Panel pad="lg" className="space-y-3 text-sm leading-relaxed text-slate-400">
         <p>
           <span className="font-medium text-slate-200">{model.label}:</span> {model.method}. Source{' '}
-          <code className="text-xs text-slate-300">{model.source}</code>; coverage{' '}
+          <code className="break-all text-xs text-slate-300">{model.source}</code>; coverage{' '}
           {modelWindowLabel(model)}. {model.status_label}.
         </p>
         {model.gates && (
@@ -600,9 +605,9 @@ const ProvenanceSection = ({ catalog, model, benchmark }) => {
         </p>
         <p>
           <span className="font-medium text-slate-200">Artifact:</span> generated from{' '}
-          <code className="text-xs text-slate-300">{catalog.provenance?.source}</code> (source
-          SHA-256 <code className="text-xs text-slate-300">{digest}…</code>) by{' '}
-          <code className="text-xs text-slate-300">
+          <code className="break-all text-xs text-slate-300">{catalog.provenance?.source}</code> (source
+          SHA-256 <code className="break-all text-xs text-slate-300">{digest}…</code>) by{' '}
+          <code className="break-all text-xs text-slate-300">
             {catalog.provenance?.generator || 'scripts/cpm_replay/build_portfolio_models.py'}
           </code>
           . Coverage through {catalog.as_of}. This is not a live signal or investment advice.
@@ -727,9 +732,14 @@ export default function ModelPortfolio() {
         <div className="flex items-start gap-2.5 rounded-lg border border-amber-400/25 bg-amber-400/[0.06] px-4 py-3">
           <span className="mt-0.5 text-xs text-amber-300" aria-hidden="true">◆</span>
           <p className="text-sm leading-relaxed text-slate-300">
-            <span className="font-semibold text-amber-200">Research backtests only.</span>{' '}
-            {catalog?.disclaimer ||
-              'Not live signals, not the PanicRadar rules portfolio, and not investment advice. Cost conventions differ by series.'}
+            <span className="font-semibold text-amber-200">Research backtests only.</span>
+            {(() => {
+              const raw =
+                catalog?.disclaimer ||
+                'Not live signals, not the PanicRadar rules portfolio, and not investment advice. Cost conventions differ by series.';
+              const trimmed = raw.replace(/^Research backtests only[.:\s—–-]*/i, '');
+              return trimmed ? <>{' '}{trimmed}</> : null;
+            })()}
           </p>
         </div>
       </header>
@@ -839,7 +849,7 @@ export default function ModelPortfolio() {
               <>
                 <div className="grid gap-4 xl:grid-cols-[1.35fr_1fr]">
                   <AllocationPanel model={selectedModel} selectedDate={activeDate} />
-                  <Panel pad="lg" className="flex min-w-0 flex-col justify-between">
+                  <Panel pad="lg" className="flex min-w-0 flex-col">
                     <div>
                       <Kicker tick>
                         {activeDate === latestDate ? 'Latest recorded frame' : 'Selected historical frame'}
@@ -851,7 +861,7 @@ export default function ModelPortfolio() {
                         {selectedModel.label} · {selectedModel.status_label}
                       </p>
                     </div>
-                    <dl className="mt-5 space-y-2 border-t border-slate-800/80 pt-4 text-xs">
+                    <dl className="mt-5 space-y-2.5 border-t border-slate-800/80 pt-4 text-xs">
                       <div className="flex justify-between gap-3">
                         <dt className="text-slate-500">Coverage</dt>
                         <dd className="radar-tabular text-right text-slate-300">
@@ -871,7 +881,7 @@ export default function ModelPortfolio() {
                         </dd>
                       </div>
                     </dl>
-                    <p className="mt-4 border-t border-slate-800/80 pt-3 text-xs leading-relaxed text-slate-500">
+                    <p className="mt-auto border-t border-slate-800/80 pt-4 text-xs leading-relaxed text-slate-500">
                       Each frame is the end of a 7-day window; its target weights apply to the
                       following week. Nothing on this page is a live allocation.
                     </p>

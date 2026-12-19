@@ -31,8 +31,11 @@ export default function RecordedDiagnosticsPanel({
     <section className="radar-panel space-y-4 p-5 sm:p-6" aria-labelledby="recorded-diagnostics-heading">
       <div>
         <span className="radar-kicker radar-kicker--tick">Recorded diagnostics</span>
-        <h3 id="recorded-diagnostics-heading" className="font-display mt-2 text-lg font-semibold text-slate-100">
-          Evidence recorded for {diagnostics.identity.label} · {diagnostics.identity.decision_date}
+        <h3 id="recorded-diagnostics-heading" className="font-display mt-2 flex flex-wrap items-baseline gap-x-2 text-lg font-semibold text-slate-100">
+          <span>Evidence recorded for {diagnostics.identity.label}</span>
+          <span className="radar-tabular text-sm font-normal text-slate-400">
+            {diagnostics.identity.decision_date}
+          </span>
         </h3>
         <p className="mt-1 text-xs leading-relaxed text-slate-400">
           {evidenceLabel}, not a causal attribution, confidence estimate, or live signal.
@@ -124,7 +127,7 @@ export default function RecordedDiagnosticsPanel({
         <p><span className="font-medium text-slate-300">Policy sensitivity:</span> {diagnostics.policy_sensitivity.reason || 'Recorded.'}</p>
       </div>
       <p className="text-[0.68rem] leading-relaxed text-slate-500">
-        Source: <code>{diagnostics.provenance.source}</code> · SHA-256 {diagnostics.provenance.sha256.slice(0, 12)}… · {diagnostics.research_status}.
+        Source: <code className="break-all">{diagnostics.provenance.source}</code> · SHA-256 <code className="break-all">{diagnostics.provenance.sha256.slice(0, 12)}…</code> · {diagnostics.research_status}.
       </p>
     </section>
   );

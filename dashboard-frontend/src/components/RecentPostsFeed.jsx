@@ -152,19 +152,18 @@ const RecentPostsFeed = () => {
           </p>
         </div>
         <div className="flex items-center gap-3">
-          <div className="relative">
+          <div>
             <label htmlFor="feed-source" className="sr-only">Filter posts by source</label>
             <select
               id="feed-source"
               value={selectedSource || ''}
               onChange={handleSourceChange}
-              className="appearance-none rounded-lg border border-slate-700/80 bg-slate-900/60 py-1.5 pl-3 pr-8 text-xs text-slate-300 transition-colors hover:border-slate-600 focus:border-cyan-400/60"
+              className="rounded-lg border border-slate-700/80 bg-slate-900/60 px-3 py-1.5 text-xs text-slate-300 transition-colors hover:border-slate-600 focus:border-cyan-400/60"
             >
               {sourceOptions.map((source) => (
                 <option key={source.value || 'all'} value={source.value || ''}>{source.label}</option>
               ))}
             </select>
-            <span aria-hidden="true" className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-[0.65rem] text-slate-400">▾</span>
           </div>
           {!loading && (
             <span className="radar-tabular hidden text-xs text-slate-400 sm:inline">

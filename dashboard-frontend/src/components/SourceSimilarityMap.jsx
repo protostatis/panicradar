@@ -92,14 +92,34 @@ const Heatmap = ({ sources, heatmap }) => {
   const cellSize = n > 0 ? Math.min(36, Math.max(20, availableWidth / n)) : 30;
   const totalWidth = labelWidth + cellSize * n + 20;
   const totalHeight = columnLabelHeight + cellSize * n + 10;
+  const showScrollHint = containerWidth > 0 && totalWidth > containerWidth;
 
   if (!containerWidth) {
-    return <div ref={containerRef} style={{ width: '100%', minHeight: 200 }} />;
+    return (
+      <div ref={containerRef} style={{ width: '100%', minHeight: 200 }}>
+        <div className="mb-2 min-h-4 sm:hidden" aria-hidden="true" />
+      </div>
+    );
   }
 
   return (
-    <div ref={containerRef} style={{ width: '100%', overflowX: 'auto' }}>
-      <svg width={totalWidth} height={totalHeight} role="img" aria-label="Source similarity heatmap">
+    <div>
+      <p className="mb-2 min-h-4 text-xs leading-4 text-slate-500 sm:hidden">
+        {showScrollHint && (
+          <>
+            Swipe horizontally to inspect all sources{' '}
+            <span aria-hidden="true">→</span>
+          </>
+        )}
+      </p>
+      <div ref={containerRef} style={{ width: '100%', overflowX: 'auto' }}>
+        <svg
+          className="mx-auto block"
+          width={totalWidth}
+          height={totalHeight}
+          role="img"
+          aria-label="Source similarity heatmap"
+        >
         {/* Column labels */}
         {sources.map((source, j) => (
           <text
@@ -165,7 +185,8 @@ const Heatmap = ({ sources, heatmap }) => {
         ))}
       </svg>
 
-      {tooltip && <HeatmapTooltip {...tooltip} />}
+        {tooltip && <HeatmapTooltip {...tooltip} />}
+      </div>
     </div>
   );
 };
@@ -221,7 +242,7 @@ const SourceSimilarityMap = ({ similarity }) => {
           <Heatmap sources={sources} heatmap={heatmap} />
 
           {/* Color legend */}
-          <div className="flex items-center justify-center gap-4 mt-4 text-xs text-slate-400">
+          <div className="mt-4 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-xs text-slate-400">
             <div className="flex items-center gap-2">
               <div className="flex h-3 rounded overflow-hidden">
                 {[0, 0.25, 0.5, 0.75, 1.0].map((t) => (
@@ -232,10 +253,18 @@ const SourceSimilarityMap = ({ similarity }) => {
                   />
                 ))}
               </div>
+              <span>Different</span>
+              <span>&rarr;</span>
+              <span>Similar</span>
             </div>
-            <span>Different</span>
-            <span>&rarr;</span>
-            <span>Similar</span>
+            <div className="flex items-center gap-1.5">
+              <span
+                className="inline-block h-3 w-3 rounded-sm"
+                style={{ backgroundColor: '#6d28d9', opacity: 0.6 }}
+                aria-hidden="true"
+              />
+              <span>Self (diagonal)</span>
+            </div>
           </div>
 
           {/* Top similar pairs */}
@@ -247,21 +276,21 @@ const SourceSimilarityMap = ({ similarity }) => {
               {pairs.slice(0, 6).map((pair, i) => (
                 <div
                   key={i}
-                  className="flex items-center justify-between bg-slate-700/30 rounded-lg px-3 py-2"
+                  className="flex items-center justify-between gap-2 bg-slate-700/30 rounded-lg px-3 py-2"
                 >
-                  <div className="flex items-center gap-2 text-sm">
-                    <span className="text-cyan-400 font-mono text-xs font-medium w-5">
+                  <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 text-sm">
+                    <span className="shrink-0 text-cyan-400 font-mono text-xs font-medium w-5">
                       #{i + 1}
                     </span>
-                    <span className="text-slate-200">
+                    <span className="break-all text-slate-200">
                       {formatSourceName(pair.source1)}
                     </span>
-                    <span className="text-slate-500">&harr;</span>
-                    <span className="text-slate-200">
+                    <span className="shrink-0 text-slate-500">&harr;</span>
+                    <span className="break-all text-slate-200">
                       {formatSourceName(pair.source2)}
                     </span>
                   </div>
-                  <span className="text-slate-400 text-xs font-mono">
+                  <span className="shrink-0 text-slate-400 text-xs font-mono">
                     d={pair.distance.toFixed(2)}
                   </span>
                 </div>
@@ -279,12 +308,12 @@ const SourceSimilarityMap = ({ similarity }) => {
               key={item.source}
               className="bg-slate-700/30 rounded-lg px-4 py-3"
             >
-              <div className="flex items-start justify-between">
-                <div>
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0 flex-1">
                   <span className="text-slate-100 font-medium text-sm">
                     {formatSourceName(item.source)}
                   </span>
-                  <div className="flex items-center gap-4 mt-1 text-xs">
+                  <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
                     <span className="text-slate-400">
                       Closest:{' '}
                       <span className="text-cyan-400 font-medium">
@@ -308,7 +337,7 @@ const SourceSimilarityMap = ({ similarity }) => {
                   </div>
                 </div>
                 {/* Distance bar */}
-                <div className="flex items-center gap-1 ml-4">
+                <div className="flex shrink-0 items-center gap-1 pt-1">
                   <div className="w-16 h-1.5 bg-slate-700 rounded-full overflow-hidden">
                     <div
                       className="h-full bg-cyan-400 rounded-full"
@@ -326,7 +355,11 @@ const SourceSimilarityMap = ({ similarity }) => {
 
       {/* Features View */}
       {view === 'features' && (
-        <div className="overflow-x-auto">
+        <div>
+          <p className="mb-2 text-xs text-slate-500 sm:hidden">
+            Swipe horizontally to view all feature columns <span aria-hidden="true">→</span>
+          </p>
+          <div className="overflow-x-auto">
           <table className="w-full text-xs">
             <thead>
               <tr className="border-b border-slate-700">
@@ -371,6 +404,7 @@ const SourceSimilarityMap = ({ similarity }) => {
               ))}
             </tbody>
           </table>
+          </div>
           <p className="text-xs text-slate-500 mt-2">
             Values are z-scored (mean=0, std=1). Colors: <span className="text-cyan-400">strong positive</span>, <span className="text-orange-400">strong negative</span>.
           </p>
