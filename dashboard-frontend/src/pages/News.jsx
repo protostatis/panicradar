@@ -18,6 +18,15 @@ import { formatCalendarDate } from '../utils/format';
 const TELEGRAM_URL = 'https://t.me/PanicRadarAlerts';
 const NEWSLETTER_URL = 'https://panicradar.substack.com';
 
+const getEmptyScanMessage = (hasMovers, hasDefiSignals) => {
+  if (!hasMovers && !hasDefiSignals) {
+    return 'No notable coin movers or on-chain DeFi signals surfaced in today’s daily scan.';
+  }
+  if (!hasMovers) return 'No coin mover data surfaced in today’s daily scan.';
+  if (!hasDefiSignals) return 'No on-chain DeFi signals surfaced in today’s daily scan.';
+  return null;
+};
+
 const BriefingHero = ({ data, calendarLabel }) => {
   const leadHook = data.top_3_hooks?.[0];
   const ctx = data.market_context || {};
@@ -173,6 +182,9 @@ const News = () => {
   }, [data]);
 
   const calendarLabel = formatCalendarDate(data?.date);
+  const hasMovers = Boolean(data?.trending_coins?.length || data?.top_losers?.length);
+  const hasDefiSignals = Boolean(data?.defi_signals?.length);
+  const emptyScanMessage = getEmptyScanMessage(hasMovers, hasDefiSignals);
 
   if (loading) return <LoadingState message="Loading intelligence briefing…" rows={4} />;
   if (error) return <ErrorState message={error} onRetry={load} />;
@@ -200,29 +212,23 @@ const News = () => {
       {data.signals?.length > 0 && <SignalsSection signals={data.signals} briefingDate={data.date} />}
 
       {/* Trending Coins + Top Losers — only render full section when present */}
-      {(data.trending_coins?.length > 0 || data.top_losers?.length > 0) && (
+      {hasMovers && (
         <Reveal>
           <TrendingCoinsTable coins={data.trending_coins} losers={data.top_losers} />
         </Reveal>
       )}
 
       {/* DeFi Signals — only render full section when present */}
-      {data.defi_signals?.length > 0 && (
+      {hasDefiSignals && (
         <Reveal>
           <DefiSignalsSection signals={data.defi_signals} />
         </Reveal>
       )}
 
       {/* Compact single-line disclosure when optional scan sections had no entries today */}
-      {(!(data.trending_coins?.length > 0 || data.top_losers?.length > 0) ||
-        !(data.defi_signals?.length > 0)) && (
+      {emptyScanMessage && (
         <div className="rounded-xl border border-slate-800/70 bg-slate-900/40 px-4 py-3 text-xs text-slate-400">
-          {!(data.trending_coins?.length > 0 || data.top_losers?.length > 0) &&
-          !(data.defi_signals?.length > 0)
-            ? 'No notable coin movers or on-chain DeFi signals surfaced in today’s daily scan.'
-            : !(data.trending_coins?.length > 0 || data.top_losers?.length > 0)
-              ? 'No coin mover data surfaced in today’s daily scan.'
-              : 'No on-chain DeFi signals surfaced in today’s daily scan.'}
+          {emptyScanMessage}
         </div>
       )}
 

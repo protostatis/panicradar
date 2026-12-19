@@ -92,18 +92,26 @@ const Heatmap = ({ sources, heatmap }) => {
   const cellSize = n > 0 ? Math.min(36, Math.max(20, availableWidth / n)) : 30;
   const totalWidth = labelWidth + cellSize * n + 20;
   const totalHeight = columnLabelHeight + cellSize * n + 10;
+  const showScrollHint = containerWidth > 0 && totalWidth > containerWidth;
 
   if (!containerWidth) {
-    return <div ref={containerRef} style={{ width: '100%', minHeight: 200 }} />;
+    return (
+      <div ref={containerRef} style={{ width: '100%', minHeight: 200 }}>
+        <div className="mb-2 min-h-4 sm:hidden" aria-hidden="true" />
+      </div>
+    );
   }
 
   return (
     <div>
-      {containerWidth > 0 && totalWidth > containerWidth && (
-        <p className="mb-2 text-xs text-slate-500 sm:hidden">
-          Swipe horizontally to inspect all sources →
-        </p>
-      )}
+      <p className="mb-2 min-h-4 text-xs leading-4 text-slate-500 sm:hidden">
+        {showScrollHint && (
+          <>
+            Swipe horizontally to inspect all sources{' '}
+            <span aria-hidden="true">→</span>
+          </>
+        )}
+      </p>
       <div ref={containerRef} style={{ width: '100%', overflowX: 'auto' }}>
         <svg
           className="mx-auto block"
@@ -349,7 +357,7 @@ const SourceSimilarityMap = ({ similarity }) => {
       {view === 'features' && (
         <div>
           <p className="mb-2 text-xs text-slate-500 sm:hidden">
-            Swipe horizontally to view all feature columns →
+            Swipe horizontally to view all feature columns <span aria-hidden="true">→</span>
           </p>
           <div className="overflow-x-auto">
           <table className="w-full text-xs">

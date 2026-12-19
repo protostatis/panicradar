@@ -10,6 +10,9 @@ import {
   ReferenceLine,
 } from 'recharts';
 
+const MOBILE_CHART_BREAKPOINT = 480;
+const MOBILE_SOURCE_LABEL_MAX_LENGTH = 14;
+
 const formatSourceName = (source) => {
   return source
     .replace('reddit_', 'r/')
@@ -234,9 +237,11 @@ const BeliefsChart = ({ beliefs, onSourceClick, showInactive = false, onToggleIn
                 stroke="#64748b"
                 tick={{ fill: '#94a3b8', fontSize: 11 }}
                 tickFormatter={(value) =>
-                  containerWidth < 480 && value.length > 14 ? `${value.slice(0, 13)}…` : value
+                  containerWidth < MOBILE_CHART_BREAKPOINT && value.length > MOBILE_SOURCE_LABEL_MAX_LENGTH
+                    ? `${value.slice(0, MOBILE_SOURCE_LABEL_MAX_LENGTH - 1)}…`
+                    : value
                 }
-                width={containerWidth < 480 ? 104 : 138}
+                width={containerWidth < MOBILE_CHART_BREAKPOINT ? 104 : 138}
               />
               <Tooltip content={<CustomTooltip />} />
 

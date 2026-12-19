@@ -731,13 +731,13 @@ export default function ModelPortfolio() {
         <div className="flex items-start gap-2.5 rounded-lg border border-amber-400/25 bg-amber-400/[0.06] px-4 py-3">
           <span className="mt-0.5 text-xs text-amber-300" aria-hidden="true">◆</span>
           <p className="text-sm leading-relaxed text-slate-300">
-            <span className="font-semibold text-amber-200">Research backtests only.</span>{' '}
+            <span className="font-semibold text-amber-200">Research backtests only.</span>
             {(() => {
               const raw =
                 catalog?.disclaimer ||
                 'Not live signals, not the PanicRadar rules portfolio, and not investment advice. Cost conventions differ by series.';
               const trimmed = raw.replace(/^Research backtests only[.:\s—–-]*/i, '');
-              return trimmed;
+              return trimmed ? <>{' '}{trimmed}</> : null;
             })()}
           </p>
         </div>

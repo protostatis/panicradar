@@ -80,7 +80,7 @@ const DashboardSectionNav = ({ items }) => {
             aria-hidden="true"
             className="pointer-events-none absolute right-0 top-0 flex h-full w-12 items-center justify-end rounded-r-xl bg-gradient-to-l from-slate-950/95 via-slate-950/75 to-transparent pr-2 text-xs text-slate-400"
           >
-            ›
+            <span aria-hidden="true">›</span>
           </div>
         )}
       </div>

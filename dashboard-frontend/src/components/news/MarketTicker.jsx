@@ -2,9 +2,9 @@ const TickerItem = ({ label, value, suffix, isPositive, isNegative }) => (
   <span className="inline-flex min-w-0 items-center justify-between gap-2 whitespace-nowrap rounded-full border border-slate-700/70 bg-slate-950/80 px-3 py-1.5 sm:justify-center">
     <span className="text-[0.65rem] font-semibold uppercase tracking-[0.18em] text-slate-500">{label}</span>
     <span
-      className={
+      className={`block min-w-0 truncate ${
         isPositive ? 'text-green-400' : isNegative ? 'text-red-400' : 'text-slate-200'
-      }
+      }`}
     >
       {value}
       {suffix ? <span className="ml-1 text-[0.65rem] opacity-85">{suffix}</span> : null}
@@ -64,7 +64,11 @@ const MarketTicker = ({ context }) => {
         >
           Daily snapshot
         </span>
-        <div className="grid grid-cols-2 gap-2 sm:grid sm:min-w-0 sm:flex-1 sm:grid-cols-[repeat(auto-fit,minmax(8rem,1fr))]">
+        <div
+          className="grid grid-cols-2 gap-2 sm:grid sm:min-w-0 sm:flex-1 sm:grid-cols-[repeat(auto-fit,minmax(8rem,1fr))]"
+          role="group"
+          aria-label="Market snapshot metrics"
+        >
           {items.map((item, i) => (
             <TickerItem key={`${item.label}-${i}`} {...item} />
           ))}
