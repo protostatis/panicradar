@@ -17,6 +17,10 @@ import ForwardPaperSection from '../components/portfolio/ForwardPaperSection';
 import useSEO from '../hooks/useSEO';
 import { parseDiagnosticsBundle, resolveRecordedDiagnostics } from '../utils/recordedDiagnostics';
 import {
+  ALLOCATION_HISTORY_TICKS,
+  formatAllocationHistoryTick,
+} from '../utils/allocationHistory';
+import {
   buildComparisonSeries,
   computeSeriesStats,
   formatModelMoney,
@@ -423,9 +427,9 @@ const AllocationHistorySection = ({ model }) => {
               />
               <YAxis
                 domain={[0, 100]}
-                ticks={[0, 25, 50, 75, 100]}
+                ticks={ALLOCATION_HISTORY_TICKS}
                 tick={{ fill: '#64748b', fontSize: 11 }}
-                tickFormatter={(value) => `${Math.round(value)}%`}
+                tickFormatter={formatAllocationHistoryTick}
                 width={44}
                 axisLine={false}
                 tickLine={false}
@@ -732,8 +736,8 @@ export default function ModelPortfolio() {
               const raw =
                 catalog?.disclaimer ||
                 'Not live signals, not the PanicRadar rules portfolio, and not investment advice. Cost conventions differ by series.';
-              const trimmed = raw.replace(/^Research backtests only[.\s—–-]*/i, '');
-              return trimmed ? trimmed.charAt(0).toUpperCase() + trimmed.slice(1) : raw;
+              const trimmed = raw.replace(/^Research backtests only[.:\s—–-]*/i, '');
+              return trimmed;
             })()}
           </p>
         </div>

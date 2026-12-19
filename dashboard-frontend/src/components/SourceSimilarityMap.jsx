@@ -99,7 +99,7 @@ const Heatmap = ({ sources, heatmap }) => {
 
   return (
     <div>
-      {totalWidth > containerWidth && (
+      {containerWidth > 0 && totalWidth > containerWidth && (
         <p className="mb-2 text-xs text-slate-500 sm:hidden">
           Swipe horizontally to inspect all sources →
         </p>

@@ -1,5 +1,5 @@
 const TickerItem = ({ label, value, suffix, isPositive, isNegative }) => (
-  <span className="inline-flex min-w-0 items-center justify-between gap-2 whitespace-nowrap rounded-full border border-slate-700/70 bg-slate-950/80 px-3 py-1.5 sm:flex-1 sm:basis-32 sm:justify-center">
+  <span className="inline-flex min-w-0 items-center justify-between gap-2 whitespace-nowrap rounded-full border border-slate-700/70 bg-slate-950/80 px-3 py-1.5 sm:justify-center">
     <span className="text-[0.65rem] font-semibold uppercase tracking-[0.18em] text-slate-500">{label}</span>
     <span
       className={
@@ -33,7 +33,7 @@ const MarketTicker = ({ context }) => {
     context.market_cap && {
       label: 'MCAP',
       value: context.market_cap,
-      suffix: mcapChange && !String(context.market_cap).includes(mcapChange) ? mcapChange : '',
+      suffix: mcapChange || '',
       isPositive: mcapChange?.startsWith('+'),
       isNegative: mcapChange?.startsWith('-'),
     },
@@ -64,7 +64,7 @@ const MarketTicker = ({ context }) => {
         >
           Daily snapshot
         </span>
-        <div className="grid grid-cols-2 gap-2 sm:contents">
+        <div className="grid grid-cols-2 gap-2 sm:grid sm:min-w-0 sm:flex-1 sm:grid-cols-[repeat(auto-fit,minmax(8rem,1fr))]">
           {items.map((item, i) => (
             <TickerItem key={`${item.label}-${i}`} {...item} />
           ))}

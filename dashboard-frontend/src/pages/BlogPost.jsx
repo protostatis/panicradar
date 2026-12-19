@@ -730,7 +730,7 @@ function renderMarkdown(text) {
     .replace(/((?:<li>.*<\/li>\n?)+)/g, '<ul>$1</ul>')
     // Numbered lists
     .replace(/^\d+\. (.+)$/gm, '<li>$1</li>')
-    // Paragraphs (lines not already wrapped)
+    // Exclude <div> so the scroll wrapper around tables is not nested in a paragraph.
     .replace(/^(?!<[hupolta]|<li|<hr|<div|<\/|$)(.+)$/gm, '<p>$1</p>')
     // Clean up empty paragraphs
     .replace(/<p>\s*<\/p>/g, '')

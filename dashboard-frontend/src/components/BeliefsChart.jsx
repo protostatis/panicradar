@@ -1,4 +1,4 @@
-import { useMemo, useState, useRef, useEffect } from 'react';
+import { useId, useMemo, useState, useRef, useEffect } from 'react';
 import {
   BarChart,
   Bar,
@@ -68,6 +68,7 @@ const CustomTooltip = ({ active, payload }) => {
 };
 
 const BeliefsChart = ({ beliefs, onSourceClick, showInactive = false, onToggleInactive }) => {
+  const showInactiveId = useId();
   const [sortBy, setSortBy] = useState('accuracy'); // 'accuracy', 'samples', 'name'
   const [filterType, setFilterType] = useState('all'); // 'all', 'Momentum', 'Contrarian', 'Neutral'
   const containerRef = useRef(null);
@@ -171,12 +172,12 @@ const BeliefsChart = ({ beliefs, onSourceClick, showInactive = false, onToggleIn
             <div className="flex flex-wrap items-center gap-3">
               {onToggleInactive && (
                 <label
-                  htmlFor="showInactive"
+                  htmlFor={showInactiveId}
                   className="inline-flex cursor-pointer items-center gap-2 text-xs text-slate-400"
                 >
                   <input
                     type="checkbox"
-                    id="showInactive"
+                    id={showInactiveId}
                     checked={showInactive}
                     onChange={(e) => onToggleInactive(e.target.checked)}
                     className="radar-focus rounded border-slate-600 bg-slate-700 text-cyan-500"
