@@ -51,6 +51,7 @@ def test_research_gate_evaluator_is_provisional_and_never_claims_full_pass():
         "G4_robustness", "G5_multiple_testing", "G6_incrementality",
     }
     assert report["gates"]["G2_cost_stress"]["status"] == "insufficient_evidence"
+    assert report["gates"]["G3_risk_matched"]["status"] == "insufficient_evidence"
     assert report["gates"]["G5_multiple_testing"]["status"] == "insufficient_evidence"
     assert gates._deflated_sharpe_p([0.01, -0.005, 0.02, 0.0, 0.013], 10) is not None
 
@@ -164,3 +165,30 @@ def test_activation_verifier_full_fixture_is_read_only(tmp_path):
     )
     assert ready["activation_ready"] is True
     assert ready["checks"]["adapter_inference"]["status"] == "pass"
+
+
+def test_activation_verifier_rejects_late_capture_against_runner_cutoff(tmp_path):
+    from scripts.cpm_replay.m2_adapters import INPUT_SCHEMA
+
+    cutoff = "2025-01-06T00:00:00+00:00"
+    payload = {
+        "feature_set": "price+macro",
+        "obs_dim": 41,
+        "features": [0.0] * 38,
+        "prev_weights": [1.0, 0.0, 0.0],
+    }
+    path = tmp_path / "inputs.json"
+    path.write_text(json.dumps({
+        "schema": INPUT_SCHEMA,
+        "cutoff": cutoff,
+        "available_at": cutoff,
+        "captured_at": "2025-01-07T00:00:00+00:00",
+        "audit_status": "pit-audited",
+        "payload": payload,
+        "fingerprint": "sha256:" + hashlib.sha256(
+            json.dumps(payload, sort_keys=True, separators=(",", ":"), allow_nan=False).encode()
+        ).hexdigest(),
+    }))
+    result = verify(input_file=str(path), now=datetime(2025, 1, 8, tzinfo=timezone.utc))
+    assert result["activation_ready"] is False
+    assert result["checks"]["captured_input"]["status"] == "invalid"

@@ -13,7 +13,7 @@ import argparse
 import json
 import sqlite3
 import sys
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -25,12 +25,12 @@ try:
     from .forward_ledger_admin import verify as verify_ledger
     from .m2_adapters import FileInputProvider, verify_checkpoint_manifest
     from .macro_policy_adapter import MacroPolicyAdapter
-    from .weekly_inference import _parse_utc
+    from .weekly_inference import RunPolicy, _parse_utc, utc_cutoff
 except ImportError:
     from forward_ledger_admin import verify as verify_ledger
     from m2_adapters import FileInputProvider, verify_checkpoint_manifest
     from macro_policy_adapter import MacroPolicyAdapter
-    from weekly_inference import _parse_utc
+    from weekly_inference import RunPolicy, _parse_utc, utc_cutoff
 
 
 def _result(status, **details):
@@ -138,19 +138,30 @@ def verify(
             reason="restore drill requires operator evidence outside this preflight",
         ),
     }
+    input_cutoff = None
+    inputs_loaded = None
     if input_file:
         try:
             provider = FileInputProvider(input_file)
-            raw = json.loads(Path(input_file).read_text(encoding="utf-8"))
-            cutoff = _parse_utc(raw.get("cutoff"), "cutoff")
+            cutoff = utc_cutoff(now)
             inputs = provider.load_as_of(cutoff)
-            audit_ok = inputs.audit_status == "pit-audited"
+            available = _parse_utc(inputs.available_at, "available_at")
+            captured = _parse_utc(inputs.captured_at, "captured_at")
+            policy = RunPolicy()
+            oldest = cutoff - timedelta(days=policy.max_input_age_days)
+            if available > cutoff or captured > cutoff:
+                raise ValueError("input availability/capture is later than cutoff")
+            if available < oldest or captured < oldest:
+                raise ValueError("input exceeds maximum freshness age")
+            if inputs.audit_status != "pit-audited":
+                raise ValueError("audit_status must be pit-audited")
+            input_cutoff = cutoff
+            inputs_loaded = inputs
             checks["captured_input"] = _result(
-                "pass" if audit_ok else "invalid",
+                "pass",
                 cutoff=cutoff.isoformat(),
                 audit_status=inputs.audit_status,
                 fingerprint=inputs.fingerprint,
-                **({} if audit_ok else {"reason": "audit_status must be pit-audited"}),
             )
         except Exception as exc:
             checks["captured_input"] = _result("invalid", reason=str(exc))
@@ -171,10 +182,8 @@ def verify(
         and checks["checkpoint_manifest"]["status"] == "pass"
     ):
         try:
-            provider = FileInputProvider(input_file)
-            raw = json.loads(Path(input_file).read_text(encoding="utf-8"))
-            inputs = provider.load_as_of(_parse_utc(raw["cutoff"], "cutoff"))
-            weights = MacroPolicyAdapter(checkpoint_manifest).infer(inputs)
+            assert inputs_loaded is not None and input_cutoff is not None
+            weights = MacroPolicyAdapter(checkpoint_manifest).infer(inputs_loaded)
             checks["adapter_inference"] = _result("pass", weights=weights)
         except Exception as exc:
             checks["adapter_inference"] = _result("invalid", reason=str(exc))

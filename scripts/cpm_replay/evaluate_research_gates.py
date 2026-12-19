@@ -254,11 +254,15 @@ def evaluate(
         matched_comp = [value * scale for value in comp_returns]
         matched_delta = macro_stats["sharpe"] - _sharpe(matched_comp)
         gates["G3_risk_matched"] = _gate(
-            "pass" if matched_delta >= 0.10 else "fail",
+            "insufficient_evidence",
             comparator=strongest,
             cash_scale=scale,
             matched_vol=macro_vol,
-            delta_sharpe=matched_delta,
+            volatility_delta_sharpe=matched_delta,
+            reason=(
+                "volatility-matched comparison computed; exposure-matched and max-drawdown-"
+                "matched comparisons required by the protocol are not available"
+            ),
         )
     else:
         gates["G3_risk_matched"] = _gate(
@@ -375,16 +379,18 @@ def evaluate(
         h3_price = [x[1] for x in h3_pairs]
         h3_delta = _sharpe(h3_macro) - _sharpe(h3_price)
         h3_boot = _block_bootstrap(h3_pairs, resamples=n_boot)
-        h3_ready = bool(
+        dsr_pass = gates["G5_multiple_testing"]["status"] == "pass"
+        h3_numeric_pass = bool(
+            h3_delta >= 0.10 and h3_boot and h3_boot["ci90_low"] > 0
+        )
+        if (
             pit_audit_passed
             and live_archived_inputs
-            and h3_delta >= 0.10
-            and h3_boot
-            and h3_boot["ci90_low"] > 0
-        )
-        if h3_ready:
+            and dsr_pass
+            and h3_numeric_pass
+        ):
             status = "pass"
-        elif not (pit_audit_passed and live_archived_inputs):
+        elif not (pit_audit_passed and live_archived_inputs and dsr_pass):
             status = "insufficient_evidence"
         else:
             status = "fail"
@@ -395,7 +401,11 @@ def evaluate(
             h3_bootstrap=h3_boot,
             h3_pit_audit_passed=pit_audit_passed,
             h3_live_archived_inputs=live_archived_inputs,
-            reason="H2 ablation unavailable; H3 requires PIT audit and live archived inputs",
+            h3_deflated_sharpe_passed=dsr_pass,
+            reason=(
+                "H2 ablation unavailable; H3 requires PIT audit, live archived inputs, "
+                "and deflated-Sharpe evidence including new trials"
+            ),
         )
 
     required = list(gates)
