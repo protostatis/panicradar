@@ -8,7 +8,7 @@ export function renderMarkdown(text) {
     // Tables
     .replace(/^\|(.+)\|\s*$/gm, (match, content) => {
       const cells = content.split('|').map(c => c.trim());
-      if (cells.every(c => /^-+$/.test(c))) {
+      if (cells.every(c => /^:?-+:?$/.test(c))) {
         return '<!-- table separator -->';
       }
       return `<tr>${cells.map(c => `<td>${c}</td>`).join('')}</tr>`;
