@@ -19,10 +19,10 @@ WORKDIR /app
 # Copy dependency files
 COPY pyproject.toml uv.lock* roadmap.md ./
 
-# Install all dependencies including torch CPU
+# Install all dependencies including torch CPU (Linux pinned to pytorch-cpu in pyproject.toml)
 # This layer is the expensive one (~5-10 min) — cached in the base image
-RUN uv sync --frozen --no-dev --no-editable --extra-index-url https://download.pytorch.org/whl/cpu 2>/dev/null || \
-    uv sync --no-dev --no-editable --extra-index-url https://download.pytorch.org/whl/cpu
+RUN uv sync --frozen --no-dev --no-editable 2>/dev/null || \
+    uv sync --no-dev --no-editable
 
 # Verify torch is importable
 RUN uv run python -c "import torch; print(f'torch {torch.__version__} OK')"

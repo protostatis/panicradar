@@ -155,7 +155,7 @@ case "$AVAIL_KB" in
     ;;
 esac
 disk_reclaim() {
-  echo "Disk space is below 8GB (${AVAIL_KB}KB); reclaiming safe OS/app caches and old local backups..."
+  echo "Disk space is below 16GB (${AVAIL_KB}KB); reclaiming safe OS/app caches and old local backups..."
   du -sh /opt/crypto-sentiment/backups /opt/crypto-sentiment/logs /opt/crypto-sentiment/data 2>/dev/null || true
   sudo journalctl --vacuum-time=3d >/dev/null 2>&1 || true
   sudo apt-get clean >/dev/null 2>&1 || true
@@ -182,7 +182,7 @@ disk_reclaim() {
   AVAIL_KB=$(df -kP / | awk 'NR == 2 {print $4}')
   df -h /
 }
-if [ "$AVAIL_KB" -lt 8000000 ]; then
+if [ "$AVAIL_KB" -lt 16000000 ]; then
   disk_reclaim
 fi
 if [ "$AVAIL_KB" -lt 8000000 ]; then
