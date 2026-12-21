@@ -25,6 +25,8 @@ MODEL = "ppo_macro_wf_early"
 VARIANT = "early_yearly_walkforward_macro"
 ROUND_TOLERANCE = 1e-8
 FRESHNESS_DAYS = 9
+CUTOFF_WEEKDAY = 4  # Friday, the session after the Thursday weekly frame closes
+CUTOFF_TIME = time(0, 10)  # UTC ingest grace after the Friday 00:00 close
 PRIVATE_RUN_ENV = "PANICRADAR_PRIVATE_RUN"
 LOGGER = logging.getLogger(__name__)
 
@@ -80,12 +82,14 @@ class Model(Protocol):
 
 
 def utc_cutoff(now: datetime) -> datetime:
-    """Return the most recent completed Monday 00:00 UTC cutoff."""
+    """Return the most recent completed Friday 00:10 UTC cutoff."""
     if now.tzinfo is None or now.utcoffset() is None:
         raise ValueError("now must be timezone-aware")
     now = now.astimezone(timezone.utc)
-    monday = now.date() - timedelta(days=now.weekday())
-    cutoff = datetime.combine(monday, time.min, timezone.utc)
+    days_since = (now.weekday() - CUTOFF_WEEKDAY) % 7
+    cutoff = datetime.combine(
+        now.date() - timedelta(days=days_since), CUTOFF_TIME, timezone.utc
+    )
     return cutoff if now >= cutoff else cutoff - timedelta(days=7)
 
 

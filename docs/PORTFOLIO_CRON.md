@@ -10,9 +10,9 @@ Git at `/opt/crypto-sentiment/portfolio.env` (see
 
 | Schedule (UTC) | Mode | Purpose |
 |---|---|---|
-| Sunday 23:30 | `input` | Fetch/refresh market data and build the upcoming Monday `inputs/current.json` snapshot |
-| Monday 00:15 | `weekly` | Run private M2 inference; optionally publish to forward ledger when `PORTFOLIO_PUBLISH_ENABLED=1` |
-| Monday 00:45 | `outcomes` | Evaluate closed return windows from the configured weekly price file |
+| Friday 00:01 | `input` | Fetch/refresh market data after the Thursday frame closes at Friday 00:00 and build the upcoming Friday 00:10 cutoff `inputs/current.json` snapshot |
+| Friday 00:15 | `weekly` | Run private M2 inference; optionally publish to forward ledger when `PORTFOLIO_PUBLISH_ENABLED=1` |
+| Friday 00:30 | `outcomes` | Evaluate closed return windows from the configured weekly price file |
 | Daily 01:00 | `backup` | Online backup of the forward ledger under `/opt/crypto-sentiment/portfolio/backups` |
 
 The wrapper shares the deployment reconcile lock file, uses a 900 s hard timeout,
@@ -96,7 +96,7 @@ read-only and never fetches provider data or creates a publication.
 ## Publication timing guarantee
 
 For automatic publication the CLI sets `published_at` to the current UTC run time
-and derives the return window deterministically from the M2 Monday 00:00 UTC
+and derives the return window deterministically from the M2 Friday 00:10 UTC
 cutoff: `[cutoff+7d, cutoff+14d)`. Publication must complete at least 24 hours
 before `window_start`; a late recovery is refused as a missed window instead of
 competing with the newer cutoff's window. The wrapper does not forward timing
@@ -122,7 +122,7 @@ mounted directory.
 
 The cron wiring includes an automated research input producer
 (`scripts/cpm_replay/build_weekly_input.py`) that fetches Coinbase daily candles
-and reconstructed macro proxies and writes the upcoming Monday input snapshot,
+and reconstructed macro proxies and writes the upcoming Friday input snapshot,
 plus an owner-override path for its `owner-approved-reconstructed` audit status.
 It still does **not** provide a PIT-audited data source, independent alert
 channel, or production data migration; snapshots produced under the override

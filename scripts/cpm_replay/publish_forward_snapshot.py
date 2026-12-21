@@ -6,8 +6,13 @@ import argparse
 import json
 import os
 import sqlite3
-from datetime import datetime, time, timedelta, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
+
+try:
+    from scripts.cpm_replay.weekly_inference import CUTOFF_TIME, CUTOFF_WEEKDAY
+except ImportError:
+    from weekly_inference import CUTOFF_TIME, CUTOFF_WEEKDAY
 
 try:
     from crypto_sentiment_crawler.forward_ledger import ForwardLedger
@@ -43,7 +48,7 @@ def resolve_publication_window(
 ) -> tuple[str, str, str]:
     """Resolve and validate publication timing.
 
-    Automatic windows are deterministic from the M2 Monday 00:00 UTC cutoff:
+    Automatic windows are deterministic from the M2 Friday 00:10 UTC cutoff:
     [cutoff+7d, cutoff+14d). Publication must finish at least 24h before the
     window starts; a later recovery is refused rather than joining a window
     allocated to a newer cutoff. Explicit timestamps remain available for
@@ -63,8 +68,8 @@ def resolve_publication_window(
         if not cutoff:
             raise ValueError("input_cutoff is required for automatic publication window")
         cutoff_dt = _parse_utc_arg(cutoff, "input_cutoff")
-        if cutoff_dt.weekday() != 0 or cutoff_dt.time() != time.min:
-            raise ValueError("automatic publication requires a Monday 00:00 UTC cutoff")
+        if cutoff_dt.weekday() != CUTOFF_WEEKDAY or cutoff_dt.time() != CUTOFF_TIME:
+            raise ValueError("automatic publication requires a Friday 00:10 UTC cutoff")
         start = cutoff_dt + timedelta(days=7)
         default_end = start + timedelta(days=7)
     end = _parse_utc_arg(window_end, "window_end") if window_end else default_end

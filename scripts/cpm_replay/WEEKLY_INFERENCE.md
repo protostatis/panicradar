@@ -9,7 +9,7 @@ closed and records the failed run rather than inventing an allocation.
 ## Contract
 
 - Runs are disabled unless `PANICRADAR_PRIVATE_RUN=1` is set explicitly.
-- `utc_cutoff(now)` selects the most recent completed Monday 00:00 UTC cutoff.
+- `utc_cutoff(now)` selects the most recent completed Friday 00:10 UTC cutoff (ingest grace after the Thursday weekly frame's Friday 00:00 UTC daily close).
   Valid snapshots record this exact UTC ISO timestamp in `cutoff`.
   A provider returns inputs with their original availability and capture
   timestamps; timestamps later than the cutoff are rejected (no backdating).

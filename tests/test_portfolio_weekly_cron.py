@@ -371,7 +371,7 @@ def test_publication_retry_for_same_m2_run_is_idempotent(tmp_path):
         ledger.close()
 
 
-def test_publication_cli_automatic_window_is_future_monday(tmp_path):
+def test_publication_cli_automatic_window_is_future_friday(tmp_path):
     import json
     import sys
     from datetime import datetime, timedelta, timezone
@@ -381,43 +381,43 @@ def test_publication_cli_automatic_window_is_future_monday(tmp_path):
     from scripts.cpm_replay.weekly_inference import SnapshotStore
 
     published, start, end = resolve_publication_window(
-        cutoff="2026-12-21T00:00:00+00:00",
-        now=datetime(2026, 12, 21, 0, 15, tzinfo=timezone.utc),
+        cutoff="2026-12-18T00:10:00+00:00",
+        now=datetime(2026, 12, 18, 0, 15, tzinfo=timezone.utc),
     )
     pub_dt = datetime.fromisoformat(published)
     start_dt = datetime.fromisoformat(start)
     end_dt = datetime.fromisoformat(end)
-    assert start_dt.weekday() == 0 and start_dt.hour == 0
+    assert start_dt.weekday() == 4 and start_dt.hour == 0 and start_dt.minute == 10
     assert (start_dt - pub_dt).total_seconds() >= 24 * 3600
     assert end_dt - start_dt == timedelta(days=7)
-    assert start == "2026-12-28T00:00:00+00:00"
-    assert end == "2027-01-04T00:00:00+00:00"
+    assert start == "2026-12-25T00:10:00+00:00"
+    assert end == "2027-01-01T00:10:00+00:00"
     import pytest
     with pytest.raises(ValueError, match="deadline passed"):
         resolve_publication_window(
-            cutoff="2026-12-21T00:00:00+00:00",
-            now=datetime(2026, 12, 27, 12, 0, tzinfo=timezone.utc),
+            cutoff="2026-12-18T00:10:00+00:00",
+            now=datetime(2026, 12, 24, 12, 0, tzinfo=timezone.utc),
         )
-    with pytest.raises(ValueError, match="Monday"):
+    with pytest.raises(ValueError, match="Friday"):
         resolve_publication_window(
-            cutoff="2026-12-22T00:00:00+00:00",
-            now=datetime(2026, 12, 22, 0, 15, tzinfo=timezone.utc),
+            cutoff="2026-12-21T00:00:00+00:00",
+            now=datetime(2026, 12, 21, 0, 15, tzinfo=timezone.utc),
         )
 
     store_path = tmp_path / "m2.sqlite"
     ledger_path = tmp_path / "forward.sqlite"
     SnapshotStore(store_path).publish({
         "run_id": "run-auto",
-        "decision_date": "2026-12-21",
-        "cutoff": "2026-12-21T00:00:00+00:00",
+        "decision_date": "2026-12-18",
+        "cutoff": "2026-12-18T00:10:00+00:00",
         "assets": ["BTC", "ETH", "USD"],
         "weights": {"BTC": 0.5, "ETH": 0.3, "USD": 0.2},
         "model": "ppo_macro_wf_early",
         "variant": "early_yearly_walkforward_macro",
         "model_version": "v1",
         "input_fingerprint": "sha256:input",
-        "input_available_at": "2026-12-21T00:00:00+00:00",
-        "input_captured_at": "2026-12-21T00:00:00+00:00",
+        "input_available_at": "2026-12-18T00:00:00+00:00",
+        "input_captured_at": "2026-12-18T00:05:00+00:00",
         "input_audit_status": "pit-audited",
         "costs": {"cost_bps": 10, "cost_rule": "10bps-per-unit-L1"},
         "status": "valid",
@@ -427,14 +427,14 @@ def test_publication_cli_automatic_window_is_future_monday(tmp_path):
         "--store", str(store_path), "--ledger", str(ledger_path),
         "--benchmark", json.dumps({"BTC": 0.6, "ETH": 0.3, "USD": 0.1}),
         "--previous-weights", json.dumps({"BTC": 0, "ETH": 0, "USD": 1}),
-        "--published-at", "2026-12-21T00:15:00Z", "--apply",
+        "--published-at", "2026-12-18T00:15:00Z", "--apply",
     ], capture_output=True, text=True, cwd=ROOT)
     assert result.returncode == 0, result.stderr
     ledger = ForwardLedger(ledger_path)
     try:
         decision = ledger.list_decisions()[0]
-        assert decision["window_start"] == "2026-12-28T00:00:00+00:00"
-        assert decision["window_end"] == "2027-01-04T00:00:00+00:00"
+        assert decision["window_start"] == "2026-12-25T00:10:00+00:00"
+        assert decision["window_end"] == "2027-01-01T00:10:00+00:00"
         assert decision["published_at"] < decision["window_start"]
     finally:
         ledger.close()

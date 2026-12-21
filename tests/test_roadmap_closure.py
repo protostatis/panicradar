@@ -24,16 +24,16 @@ ROOT = Path(__file__).resolve().parents[1]
 def _snapshot():
     return {
         "run_id": "run-closure",
-        "decision_date": "2025-01-06",
-        "cutoff": "2025-01-06T00:00:00+00:00",
+        "decision_date": "2025-01-03",
+        "cutoff": "2025-01-03T00:10:00+00:00",
         "assets": ["BTC", "ETH", "USD"],
         "weights": {"BTC": 0.5, "ETH": 0.3, "USD": 0.2},
         "model": "ppo_macro_wf_early",
         "variant": "early_yearly_walkforward_macro",
         "model_version": "v1",
         "input_fingerprint": "sha256:input",
-        "input_available_at": "2025-01-06T00:00:00+00:00",
-        "input_captured_at": "2025-01-06T00:00:00+00:00",
+        "input_available_at": "2025-01-03T00:00:00+00:00",
+        "input_captured_at": "2025-01-03T00:05:00+00:00",
         "input_audit_status": "pit-audited",
         "costs": {"cost_bps": 10, "cost_rule": "10bps-per-unit-L1"},
         "status": "valid",
@@ -106,7 +106,7 @@ def test_activation_verifier_full_fixture_is_read_only(tmp_path):
     from scripts.cpm_replay.macro_policy_adapter import CHECKPOINT_SCHEMA as MODEL_SCHEMA
     from scripts.cpm_replay.ppo_macro.ppo_lib import ActorCritic
 
-    cutoff = "2025-01-06T00:00:00+00:00"
+    cutoff = "2025-01-03T00:10:00+00:00"
     payload = {
         "feature_set": "price+macro",
         "obs_dim": 41,
@@ -211,7 +211,7 @@ def test_cron_phases_fail_closed_and_scope_required_checks():
 def test_activation_verifier_rejects_late_capture_against_runner_cutoff(tmp_path):
     from scripts.cpm_replay.m2_adapters import INPUT_SCHEMA
 
-    cutoff = "2025-01-06T00:00:00+00:00"
+    cutoff = "2025-01-03T00:10:00+00:00"
     payload = {
         "feature_set": "price+macro",
         "obs_dim": 41,
@@ -223,7 +223,7 @@ def test_activation_verifier_rejects_late_capture_against_runner_cutoff(tmp_path
         "schema": INPUT_SCHEMA,
         "cutoff": cutoff,
         "available_at": cutoff,
-        "captured_at": "2025-01-07T00:00:00+00:00",
+        "captured_at": "2025-01-04T00:00:00+00:00",
         "audit_status": "pit-audited",
         "payload": payload,
         "fingerprint": "sha256:" + hashlib.sha256(
