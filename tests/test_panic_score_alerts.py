@@ -202,3 +202,52 @@ def test_high_panic_regime_crossing_trigger_and_cooldown(tmp_path, monkeypatch):
         },
     )
     assert service.check_panic_regime_crossing(now=t0 + timedelta(hours=3)) is None
+
+
+def test_formula_version_rollover_suppresses_false_crossing_and_delta(tmp_path, monkeypatch):
+    db_path = tmp_path / "rollover.db"
+    conn = sqlite3.connect(db_path)
+    conn.row_factory = sqlite3.Row
+    t0 = datetime(2026, 12, 21, 12, 0, tzinfo=timezone.utc)
+
+    # Seed a legacy v1 snapshot below 60 (including 24h ago).
+    record_panic_score_snapshot(
+        conn,
+        {
+            "panic_score": 30.0,
+            "sentiment_label": "Moderate",
+            "total_posts": 30,
+            "formula_version": "v1_legacy",
+        },
+        min_interval_minutes=0,
+        now=t0 - timedelta(hours=24),
+    )
+
+    # Comparing a v2 reading against v1 snapshots must return explicit Nones.
+    assert get_panic_score_24h_comparison(
+        conn, 65.0, now=t0, formula_version="v2_qwen3_market"
+    ) == {
+        "panic_score_24h_ago": None,
+        "panic_score_24h_delta": None,
+        "previous_sentiment_label": None,
+    }
+    assert (
+        get_latest_panic_score_snapshot(conn, formula_version="v2_qwen3_market")
+        is None
+    )
+    conn.close()
+
+    # First v2 reading >= 60 after a v1 reading < 60 must NOT emit a false alert.
+    service = SignalService(db_path=str(db_path), check_interval_minutes=30)
+    monkeypatch.setattr(
+        "crypto_sentiment_crawler.signals.service.get_reddit_panic_score",
+        lambda _conn: {
+            "panic_score": 65.0,
+            "sentiment_label": "High Panic",
+            "total_posts": 40,
+            "avg_sentiment": -0.06,
+            "fear_greed_index": 15,
+            "formula_version": "v2_qwen3_market",
+        },
+    )
+    assert service.check_panic_regime_crossing(now=t0) is None

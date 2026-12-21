@@ -155,6 +155,15 @@ class PanicScoreResponse(BaseModel):
     panic_score_24h_ago: Optional[float] = None
     panic_score_24h_delta: Optional[float] = None
     previous_sentiment_label: Optional[str] = None
+    formula_version: Optional[str] = None
+    bearish_threshold: Optional[float] = None
+    baseline_window_days: Optional[int] = None
+    baseline_daily_posts: Optional[float] = None
+    activity_ratio: Optional[float] = None
+    sample_confidence: Optional[str] = None
+    crowd_regime: Optional[str] = None
+    crowd_regime_label: Optional[str] = None
+    excluded_non_market_posts: int = 0
 
 
 class SourceRankings(BaseModel):

@@ -3,11 +3,13 @@
 import json
 import math
 import sqlite3
+import statistics
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Optional
 
 from ..model_provenance import CURRENT_SENTIMENT_MODEL, PREVIOUS_SENTIMENT_MODEL
+from ..source_taxonomy import sql_market_reddit_filter
 from ..sqlite_utils import connect_sqlite, iso_cutoff_sql
 
 # SQLite date modifiers for iso_cutoff_sql(). Kept as named constants so the
@@ -17,6 +19,34 @@ _MOD_DAYS = "'-' || ? || ' days'"
 _MOD_24H = "'-24 hours'"
 _MOD_30D = "'-30 days'"
 _MOD_8D = "'-8 days'"
+_MOD_61D = "'-61 days'"
+
+PANIC_SCORE_FORMULA_VERSION = "v2_qwen3_market"
+LEGACY_PANIC_FORMULA_VERSION = "v1_legacy"
+
+_PANIC_PROFILE_LEGACY_MINILM = {
+    "name": "legacy_minilm",
+    "bearish_threshold": -0.10,
+    "bullish_threshold": 0.10,
+    "neg_floor": 0.0,
+    "neg_span": 0.30,
+    "shift_z_cap": 2.5,
+    "baseline_sd_floor": 0.04,
+    "fallback_shift_scale": 0.10,
+}
+
+# Empirically calibrated on 149 post-cutover Qwen3-Embedding-8B days
+# (2026-07-26..2026-12-21): daily mean -0.0143, sd 0.0163, market posts p25 -0.037.
+_PANIC_PROFILE_QWEN3 = {
+    "name": "qwen3",
+    "bearish_threshold": -0.05,
+    "bullish_threshold": 0.05,
+    "neg_floor": 0.045,
+    "neg_span": 0.10,
+    "shift_z_cap": 2.5,
+    "baseline_sd_floor": 0.015,
+    "fallback_shift_scale": 0.04,
+}
 
 # Frozen empirical calibration for the 2026-07-25 cutover from local MiniLM
 # scores to the Qwen3-Embedding-8B pipeline. These are display-alignment
@@ -772,25 +802,104 @@ def get_available_sources(conn: sqlite3.Connection) -> list[str]:
     return [row["source"] for row in cursor.fetchall()]
 
 
+def _table_has_column(conn: sqlite3.Connection, table: str, column: str) -> bool:
+    """Return True if ``table`` exists and has a column named ``column``."""
+    rows = conn.execute(f"PRAGMA table_info({table})").fetchall()
+    return any(row[1] == column for row in rows)
+
+
+def _detect_calibration_profile(
+    conn: sqlite3.Connection, market_filter_sql: str
+) -> dict:
+    """Choose Qwen3 vs legacy MiniLM thresholds from the active 24h scoring_model."""
+    if not _table_has_column(conn, "user_sentiment_scores", "scoring_model"):
+        return _PANIC_PROFILE_LEGACY_MINILM
+
+    row = conn.execute(
+        f"""
+        SELECT uss.scoring_model, COUNT(*) AS cnt
+        FROM user_sentiment_scores uss
+        JOIN sentiment_raw sr ON uss.raw_id = sr.id
+        WHERE uss.timestamp >= {iso_cutoff_sql(_MOD_24H)}
+          AND uss.final_score IS NOT NULL
+          AND uss.scoring_model IS NOT NULL
+          AND {market_filter_sql}
+        GROUP BY uss.scoring_model
+        ORDER BY cnt DESC
+        LIMIT 1
+        """
+    ).fetchone()
+    if row and row["scoring_model"] and "qwen" in str(row["scoring_model"]).lower():
+        return _PANIC_PROFILE_QWEN3
+    return _PANIC_PROFILE_LEGACY_MINILM
+
+
+def _classify_crowd_regime(
+    panic_score: float,
+    fear_greed_index: Optional[int],
+    activity_ratio: Optional[float],
+) -> tuple[str, str]:
+    """Classify the descriptive crowd regime without making predictive claims."""
+    if panic_score >= 60:
+        return ("acute_panic", "Acute Panic")
+    if (
+        fear_greed_index is not None
+        and fear_greed_index <= 25
+        and activity_ratio is not None
+        and activity_ratio <= 0.65
+    ):
+        return ("quiet_fear", "Quiet Fear (Apathy)")
+    if panic_score >= 40:
+        return ("elevated_stress", "Elevated Stress")
+    if (
+        fear_greed_index is not None
+        and fear_greed_index <= 25
+        and panic_score < 40
+    ):
+        return ("divergent_calm", "Market Fear, Calm Crowd")
+    if panic_score < 20:
+        return ("calm", "Calm")
+    return ("moderate", "Moderate")
+
+
 def get_reddit_panic_score(conn: sqlite3.Connection) -> dict:
-    """Calculate panic score from Reddit posts in the last 24 hours.
+    """Calculate panic score from market-discussion Reddit posts in the last 24 hours.
 
-    Uses a 5-component formula designed for dynamic range:
-    A. Absolute bearish base (0-25 pts) — percentage of bearish posts
-    B. Relative sentiment shift (0-25 pts) — today vs 7-day rolling baseline
-    C. Negative intensity (0-20 pts) — how negative the negative posts are
+    Uses a 5-component additive formula (0-100) calibrated to the active scoring
+    model while excluding exchange-support, wallet-help, scam-report, and tax
+    subreddits so non-market complaints do not distort the negative tail:
+    A. Bearish post share (0-25 pts) — share below model bearish threshold
+    B. Relative sentiment shift (0-25 pts) — 24h mean vs 60-day rolling baseline
+    C. Negative intensity (0-20 pts) — severity of negative-scoring posts
     D. Market fear context (0-25 pts) — inverted crypto Fear & Greed Index
-    E. Fear keyword bonus (0-5 pts) — pattern-matched fear signals
-
-    Returns a score from 0-100 where higher = more panic.
+    E. Explicit fear language (0-5 pts) — literal fear-phrase triggers
     """
-    # 1. Get current 24h Reddit sentiment data
+    market_filter = sql_market_reddit_filter("sr.source")
+
+    excluded_row = conn.execute(
+        f"""
+        SELECT COUNT(*) AS excluded_count
+        FROM user_sentiment_scores uss
+        JOIN sentiment_raw sr ON uss.raw_id = sr.id
+        WHERE uss.timestamp >= {iso_cutoff_sql(_MOD_24H)}
+          AND uss.final_score IS NOT NULL
+          AND LOWER(TRIM(sr.source)) LIKE 'reddit_%'
+          AND NOT ({market_filter})
+        """
+    ).fetchone()
+    excluded_non_market = int(excluded_row["excluded_count"]) if excluded_row else 0
+
+    profile = _detect_calibration_profile(conn, market_filter)
+    bearish_thr = profile["bearish_threshold"]
+    bullish_thr = profile["bullish_threshold"]
+
+    # 1. Get current 24h market-discussion Reddit sentiment data
     cursor = conn.execute(
         f"""
         SELECT
             COUNT(*) as total_posts,
-            SUM(CASE WHEN uss.final_score < -0.1 THEN 1 ELSE 0 END) as bearish_posts,
-            SUM(CASE WHEN uss.final_score > 0.1 THEN 1 ELSE 0 END) as bullish_posts,
+            SUM(CASE WHEN uss.final_score < ? THEN 1 ELSE 0 END) as bearish_posts,
+            SUM(CASE WHEN uss.final_score > ? THEN 1 ELSE 0 END) as bullish_posts,
             SUM(CASE WHEN uss.fear_index > 0 THEN 1 ELSE 0 END) as explicit_fear_posts,
             AVG(uss.final_score) as avg_sentiment,
             AVG(CASE WHEN uss.final_score < 0 THEN uss.final_score ELSE NULL END) as avg_negative_sentiment,
@@ -800,8 +909,9 @@ def get_reddit_panic_score(conn: sqlite3.Connection) -> dict:
         JOIN sentiment_raw sr ON uss.raw_id = sr.id
         WHERE uss.timestamp >= {iso_cutoff_sql(_MOD_24H)}
           AND uss.final_score IS NOT NULL
-          AND sr.source LIKE 'reddit_%'
-        """
+          AND {market_filter}
+        """,
+        (bearish_thr, bullish_thr),
     )
     row = cursor.fetchone()
 
@@ -822,6 +932,15 @@ def get_reddit_panic_score(conn: sqlite3.Connection) -> dict:
             "panic_score_24h_ago": None,
             "panic_score_24h_delta": None,
             "previous_sentiment_label": None,
+            "formula_version": PANIC_SCORE_FORMULA_VERSION,
+            "bearish_threshold": bearish_thr,
+            "baseline_window_days": None,
+            "baseline_daily_posts": None,
+            "activity_ratio": None,
+            "sample_confidence": "none",
+            "crowd_regime": None,
+            "crowd_regime_label": None,
+            "excluded_non_market_posts": excluded_non_market,
         }
 
     total = row["total_posts"]
@@ -831,19 +950,33 @@ def get_reddit_panic_score(conn: sqlite3.Connection) -> dict:
     avg_sentiment = row["avg_sentiment"] or 0
     avg_negative = row["avg_negative_sentiment"] or 0
 
-    # 2. Get 7-day rolling baseline (excluding last 24h) for relative comparison
-    baseline_row = conn.execute(
+    # 2. Get 60-day rolling daily baseline (excluding last 24h)
+    model_baseline_clause = ""
+    if profile["name"] == "qwen3" and _table_has_column(
+        conn, "user_sentiment_scores", "scoring_model"
+    ):
+        model_baseline_clause = "AND LOWER(COALESCE(uss.scoring_model, '')) LIKE '%qwen%'"
+
+    prior_days = conn.execute(
         f"""
-        SELECT AVG(uss.final_score) as baseline_sentiment
+        SELECT
+            substr(uss.timestamp, 1, 10) AS day,
+            AVG(uss.final_score) AS day_mean,
+            COUNT(*) AS day_posts
         FROM user_sentiment_scores uss
         JOIN sentiment_raw sr ON uss.raw_id = sr.id
-        WHERE uss.timestamp >= {iso_cutoff_sql(_MOD_8D)}
+        WHERE uss.timestamp >= {iso_cutoff_sql(_MOD_61D)}
           AND uss.timestamp < {iso_cutoff_sql(_MOD_24H)}
           AND uss.final_score IS NOT NULL
-          AND sr.source LIKE 'reddit_%'
+          AND {market_filter}
+          {model_baseline_clause}
+        GROUP BY substr(uss.timestamp, 1, 10)
+        ORDER BY day ASC
         """
-    ).fetchone()
-    baseline_sentiment = baseline_row["baseline_sentiment"] if baseline_row else None
+    ).fetchall()
+    day_means = [r["day_mean"] for r in prior_days if r["day_mean"] is not None]
+    day_counts = [int(r["day_posts"]) for r in prior_days]
+    baseline_window_days = len(day_means) if day_means else None
 
     # 3. Get latest Fear & Greed Index from confounders
     fgi_row = conn.execute(
@@ -861,25 +994,60 @@ def get_reddit_panic_score(conn: sqlite3.Connection) -> dict:
     # Calculate panic score (0-100) using 5 components
     bearish_pct = bearish_posts / total if total > 0 else 0
 
-    # A. Absolute bearish base (0-25 points)
-    # Percentage of posts with negative sentiment
+    # A. Absolute bearish share (0-25 points)
     base_panic = bearish_pct * 25
 
-    # B. Relative sentiment shift vs 7-day baseline (0-25 points)
-    # Measures how much worse today is compared to recent history.
-    # A delta of -0.1 (today is 0.1 more negative than baseline) = max 25 pts
-    if baseline_sentiment is not None:
-        sentiment_delta = baseline_sentiment - avg_sentiment  # positive = today is worse
-        relative_panic = min(25, max(0, sentiment_delta / 0.1 * 25))
+    # B. Relative sentiment shift vs 60-day rolling baseline (0-25 points)
+    baseline_sentiment: Optional[float] = None
+    baseline_daily_posts: Optional[float] = None
+    activity_ratio: Optional[float] = None
+    if len(day_means) >= 7:
+        baseline_sentiment = statistics.mean(day_means)
+        baseline_sd = max(statistics.stdev(day_means), profile["baseline_sd_floor"])
+        shift_z = (baseline_sentiment - avg_sentiment) / baseline_sd
+        relative_panic = min(25.0, max(0.0, (shift_z / profile["shift_z_cap"]) * 25.0))
+        baseline_daily_posts = round(float(statistics.median(day_counts)), 1)
+        activity_ratio = (
+            round(total / baseline_daily_posts, 2) if baseline_daily_posts > 0 else None
+        )
+        relative_label = "Shift vs 60-day baseline"
+        relative_detail = (
+            f"24h mean {avg_sentiment:+.3f} vs {len(day_means)}d mean "
+            f"{baseline_sentiment:+.3f} ({shift_z:+.1f}σ; "
+            f"{profile['shift_z_cap']:.1f}σ reaches cap)"
+        )
+        relative_available = True
+    elif day_means:
+        baseline_sentiment = statistics.mean(day_means)
+        sentiment_delta = baseline_sentiment - avg_sentiment
+        relative_panic = min(
+            25.0, max(0.0, sentiment_delta / profile["fallback_shift_scale"] * 25.0)
+        )
+        relative_label = f"Shift vs {len(day_means)}-day baseline"
+        relative_detail = (
+            f"24h mean {avg_sentiment:+.3f} vs {len(day_means)}d baseline "
+            f"{baseline_sentiment:+.3f}"
+        )
+        relative_available = True
     else:
-        # No baseline available — fall back to absolute sentiment shift
-        relative_panic = max(0, min(25, -avg_sentiment * 50))
+        relative_panic = max(
+            0.0, min(25.0, -avg_sentiment / (profile["fallback_shift_scale"] * 0.5) * 25.0)
+        )
+        relative_label = "Shift vs 60-day baseline"
+        relative_detail = (
+            f"No prior baseline; fallback used 24h mean {avg_sentiment:+.3f}"
+        )
+        relative_available = False
 
     # C. Negative intensity (0-20 points)
-    # How negative are the negative posts? Rescaled divisor from 0.5 to 0.3
-    # to match actual data range (avg_negative typically -0.19 to -0.27)
-    intensity = min(1.0, abs(avg_negative) / 0.3) if avg_negative else 0
-    intensity_panic = intensity * 20
+    neg_floor = profile["neg_floor"]
+    neg_span = profile["neg_span"]
+    intensity_cap = -(neg_floor + neg_span)
+    if avg_negative:
+        intensity = min(1.0, max(0.0, (abs(avg_negative) - neg_floor) / neg_span))
+    else:
+        intensity = 0.0
+    intensity_panic = intensity * 20.0
 
     # D. Market fear context (0-25 points)
     # Inverted Fear & Greed Index: FGI=0 (extreme fear) → 25 pts, FGI=100 (greed) → 0 pts
@@ -891,7 +1059,9 @@ def get_reddit_panic_score(conn: sqlite3.Connection) -> dict:
     # E. Fear keyword bonus (0-5 points)
     fear_bonus = min(5, (explicit_fear / total) * 20) if total > 0 else 0
 
-    panic_score = min(100, max(0, base_panic + relative_panic + intensity_panic + fgi_panic + fear_bonus))
+    panic_score = min(
+        100, max(0, base_panic + relative_panic + intensity_panic + fgi_panic + fear_bonus)
+    )
 
     # Determine label
     if panic_score >= 60:
@@ -903,6 +1073,26 @@ def get_reddit_panic_score(conn: sqlite3.Connection) -> dict:
     else:
         label = "Calm"
 
+    rounded_panic = round(panic_score, 1)
+    sample_confidence = "thin" if total < 20 else "normal"
+    crowd_regime, crowd_regime_label = _classify_crowd_regime(
+        rounded_panic, fear_greed_index, activity_ratio
+    )
+
+    if avg_negative is not None and avg_negative != 0:
+        if neg_floor > 0:
+            intensity_detail = (
+                f"Average negative-post score {avg_negative:+.3f} "
+                f"({-neg_floor:+.3f} floor to {intensity_cap:+.3f} cap)"
+            )
+        else:
+            intensity_detail = (
+                f"Average negative-post score {avg_negative:+.3f}; "
+                f"{intensity_cap:+.2f} reaches the cap"
+            )
+    else:
+        intensity_detail = "No negative posts in the 24-hour window"
+
     # Return the inputs behind the headline score from this same calculation.
     # The caller can explain the number without re-deriving a second version.
     components = [
@@ -912,19 +1102,15 @@ def get_reddit_panic_score(conn: sqlite3.Connection) -> dict:
             "points": round(base_panic, 1),
             "max_points": 25,
             "available": True,
-            "detail": f"{bearish_posts} of {total} posts scored below -0.10",
+            "detail": f"{bearish_posts} of {total} market posts scored below {bearish_thr:+.2f}",
         },
         {
             "key": "relative_shift",
-            "label": "Shift vs 7-day baseline",
+            "label": relative_label,
             "points": round(relative_panic, 1),
             "max_points": 25,
-            "available": baseline_sentiment is not None,
-            "detail": (
-                f"24h mean {avg_sentiment:+.3f} vs 7d baseline {baseline_sentiment:+.3f}"
-                if baseline_sentiment is not None
-                else f"No prior 7-day baseline; fallback used 24h mean {avg_sentiment:+.3f}"
-            ),
+            "available": relative_available,
+            "detail": relative_detail,
         },
         {
             "key": "negative_intensity",
@@ -932,11 +1118,7 @@ def get_reddit_panic_score(conn: sqlite3.Connection) -> dict:
             "points": round(intensity_panic, 1),
             "max_points": 20,
             "available": True,
-            "detail": (
-                f"Average negative-post score {avg_negative:+.3f}; -0.30 reaches the cap"
-                if avg_negative is not None and avg_negative != 0
-                else "No negative posts in the 24-hour window"
-            ),
+            "detail": intensity_detail,
         },
         {
             "key": "market_fear",
@@ -956,12 +1138,13 @@ def get_reddit_panic_score(conn: sqlite3.Connection) -> dict:
             "points": round(fear_bonus, 1),
             "max_points": 5,
             "available": True,
-            "detail": f"{explicit_fear} of {total} posts contain a literal fear phrase",
+            "detail": f"{explicit_fear} of {total} market posts contain a literal fear phrase",
         },
     ]
 
-    rounded_panic = round(panic_score, 1)
-    comparison = get_panic_score_24h_comparison(conn, rounded_panic)
+    comparison = get_panic_score_24h_comparison(
+        conn, rounded_panic, formula_version=PANIC_SCORE_FORMULA_VERSION
+    )
 
     return {
         "panic_score": rounded_panic,
@@ -978,6 +1161,15 @@ def get_reddit_panic_score(conn: sqlite3.Connection) -> dict:
         "fear_greed_index": fear_greed_index,
         "fear_greed_as_of": fear_greed_as_of,
         "components": components,
+        "formula_version": PANIC_SCORE_FORMULA_VERSION,
+        "bearish_threshold": bearish_thr,
+        "baseline_window_days": baseline_window_days,
+        "baseline_daily_posts": baseline_daily_posts,
+        "activity_ratio": activity_ratio,
+        "sample_confidence": sample_confidence,
+        "crowd_regime": crowd_regime,
+        "crowd_regime_label": crowd_regime_label,
+        "excluded_non_market_posts": excluded_non_market,
         **comparison,
     }
 
@@ -1000,10 +1192,16 @@ def _ensure_panic_snapshots_table(conn: sqlite3.Connection) -> None:
             total_posts INTEGER NOT NULL,
             avg_sentiment FLOAT,
             fear_greed_index INTEGER,
+            formula_version VARCHAR(50) NOT NULL DEFAULT 'v1_legacy',
             created_at DATETIME DEFAULT CURRENT_TIMESTAMP
         )
         """
     )
+    if not _table_has_column(conn, "panic_score_snapshots", "formula_version"):
+        conn.execute(
+            "ALTER TABLE panic_score_snapshots "
+            "ADD COLUMN formula_version VARCHAR(50) NOT NULL DEFAULT 'v1_legacy'"
+        )
     conn.execute(
         """
         CREATE INDEX IF NOT EXISTS idx_panic_score_snapshots_time
@@ -1012,19 +1210,55 @@ def _ensure_panic_snapshots_table(conn: sqlite3.Connection) -> None:
     )
 
 
-def get_latest_panic_score_snapshot(conn: sqlite3.Connection) -> Optional[dict]:
+def get_latest_panic_score_snapshot(
+    conn: sqlite3.Connection,
+    formula_version: Optional[str] = None,
+) -> Optional[dict]:
     """Return the most recent persisted Panic Score snapshot, if any."""
     if not _panic_snapshots_table_exists(conn):
         return None
-    row = conn.execute(
-        """
-        SELECT timestamp, panic_score, sentiment_label, total_posts,
-               avg_sentiment, fear_greed_index
-        FROM panic_score_snapshots
-        ORDER BY timestamp DESC, id DESC
-        LIMIT 1
-        """
-    ).fetchone()
+    has_version = _table_has_column(conn, "panic_score_snapshots", "formula_version")
+    if formula_version is not None:
+        if not has_version:
+            if formula_version != LEGACY_PANIC_FORMULA_VERSION:
+                return None
+            row = conn.execute(
+                """
+                SELECT timestamp, panic_score, sentiment_label, total_posts,
+                       avg_sentiment, fear_greed_index
+                FROM panic_score_snapshots
+                ORDER BY timestamp DESC, id DESC
+                LIMIT 1
+                """
+            ).fetchone()
+        else:
+            row = conn.execute(
+                """
+                SELECT timestamp, panic_score, sentiment_label, total_posts,
+                       avg_sentiment, fear_greed_index, formula_version
+                FROM panic_score_snapshots
+                WHERE formula_version = ?
+                ORDER BY timestamp DESC, id DESC
+                LIMIT 1
+                """,
+                (formula_version,),
+            ).fetchone()
+    else:
+        select_cols = (
+            "timestamp, panic_score, sentiment_label, total_posts, "
+            "avg_sentiment, fear_greed_index, formula_version"
+            if has_version
+            else "timestamp, panic_score, sentiment_label, total_posts, "
+            "avg_sentiment, fear_greed_index"
+        )
+        row = conn.execute(
+            f"""
+            SELECT {select_cols}
+            FROM panic_score_snapshots
+            ORDER BY timestamp DESC, id DESC
+            LIMIT 1
+            """
+        ).fetchone()
     return dict(row) if row is not None else None
 
 
@@ -1045,8 +1279,9 @@ def record_panic_score_snapshot(
 
     _ensure_panic_snapshots_table(conn)
     ts_now = (now or datetime.now(timezone.utc)).astimezone(timezone.utc)
+    formula_version = str(snapshot.get("formula_version") or PANIC_SCORE_FORMULA_VERSION)
 
-    latest = get_latest_panic_score_snapshot(conn)
+    latest = get_latest_panic_score_snapshot(conn, formula_version=formula_version)
     if latest and min_interval_minutes > 0:
         try:
             prev_ts = datetime.fromisoformat(str(latest["timestamp"]).replace("Z", "+00:00"))
@@ -1061,8 +1296,8 @@ def record_panic_score_snapshot(
         """
         INSERT INTO panic_score_snapshots (
             timestamp, panic_score, sentiment_label, total_posts,
-            avg_sentiment, fear_greed_index
-        ) VALUES (?, ?, ?, ?, ?, ?)
+            avg_sentiment, fear_greed_index, formula_version
+        ) VALUES (?, ?, ?, ?, ?, ?, ?)
         """,
         (
             ts_now.isoformat(),
@@ -1071,6 +1306,7 @@ def record_panic_score_snapshot(
             total_posts,
             snapshot.get("avg_sentiment"),
             snapshot.get("fear_greed_index"),
+            formula_version,
         ),
     )
     conn.commit()
@@ -1081,6 +1317,7 @@ def get_panic_score_24h_comparison(
     conn: sqlite3.Connection,
     current_score: float,
     now: Optional[datetime] = None,
+    formula_version: Optional[str] = None,
 ) -> dict:
     """Look up the snapshot closest to 24h ago (within [18h, 30h] ago)."""
     empty = {
@@ -1091,20 +1328,46 @@ def get_panic_score_24h_comparison(
     if not _panic_snapshots_table_exists(conn):
         return empty
 
+    has_version = _table_has_column(conn, "panic_score_snapshots", "formula_version")
     ts_now = (now or datetime.now(timezone.utc)).astimezone(timezone.utc)
     target = ts_now - timedelta(hours=24)
     window_start = (ts_now - timedelta(hours=30)).isoformat()
     window_end = (ts_now - timedelta(hours=18)).isoformat()
 
-    rows = conn.execute(
-        """
-        SELECT timestamp, panic_score, sentiment_label
-        FROM panic_score_snapshots
-        WHERE timestamp >= ? AND timestamp <= ?
-        ORDER BY timestamp ASC
-        """,
-        (window_start, window_end),
-    ).fetchall()
+    if formula_version is not None:
+        if not has_version:
+            if formula_version != LEGACY_PANIC_FORMULA_VERSION:
+                return empty
+            rows = conn.execute(
+                """
+                SELECT timestamp, panic_score, sentiment_label
+                FROM panic_score_snapshots
+                WHERE timestamp >= ? AND timestamp <= ?
+                ORDER BY timestamp ASC
+                """,
+                (window_start, window_end),
+            ).fetchall()
+        else:
+            rows = conn.execute(
+                """
+                SELECT timestamp, panic_score, sentiment_label
+                FROM panic_score_snapshots
+                WHERE timestamp >= ? AND timestamp <= ?
+                  AND formula_version = ?
+                ORDER BY timestamp ASC
+                """,
+                (window_start, window_end, formula_version),
+            ).fetchall()
+    else:
+        rows = conn.execute(
+            """
+            SELECT timestamp, panic_score, sentiment_label
+            FROM panic_score_snapshots
+            WHERE timestamp >= ? AND timestamp <= ?
+            ORDER BY timestamp ASC
+            """,
+            (window_start, window_end),
+        ).fetchall()
     if not rows:
         return empty
 

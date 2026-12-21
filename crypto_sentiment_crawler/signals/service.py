@@ -237,8 +237,10 @@ class SignalService:
         ts_now = (now or datetime.now(timezone.utc)).astimezone(timezone.utc)
         conn = get_db_connection(self.db_path)
         try:
-            prior = get_latest_panic_score_snapshot(conn)
             current = get_reddit_panic_score(conn)
+            prior = get_latest_panic_score_snapshot(
+                conn, formula_version=current.get("formula_version")
+            )
             record_panic_score_snapshot(conn, current, now=ts_now)
         finally:
             conn.close()
