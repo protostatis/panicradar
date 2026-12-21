@@ -235,6 +235,7 @@ class UserSentimentScorer:
         db_path: str = "data/sentiment.db",
         aggregation_method: str = "title_weighted",
         min_segment_length: int = 20,
+        llm_scorer=None,
     ):
         self.db_path = db_path
         self.aggregation_method = aggregation_method
@@ -242,6 +243,29 @@ class UserSentimentScorer:
         from .semantic_sentiment import SemanticSentimentAnalyzer
 
         self.analyzer = SemanticSentimentAnalyzer()
+        self.llm_scorer = llm_scorer
+        if self.llm_scorer is None:
+            from ..config import settings
+
+            if settings.llm_sentiment_enabled and settings.openrouter_api_key:
+                try:
+                    from .llm_sentiment import OpenRouterLLMSentimentScorer
+
+                    self.llm_scorer = OpenRouterLLMSentimentScorer(
+                        model=settings.llm_sentiment_model,
+                        api_key=settings.openrouter_api_key,
+                    )
+                    logger.info(
+                        "LLM sentiment scorer enabled: model=%s",
+                        self.llm_scorer.model_id,
+                    )
+                except Exception as exc:
+                    logger.warning(
+                        "Failed to initialize LLM sentiment scorer; "
+                        "falling back to embeddings: %s",
+                        exc,
+                    )
+                    self.llm_scorer = None
 
     def _get_connection(self) -> sqlite3.Connection:
         """Get database connection."""
@@ -412,6 +436,104 @@ class UserSentimentScorer:
 
         # Split and categorize segments
         segments = self._split_into_segments(content)[:20]
+
+        # Optional structured LLM scoring path (falls back to embeddings on error)
+        if self.llm_scorer is not None:
+            try:
+                llm_result = self.llm_scorer.score_post(
+                    title=title, content=content, source=source
+                )
+            except Exception as exc:
+                logger.warning(
+                    "LLM scoring failed for post %s; falling back to embeddings: %s",
+                    raw_id,
+                    exc,
+                )
+            else:
+                if not llm_result.is_market_relevant:
+                    logger.debug(
+                        "Skipping non-market post %s (%s): %s",
+                        raw_id,
+                        source,
+                        llm_result.reason,
+                    )
+                    return None
+
+                activity_segments = 0
+                fear_segments = 0
+                euphoria_segments = 0
+                filtered_segments = 0
+                scored_segment_values: list[float] = []
+                segment_objs: list[SegmentScore] = []
+                for seg in segments:
+                    category = categorize_segment(seg)
+                    included = category in (
+                        SegmentCategory.STANDARD,
+                        SegmentCategory.TRUE_BEARISH,
+                    )
+                    if category == SegmentCategory.FILTER:
+                        filtered_segments += 1
+                    elif category == SegmentCategory.ACTIVITY:
+                        activity_segments += 1
+                    elif category == SegmentCategory.TRUE_BEARISH:
+                        fear_segments += 1
+                    elif category == SegmentCategory.EUPHORIA:
+                        euphoria_segments += 1
+                    if included:
+                        scored_segment_values.append(llm_result.sentiment_score)
+                    segment_objs.append(
+                        SegmentScore(
+                            text=seg[:100],
+                            score=llm_result.sentiment_score,
+                            char_length=len(seg),
+                            category=category,
+                            included=included,
+                        )
+                    )
+
+                total_segments = len(segment_objs)
+                if total_segments > 0:
+                    activity_level = activity_segments / total_segments
+                    regex_fear = fear_segments / total_segments
+                    regex_euphoria = euphoria_segments / total_segments
+                else:
+                    activity_level = regex_fear = regex_euphoria = 0.0
+
+                final_score = float(llm_result.sentiment_score)
+                fear_index = max(
+                    regex_fear, 1.0 if llm_result.has_fear_signal else 0.0
+                )
+                euphoria_index = max(
+                    regex_euphoria, 1.0 if llm_result.has_euphoria_signal else 0.0
+                )
+                pos_count = 1 if final_score > 0.25 else 0
+                neg_count = 1 if final_score < -0.25 else 0
+                neu_count = 1 if -0.25 <= final_score <= 0.25 else 0
+
+                return PostScore(
+                    raw_id=raw_id,
+                    timestamp=timestamp,
+                    coin=coin,
+                    username=username,
+                    source=source,
+                    title=title[:200],
+                    title_score=final_score,
+                    body_score=final_score,
+                    segment_scores=segment_objs,
+                    final_score=final_score,
+                    aggregation_method="llm_structured",
+                    scoring_model=llm_result.model_id,
+                    pos_count=pos_count,
+                    neg_count=neg_count,
+                    neu_count=neu_count,
+                    activity_level=activity_level,
+                    fear_index=fear_index,
+                    euphoria_index=euphoria_index,
+                    segments_total=total_segments,
+                    segments_filtered=filtered_segments,
+                    segments_scored=len(scored_segment_values),
+                )
+
         score_title = bool(title and len(title.strip()) >= 10)
         texts_to_score = ([title] if score_title else []) + segments
         results = self.analyzer.analyze_batch(texts_to_score, method="asymmetric")

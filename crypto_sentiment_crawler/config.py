@@ -38,6 +38,11 @@ class Settings(BaseSettings):
     embedding_backend: str = "local"
     embedding_model: str = "all-MiniLM-L6-v2"
 
+    # Optional LLM structured sentiment scoring via OpenRouter /chat/completions.
+    # Opt-in: set LLM_SENTIMENT_ENABLED=true alongside OPENROUTER_API_KEY.
+    llm_sentiment_enabled: bool = False
+    llm_sentiment_model: str = "openai/gpt-4o-mini"
+
     # Database
     database_path: str = "data/sentiment.db"
 
