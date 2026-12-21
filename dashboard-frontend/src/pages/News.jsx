@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { fetchTrendingSignals } from '../api/client';
 import { trackEvent, GA_EVENTS } from '../utils/analytics';
@@ -18,13 +18,28 @@ import { formatCalendarDate } from '../utils/format';
 const TELEGRAM_URL = 'https://t.me/PanicRadarAlerts';
 const NEWSLETTER_URL = 'https://panicradar.substack.com';
 
-const getEmptyScanMessage = (hasMovers, hasDefiSignals) => {
-  if (!hasMovers && !hasDefiSignals) {
-    return 'No notable coin movers or on-chain DeFi signals surfaced in today’s daily scan.';
+const getEmptyScanMessage = (data) => {
+  if (!data) return null;
+  const moversMissing = data.trending_coins == null && data.top_losers == null;
+  const moversEmpty = !moversMissing && !(data.trending_coins?.length || data.top_losers?.length);
+  const defiMissing = data.defi_signals == null;
+  const defiEmpty = !defiMissing && !data.defi_signals?.length;
+
+  const emptyParts = [];
+  const missingParts = [];
+  if (moversEmpty) emptyParts.push('coin movers');
+  if (defiEmpty) emptyParts.push('on-chain DeFi signals');
+  if (moversMissing) missingParts.push('coin mover');
+  if (defiMissing) missingParts.push('DeFi');
+
+  const sentences = [];
+  if (emptyParts.length > 0) {
+    sentences.push(`No notable ${emptyParts.join(' or ')} triggered in today’s scan.`);
   }
-  if (!hasMovers) return 'No coin mover data surfaced in today’s daily scan.';
-  if (!hasDefiSignals) return 'No on-chain DeFi signals surfaced in today’s daily scan.';
-  return null;
+  if (missingParts.length > 0) {
+    sentences.push(`${missingParts.join(' and ')} feed data unavailable in today’s scan.`);
+  }
+  return sentences.length > 0 ? sentences.join(' ') : null;
 };
 
 const BriefingHero = ({ data, calendarLabel }) => {
@@ -33,6 +48,48 @@ const BriefingHero = ({ data, calendarLabel }) => {
   const btcDown = ctx.btc_price_direction === 'down';
   const btcUp = ctx.btc_price_direction === 'up';
   const highImpact = (data.signals || []).filter((s) => s.surprise_score === 'high').length;
+  const [copied, setCopied] = useState(false);
+  const copyTimerRef = useRef(null);
+
+  useEffect(() => () => {
+    if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+  }, []);
+
+  const handleCopySummary = async () => {
+    const headline = leadHook || data.summary || 'Daily Crypto Intelligence Briefing';
+    const text = `${calendarLabel ? `${calendarLabel} — ` : ''}${headline}\nhttps://panicradar.ai/news`;
+    trackEvent(GA_EVENTS.NEWS_SHARE_CLICK, { label: 'news_hero_copy' });
+
+    let ok = false;
+    if (navigator.clipboard?.writeText) {
+      try {
+        await navigator.clipboard.writeText(text);
+        ok = true;
+      } catch {
+        ok = false;
+      }
+    }
+    if (!ok) {
+      try {
+        const textarea = document.createElement('textarea');
+        textarea.value = text;
+        textarea.setAttribute('readonly', '');
+        textarea.style.position = 'fixed';
+        textarea.style.opacity = '0';
+        document.body.appendChild(textarea);
+        textarea.select();
+        ok = document.execCommand('copy');
+        textarea.remove();
+      } catch {
+        ok = false;
+      }
+    }
+    if (ok) {
+      setCopied(true);
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = setTimeout(() => setCopied(false), 2000);
+    }
+  };
 
   return (
     <section className="radar-panel relative overflow-hidden p-6 sm:p-8">
@@ -78,6 +135,13 @@ const BriefingHero = ({ data, calendarLabel }) => {
             >
               Get Telegram Alerts
             </a>
+            <button
+              type="button"
+              onClick={handleCopySummary}
+              className="radar-button-ghost px-5 py-3 text-sm active:scale-[0.97] focus:outline-none focus:ring-2 focus:ring-emerald-300 focus:ring-offset-2 focus:ring-offset-slate-950"
+            >
+              {copied ? 'Copied \u2713' : 'Copy briefing summary'}
+            </button>
           </div>
         </div>
 
@@ -184,7 +248,7 @@ const News = () => {
   const calendarLabel = formatCalendarDate(data?.date);
   const hasMovers = Boolean(data?.trending_coins?.length || data?.top_losers?.length);
   const hasDefiSignals = Boolean(data?.defi_signals?.length);
-  const emptyScanMessage = getEmptyScanMessage(hasMovers, hasDefiSignals);
+  const emptyScanMessage = getEmptyScanMessage(data);
 
   if (loading) return <LoadingState message="Loading intelligence briefing…" rows={4} />;
   if (error) return <ErrorState message={error} onRetry={load} />;

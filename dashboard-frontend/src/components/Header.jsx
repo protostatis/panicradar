@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 
 const RadarIcon = ({ className = 'h-10 w-10' }) => (
@@ -18,23 +18,62 @@ const RadarIcon = ({ className = 'h-10 w-10' }) => (
   </svg>
 );
 
-const NAV_ITEMS = [
+const PRIMARY_LINKS = [
   { path: '/news', label: 'Briefing' },
   { path: '/dashboard', label: 'Dashboard' },
-  { path: '/portfolio', label: 'Portfolio' },
   { path: '/learn', label: 'Learn' },
-  { path: '/sources', label: 'Sources' },
-  { path: '/beliefs', label: 'Beliefs' },
-  { path: '/blog', label: 'Research' },
-  { path: '/about', label: 'About' },
 ];
+
+const RESEARCH_LINKS = [
+  { path: '/blog', label: 'Research Log', description: 'Methodology notes & postmortems' },
+  { path: '/sources', label: 'Sources', description: 'Tracked communities & weights' },
+  { path: '/beliefs', label: 'Beliefs', description: 'Bayesian source accuracy model' },
+  { path: '/portfolio', label: 'Model Portfolio', description: 'Replay backtests (research only)', badge: 'Lab' },
+  { path: '/about', label: 'About & Method', description: 'How PanicRadar works' },
+];
+
+const LabBadge = () => (
+  <span className="rounded-full border border-cyan-400/30 bg-cyan-400/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase leading-none tracking-wider text-cyan-300">
+    Lab
+  </span>
+);
 
 const Header = () => {
   const location = useLocation();
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [mobileMenuPath, setMobileMenuPath] = useState(null);
+  const [researchMenuPath, setResearchMenuPath] = useState(null);
+  const researchMenuRef = useRef(null);
+  const researchTriggerRef = useRef(null);
   const currentPath = location.pathname.replace(/\/+$/, '') || '/';
+  const mobileMenuOpen = mobileMenuPath === location.pathname;
+  const researchOpen = researchMenuPath === location.pathname;
 
   const isActive = (path) => currentPath === path || currentPath.startsWith(`${path}/`);
+  const researchActive = RESEARCH_LINKS.some((item) => isActive(item.path));
+
+  useEffect(() => {
+    if (!researchOpen) return undefined;
+
+    const handlePointerDown = (event) => {
+      if (researchMenuRef.current && !researchMenuRef.current.contains(event.target)) {
+        setResearchMenuPath(null);
+      }
+    };
+
+    const handleKeyDown = (event) => {
+      if (event.key === 'Escape') {
+        setResearchMenuPath(null);
+        researchTriggerRef.current?.focus();
+      }
+    };
+
+    document.addEventListener('mousedown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [researchOpen]);
 
   return (
     <header className="radar-header sticky top-0 z-50">
@@ -47,19 +86,15 @@ const Header = () => {
             </span>
           </Link>
 
-          <nav className="hidden items-center gap-0.5 lg:flex xl:gap-1" aria-label="Primary">
-            {NAV_ITEMS.map((item) => {
+          <nav className="hidden items-center gap-0.5 md:flex lg:gap-1" aria-label="Primary">
+            {PRIMARY_LINKS.map((item) => {
               const active = isActive(item.path);
-              const navClass = `inline-flex min-h-9 items-center whitespace-nowrap rounded-lg px-2.5 py-2 text-sm font-medium transition-colors xl:px-3.5 ${
+              const navClass = `inline-flex min-h-9 items-center whitespace-nowrap rounded-lg px-2.5 py-2 text-sm font-medium transition-colors lg:px-3.5 ${
                 active
                   ? 'bg-cyan-400/10 text-cyan-100 ring-1 ring-cyan-300/25'
                   : 'text-slate-400 hover:bg-slate-800/70 hover:text-slate-100'
               }`;
-              return item.standalone ? (
-                <a key={item.path} href={item.path} className={navClass}>
-                  {item.label}
-                </a>
-              ) : (
+              return (
                 <Link
                   key={item.path}
                   to={item.path}
@@ -70,12 +105,75 @@ const Header = () => {
                 </Link>
               );
             })}
+
+            <div ref={researchMenuRef} className="relative">
+              <button
+                ref={researchTriggerRef}
+                type="button"
+                aria-expanded={researchOpen}
+                aria-haspopup="menu"
+                aria-controls="research-nav-menu"
+                onClick={() => setResearchMenuPath(researchOpen ? null : location.pathname)}
+                className={`inline-flex min-h-9 items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-2 text-sm font-medium transition-colors lg:px-3.5 ${
+                  researchActive
+                    ? 'bg-cyan-400/10 text-cyan-100 ring-1 ring-cyan-300/25'
+                    : researchOpen
+                      ? 'bg-slate-800/70 text-slate-100'
+                      : 'text-slate-400 hover:bg-slate-800/70 hover:text-slate-100'
+                }`}
+              >
+                <span>Research</span>
+                <span
+                  aria-hidden="true"
+                  className={`inline-block text-[0.7rem] leading-none transition-transform duration-150 ${
+                    researchOpen ? 'rotate-180' : ''
+                  }`}
+                >
+                  ▾
+                </span>
+              </button>
+
+              {researchOpen && (
+                <div
+                  id="research-nav-menu"
+                  role="menu"
+                  aria-label="Research & Data"
+                  className="absolute right-0 top-full z-50 mt-2 w-72 rounded-xl border border-slate-700/80 bg-slate-950/95 p-2 shadow-2xl shadow-slate-950/80"
+                >
+                  {RESEARCH_LINKS.map((item) => {
+                    const active = isActive(item.path);
+                    return (
+                      <Link
+                        key={item.path}
+                        to={item.path}
+                        role="menuitem"
+                        aria-current={active ? 'page' : undefined}
+                        onClick={() => setResearchMenuPath(null)}
+                        className={`block rounded-lg px-3 py-2.5 transition-colors ${
+                          active
+                            ? 'bg-cyan-400/10 text-cyan-100 ring-1 ring-cyan-300/25'
+                            : 'text-slate-200 hover:bg-slate-800/80 hover:text-white'
+                        }`}
+                      >
+                        <span className="flex items-center gap-2 text-sm font-medium">
+                          <span>{item.label}</span>
+                          {item.badge && <LabBadge />}
+                        </span>
+                        <span className="mt-0.5 block text-xs text-slate-400">
+                          {item.description}
+                        </span>
+                      </Link>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
           </nav>
 
           <button
             type="button"
-            className="rounded-lg p-2 text-slate-400 transition-colors hover:bg-slate-800 hover:text-slate-200 lg:hidden"
-            onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+            className="rounded-lg p-2 text-slate-400 transition-colors hover:bg-slate-800 hover:text-slate-200 md:hidden"
+            onClick={() => setMobileMenuPath(mobileMenuOpen ? null : location.pathname)}
             aria-label="Toggle menu"
             aria-expanded={mobileMenuOpen}
             aria-controls="mobile-navigation"
@@ -94,29 +192,20 @@ const Header = () => {
       </div>
 
       {mobileMenuOpen && (
-        <nav id="mobile-navigation" className="border-t border-slate-800 bg-slate-950/95 lg:hidden" aria-label="Mobile">
+        <nav id="mobile-navigation" className="border-t border-slate-800 bg-slate-950/95 md:hidden" aria-label="Mobile">
           <div className="space-y-1 px-4 py-3">
-            {NAV_ITEMS.map((item) => {
+            {PRIMARY_LINKS.map((item) => {
               const active = isActive(item.path);
-              const mobileClass = `block rounded-lg px-4 py-3 text-sm font-medium transition-colors ${
+              const mobileClass = `flex min-h-[44px] items-center rounded-lg px-4 py-2 text-sm font-medium transition-colors ${
                 active
                   ? 'bg-cyan-400/10 text-cyan-100 ring-1 ring-cyan-300/25'
                   : 'text-slate-400 hover:bg-slate-800 hover:text-slate-200'
               }`;
-              return item.standalone ? (
-                <a
-                  key={item.path}
-                  href={item.path}
-                  onClick={() => setMobileMenuOpen(false)}
-                  className={mobileClass}
-                >
-                  {item.label}
-                </a>
-              ) : (
+              return (
                 <Link
                   key={item.path}
                   to={item.path}
-                  onClick={() => setMobileMenuOpen(false)}
+                  onClick={() => setMobileMenuPath(null)}
                   aria-current={active ? 'page' : undefined}
                   className={mobileClass}
                 >
@@ -124,6 +213,34 @@ const Header = () => {
                 </Link>
               );
             })}
+
+            <div className="mt-2 border-t border-slate-800/80 pt-3">
+              <div className="px-4 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                Research &amp; Data
+              </div>
+              <div className="space-y-1">
+                {RESEARCH_LINKS.map((item) => {
+                  const active = isActive(item.path);
+                  const mobileClass = `flex min-h-[44px] items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-colors ${
+                    active
+                      ? 'bg-cyan-400/10 text-cyan-100 ring-1 ring-cyan-300/25'
+                      : 'text-slate-400 hover:bg-slate-800 hover:text-slate-200'
+                  }`;
+                  return (
+                    <Link
+                      key={item.path}
+                      to={item.path}
+                      onClick={() => setMobileMenuPath(null)}
+                      aria-current={active ? 'page' : undefined}
+                      className={mobileClass}
+                    >
+                      <span>{item.label}</span>
+                      {item.badge && <LabBadge />}
+                    </Link>
+                  );
+                })}
+              </div>
+            </div>
           </div>
         </nav>
       )}

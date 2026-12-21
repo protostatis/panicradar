@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useCallback } from 'react';
+import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import MetricCard from '../components/MetricCard';
 import BullBearChart from '../components/BullBearChart';
@@ -18,6 +18,7 @@ import FreshnessChip from '../components/ui/FreshnessChip';
 import SectionHeader from '../components/ui/SectionHeader';
 import DashboardSectionNav from '../components/ui/DashboardSectionNav';
 import ContrarianLens, { lensFromBelief } from '../components/ui/ContrarianLens';
+import { trackEvent, GA_EVENTS } from '../utils/analytics';
 import { formatUtcDateTime, prettySourceName } from '../utils/format';
 import { buildMarketStory } from '../utils/marketStory';
 import useRouteSEO from '../hooks/useRouteSEO';
@@ -62,6 +63,12 @@ const Dashboard = () => {
   const [panicScore, setPanicScore] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [copiedRead, setCopiedRead] = useState(false);
+  const copyTimerRef = useRef(null);
+
+  useEffect(() => () => {
+    if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+  }, []);
 
   const loadData = useCallback(async ({ silent = false } = {}) => {
     if (!silent) setLoading(true);
@@ -125,6 +132,46 @@ const Dashboard = () => {
       : 'Fallback used · no 7d baseline'
     : '—';
   const fgAsOf = formatUtcDateTime(panicScore?.fear_greed_as_of);
+
+  const handleCopyRead = async () => {
+    const scorePart = panicHasData
+      ? `${panicScore.panic_score}/100 (${panicScore.sentiment_label})`
+      : 'Unavailable';
+    const text = `Panic Score: ${scorePart} — ${story.headline}\nhttps://panicradar.ai/dashboard`;
+    trackEvent(GA_EVENTS.DASHBOARD_SHARE_CLICK ?? 'dashboard_share_click', {
+      location: 'dashboard_mid',
+    });
+
+    let ok = false;
+    if (navigator.clipboard?.writeText) {
+      try {
+        await navigator.clipboard.writeText(text);
+        ok = true;
+      } catch {
+        ok = false;
+      }
+    }
+    if (!ok) {
+      try {
+        const textarea = document.createElement('textarea');
+        textarea.value = text;
+        textarea.setAttribute('readonly', '');
+        textarea.style.position = 'fixed';
+        textarea.style.opacity = '0';
+        document.body.appendChild(textarea);
+        textarea.select();
+        ok = document.execCommand('copy');
+        textarea.remove();
+      } catch {
+        ok = false;
+      }
+    }
+    if (ok) {
+      setCopiedRead(true);
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = setTimeout(() => setCopiedRead(false), 2000);
+    }
+  };
 
   return (
     <ChartSyncProvider>
@@ -297,6 +344,43 @@ const Dashboard = () => {
               </Link>
             </div>
           </details>
+        </section>
+
+        <section
+          aria-label="Follow and share"
+          className="radar-reveal flex flex-col gap-4 rounded-2xl border border-slate-800/80 bg-slate-900/35 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5"
+          style={{ animationDelay: '135ms' }}
+        >
+          <p className="max-w-xl text-sm leading-relaxed text-slate-300">
+            Daily market briefings and extreme-sentiment alerts on Telegram, plus a weekly research summary by email.
+          </p>
+          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+            <a
+              href="https://t.me/PanicRadarAlerts"
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={() => trackEvent(GA_EVENTS.TELEGRAM_CLICK, { location: 'dashboard_mid' })}
+              className="radar-button-primary px-4 py-2 text-xs active:scale-[0.97]"
+            >
+              Telegram Alerts
+            </a>
+            <a
+              href="https://panicradar.substack.com"
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={() => trackEvent(GA_EVENTS.NEWSLETTER_CLICK, { location: 'dashboard_mid' })}
+              className="radar-button-ghost px-4 py-2 text-xs active:scale-[0.97]"
+            >
+              Weekly Email
+            </a>
+            <button
+              type="button"
+              onClick={handleCopyRead}
+              className="radar-button-ghost px-4 py-2 text-xs active:scale-[0.97]"
+            >
+              {copiedRead ? 'Copied \u2713' : "Copy today's read"}
+            </button>
+          </div>
         </section>
 
         <section id="history" className="radar-reveal scroll-mt-28 space-y-5 border-t border-slate-800/60 pt-8" style={{ animationDelay: '150ms' }}>

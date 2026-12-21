@@ -16,6 +16,10 @@ export const GA_EVENTS = {
   HISTORY_RANGE_CHANGE: 'history_range_change',
   HISTORY_EXPORT: 'history_export',
   HISTORY_ALIGNMENT_TOGGLE: 'history_alignment_toggle',
+  PORTFOLIO_MODEL_SWITCH: 'portfolio_model_switch',
+  PORTFOLIO_REPLAY_CLICK: 'portfolio_replay_click',
+  PORTFOLIO_AUDIT_TOGGLE: 'portfolio_audit_toggle',
+  DASHBOARD_SHARE_CLICK: 'dashboard_share_click',
 };
 
 export function trackEvent(eventName, params = {}) {
