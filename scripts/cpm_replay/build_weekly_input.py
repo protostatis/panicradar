@@ -28,7 +28,13 @@ sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE / "ppo_macro"))
 
 import ppo_lib as ppo_lib  # noqa: E402
-from weekly_inference import _canonical, _parse_utc, utc_cutoff  # noqa: E402
+from weekly_inference import (  # noqa: E402
+    CUTOFF_TIME,
+    CUTOFF_WEEKDAY,
+    _canonical,
+    _parse_utc,
+    utc_cutoff,
+)
 
 INPUT_SCHEMA = "panicradar.weekly_inputs.v1"
 DEFAULT_AUDIT_STATUS = "owner-approved-reconstructed"
@@ -177,8 +183,10 @@ def next_cutoff(now: datetime, schedule: str) -> datetime:
     now = now.astimezone(timezone.utc)
     if schedule == "current":
         return utc_cutoff(now)
-    days = (0 - now.weekday()) % 7
-    cutoff = datetime.combine(now.date() + timedelta(days=days), clock_time.min, timezone.utc)
+    days = (CUTOFF_WEEKDAY - now.weekday()) % 7
+    cutoff = datetime.combine(
+        now.date() + timedelta(days=days), CUTOFF_TIME, timezone.utc
+    )
     if cutoff <= now:
         cutoff += timedelta(days=7)
     return cutoff
@@ -248,8 +256,8 @@ def main() -> int:
             if args.cutoff
             else next_cutoff(now, args.schedule)
         )
-        if cutoff.weekday() != 0 or cutoff.time() != clock_time.min:
-            raise ValueError("cutoff must be a Monday 00:00 UTC timestamp")
+        if cutoff.weekday() != CUTOFF_WEEKDAY or cutoff.time() != CUTOFF_TIME:
+            raise ValueError("cutoff must be a Friday 00:10 UTC timestamp")
         update_market_data(args.data_dir, now, args.no_fetch)
         update_macro_data(args.data_dir, now, args.no_fetch)
         base = str(args.data_dir) + os.sep

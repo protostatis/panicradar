@@ -5,11 +5,13 @@ import pytest
 from scripts.cpm_replay.build_weekly_input import build_input_document, next_cutoff
 
 
-def test_next_cutoff_weekend_to_monday():
-    assert next_cutoff(datetime(2026, 12, 27, 23, 30, tzinfo=timezone.utc), "upcoming") == \
-        datetime(2026, 12, 28, tzinfo=timezone.utc)
+def test_next_cutoff_friday_ingest_grace():
+    assert next_cutoff(datetime(2026, 12, 25, 0, 1, tzinfo=timezone.utc), "upcoming") == \
+        datetime(2026, 12, 25, 0, 10, tzinfo=timezone.utc)
+    assert next_cutoff(datetime(2026, 12, 25, 0, 15, tzinfo=timezone.utc), "upcoming") == \
+        datetime(2027, 1, 1, 0, 10, tzinfo=timezone.utc)
     assert next_cutoff(datetime(2026, 12, 21, 16, 0, tzinfo=timezone.utc), "current") == \
-        datetime(2026, 12, 21, tzinfo=timezone.utc)
+        datetime(2026, 12, 18, 0, 10, tzinfo=timezone.utc)
 
 
 def test_input_document_fingerprint_and_timestamp_gates():

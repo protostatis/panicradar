@@ -205,7 +205,7 @@ def test_same_cutoff_conflict_is_rejected(tmp_path, monkeypatch):
 def test_run_policy_gates_inputs_and_model(tmp_path, monkeypatch):
     monkeypatch.setenv("PANICRADAR_PRIVATE_RUN", "1")
     store = SnapshotStore(tmp_path / "state.sqlite")
-    old = FakeProvider(available_at="2026-05-31T00:00:00+00:00")
+    old = FakeProvider(available_at="2026-05-27T00:00:00+00:00")
     with pytest.raises(InputUnavailableError, match="maximum age"):
         materialize(old, FakeModel(), store, NOW)
     with pytest.raises(InputUnavailableError, match="pit-audited"):
