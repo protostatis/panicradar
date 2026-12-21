@@ -150,6 +150,7 @@ def verify(
     acknowledge_scheduler: bool = False,
     acknowledge_alerting: bool = False,
     acknowledge_backup_restore: bool = False,
+    allow_non_pit_audit: bool = False,
     now: datetime | None = None,
 ):
     if phase not in PHASES:
@@ -198,7 +199,14 @@ def verify(
                 raise ValueError("input availability/capture is later than cutoff")
             if available < oldest or captured < oldest:
                 raise ValueError("input exceeds maximum freshness age")
-            if inputs.audit_status != "pit-audited":
+            acceptable_audit = {"pit-audited"}
+            if allow_non_pit_audit:
+                acceptable_audit.add("owner-approved-reconstructed")
+            if inputs.audit_status not in acceptable_audit:
+                if allow_non_pit_audit:
+                    raise ValueError(
+                        "audit_status must be pit-audited or owner-approved-reconstructed"
+                    )
                 raise ValueError("audit_status must be pit-audited")
             input_cutoff = cutoff
             inputs_loaded = inputs
@@ -263,6 +271,7 @@ def main():
     parser.add_argument("--acknowledge-scheduler", action="store_true")
     parser.add_argument("--acknowledge-alerting", action="store_true")
     parser.add_argument("--acknowledge-backup-restore", action="store_true")
+    parser.add_argument("--allow-non-pit-audit", action="store_true")
     parser.add_argument("--now")
     args = parser.parse_args()
     try:
@@ -277,6 +286,7 @@ def main():
             acknowledge_scheduler=args.acknowledge_scheduler,
             acknowledge_alerting=args.acknowledge_alerting,
             acknowledge_backup_restore=args.acknowledge_backup_restore,
+            allow_non_pit_audit=args.allow_non_pit_audit,
             now=now,
         )
         print(json.dumps(result, indent=2, sort_keys=True))

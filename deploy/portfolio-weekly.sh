@@ -18,6 +18,10 @@ if [ -f "$CONFIG_FILE" ]; then
 fi
 DATA_ROOT="${PORTFOLIO_DATA_ROOT:-$DATA_ROOT}"
 WORKER_IMAGE="${PORTFOLIO_WORKER_IMAGE:-$WORKER_IMAGE}"
+ALLOW_NON_PIT_FLAG=()
+if [ "${PORTFOLIO_ALLOW_NON_PIT_AUDIT:-0}" = "1" ]; then
+  ALLOW_NON_PIT_FLAG=(--allow-non-pit-audit)
+fi
 
 log() {
   printf '%s portfolio-weekly[%s]: %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$MODE" "$*"
@@ -83,7 +87,7 @@ run_preflight() {
   run_worker uv run python scripts/cpm_replay/verify_portfolio_activation.py \
     --phase "$phase" \
     --acknowledge-scheduler --acknowledge-alerting --acknowledge-backup-restore \
-    "$@"
+    "${ALLOW_NON_PIT_FLAG[@]}" "$@"
 }
 
 record_failed_weekly_attempt() {
@@ -92,6 +96,23 @@ record_failed_weekly_attempt() {
     --store "$container_store" --message "$message"; then
     log "WARNING: could not record failed weekly attempt"
   fi
+}
+
+run_input() {
+  local data_dir output store container_data container_output container_store
+  data_dir="$(require PORTFOLIO_DATA_DIR)"
+  output="$(require PORTFOLIO_INPUT_FILE)"
+  store="$(require PORTFOLIO_M2_STORE)"
+  container_data="$(container_path "$data_dir" PORTFOLIO_DATA_DIR)"
+  container_output="$(container_path "$output" PORTFOLIO_INPUT_FILE)"
+  container_store="$(container_path "$store" PORTFOLIO_M2_STORE)"
+  log "building upcoming weekly input snapshot"
+  run_worker uv run python scripts/cpm_replay/build_weekly_input.py \
+    --data-dir "$container_data" \
+    --out "$container_output" \
+    --m2-store "$container_store" \
+    --audit-status "${PORTFOLIO_INPUT_AUDIT_STATUS:-owner-approved-reconstructed}" \
+    --schedule upcoming
 }
 
 run_weekly() {
@@ -119,7 +140,7 @@ run_weekly() {
   run_worker uv run python scripts/cpm_replay/run_weekly_inference.py \
     --input-file "$container_input" \
     --checkpoint-manifest "$container_manifest" \
-    --store "$container_store"
+    --store "$container_store" "${ALLOW_NON_PIT_FLAG[@]}"
   if [ "${PORTFOLIO_PUBLISH_ENABLED:-0}" = "1" ]; then
     local ledger benchmark container_ledger args
     ledger="$(require PORTFOLIO_FORWARD_LEDGER)"
@@ -175,9 +196,10 @@ run_backup() {
 }
 
 case "$MODE" in
+  input) run_input ;;
   weekly) run_weekly ;;
   outcomes) run_outcomes ;;
   backup) run_backup ;;
-  *) fail "unknown mode: $MODE (expected weekly, outcomes, or backup)" ;;
+  *) fail "unknown mode: $MODE (expected input, weekly, outcomes, or backup)" ;;
 esac
 log "completed"

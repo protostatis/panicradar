@@ -10,6 +10,7 @@ Git at `/opt/crypto-sentiment/portfolio.env` (see
 
 | Schedule (UTC) | Mode | Purpose |
 |---|---|---|
+| Sunday 23:30 | `input` | Fetch/refresh market data and build the upcoming Monday `inputs/current.json` snapshot |
 | Monday 00:15 | `weekly` | Run private M2 inference; optionally publish to forward ledger when `PORTFOLIO_PUBLISH_ENABLED=1` |
 | Monday 00:45 | `outcomes` | Evaluate closed return windows from the configured weekly price file |
 | Daily 01:00 | `backup` | Online backup of the forward ledger under `/opt/crypto-sentiment/portfolio/backups` |
@@ -39,7 +40,11 @@ matching phase and all three `--acknowledge-*` flags:
 
 - `weekly`: requires captured input, checkpoint manifest, adapter dry-run
   inference, and acknowledgements; an existing M2 store must be valid, while a
-  missing/stale store is allowed for first run/recovery.
+  missing/stale store is allowed for first run/recovery. With an explicit owner
+  override (`PORTFOLIO_ALLOW_NON_PIT_AUDIT=1` and
+  `PORTFOLIO_INPUT_AUDIT_STATUS=owner-approved-reconstructed`), the input's
+  truthful non-PIT audit status is accepted and displayed; it is never relabeled
+  as `pit-audited`.
 - `publish`: requires a verified forward ledger and acknowledgements. Initialize
   the ledger before enabling publication (`forward_ledger_admin.py init`).
 - `outcomes` / `backup`: require a verified forward ledger and acknowledgements;
@@ -115,9 +120,13 @@ mounted directory.
 
 ## External prerequisites still required
 
-The cron wiring does **not** provide a live market/macro input collector, trained
-checkpoint, authorized price source, PIT audit, production alert channel, or
-production data migration. Until those are supplied and reviewed, the wrapper is
+The cron wiring includes an automated research input producer
+(`scripts/cpm_replay/build_weekly_input.py`) that fetches Coinbase daily candles
+and reconstructed macro proxies and writes the upcoming Monday input snapshot,
+plus an owner-override path for its `owner-approved-reconstructed` audit status.
+It still does **not** provide a PIT-audited data source, independent alert
+channel, or production data migration; snapshots produced under the override
+remain clearly labeled with their actual audit status. Until those are supplied and reviewed, the wrapper is
 a disabled/fail-closed scaffold; no live signal, order execution, or investment
 advice is created. The weekly job fails closed and preserves the last valid M2
 snapshot if inputs/checkpoint are missing or invalid. Research gates remain a
