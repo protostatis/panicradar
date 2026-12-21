@@ -13,6 +13,7 @@ class SignalType(Enum):
     BEARISH_DIVERGENCE = "bearish_divergence"  # Extreme greed + price stabilizing/falling
     CAPITULATION = "capitulation"  # Extreme negative sentiment spike
     EUPHORIA = "euphoria"  # Extreme positive sentiment spike
+    HIGH_PANIC = "high_panic"  # Panic Score crossed into High Panic (>= 60)
 
 
 class SignalStrength(Enum):
@@ -69,6 +70,15 @@ class Signal:
 
     def format_alert(self) -> str:
         """Format signal for alert notification."""
+        if self.signal_type == SignalType.HIGH_PANIC:
+            return (
+                f"⚠️ **HIGH PANIC REGIME CROSSING**\n\n"
+                f"**{self.coin}** | {self.timestamp.strftime('%Y-%m-%d %H:%M UTC')}\n\n"
+                f"{self.description}\n\n"
+                f"Live breakdown: https://panicradar.ai/dashboard\n"
+                f"Descriptive crowd-risk reading — not financial advice."
+            )
+
         emoji = {
             SignalType.BULLISH_DIVERGENCE: "🟢",
             SignalType.BEARISH_DIVERGENCE: "🔴",

@@ -2,15 +2,21 @@
 
 import asyncio
 import logging
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Optional
 
 from ..analysis.source_weights import load_weights_from_db_sync
+from ..dashboard.queries import (
+    get_db_connection,
+    get_latest_panic_score_snapshot,
+    get_reddit_panic_score,
+    record_panic_score_snapshot,
+)
 from ..storage.db import Database
 from .alerts import AlertManager, TelegramBot, TelegramChannel
 from .detector import ContrarianSignalDetector
-from .models import Signal
+from .models import Signal, SignalStrength, SignalType
 
 logger = logging.getLogger(__name__)
 
@@ -39,6 +45,9 @@ class SignalService:
         # Signal cooldown to prevent spam (minimum 6 hours between signals)
         self.signal_cooldown = timedelta(hours=6)
         self._last_signal_time: Optional[datetime] = None
+        self._last_panic_alert_time: Optional[datetime] = None
+        self.panic_high_threshold = 60.0
+        self.panic_min_posts = 10
 
         # Load source weights for weighted aggregation
         self._load_source_weights()
@@ -221,8 +230,63 @@ class SignalService:
         summary['explicit_euphoria_phrase_rate'] = multi_dim.get('explicit_euphoria_phrase_rate', 0.0)
         return summary
 
+    def check_panic_regime_crossing(
+        self, now: Optional[datetime] = None
+    ) -> Optional[Signal]:
+        """Persist a Panic Score snapshot and emit a HIGH_PANIC alert on <60 -> >=60 crossing."""
+        ts_now = (now or datetime.now(timezone.utc)).astimezone(timezone.utc)
+        conn = get_db_connection(self.db_path)
+        try:
+            prior = get_latest_panic_score_snapshot(conn)
+            current = get_reddit_panic_score(conn)
+            record_panic_score_snapshot(conn, current, now=ts_now)
+        finally:
+            conn.close()
+
+        total_posts = int(current.get("total_posts") or 0)
+        score = float(current.get("panic_score") or 0.0)
+        if total_posts < self.panic_min_posts or score < self.panic_high_threshold:
+            return None
+
+        if prior is None or float(prior["panic_score"]) >= self.panic_high_threshold:
+            return None
+
+        if self._last_panic_alert_time is not None:
+            if (ts_now - self._last_panic_alert_time) < self.signal_cooldown:
+                return None
+
+        self._last_panic_alert_time = ts_now
+        prior_score = round(float(prior["panic_score"]), 1)
+        fgi = current.get("fear_greed_index")
+        fgi_note = f" | Fear & Greed: {fgi}/100" if fgi is not None else ""
+        description = (
+            f"Panic Score crossed into High Panic: {score:.1f}/100 "
+            f"(up from {prior_score:.1f}/100) across {total_posts} Reddit posts"
+            f"{fgi_note}."
+        )
+        return Signal(
+            timestamp=ts_now,
+            signal_type=SignalType.HIGH_PANIC,
+            strength=SignalStrength.STRONG if score >= 75.0 else SignalStrength.MODERATE,
+            coin="BTC",
+            sentiment_score=float(current.get("avg_sentiment") or 0.0),
+            sentiment_zscore=0.0,
+            price_change_24h=0.0,
+            price_change_7d=0.0,
+            divergence_score=0.0,
+            description=description,
+            confidence=min(1.0, total_posts / 100.0),
+        )
+
     async def run_once(self) -> Optional[Signal]:
         """Run signal detection once and broadcast if signal found."""
+        try:
+            panic_signal = await asyncio.to_thread(self.check_panic_regime_crossing)
+            if panic_signal:
+                await self.alert_manager.broadcast_signal(panic_signal)
+        except Exception as e:
+            logger.error(f"Error checking panic regime crossing: {e}")
+
         signal = await self.check_signals()
 
         if signal:
@@ -296,6 +360,15 @@ class SignalService:
             print(f"  📊 Sentiment: {sent_color}{sentiment:+.3f}{reset}  Z-Score: {zscore:+.2f}σ  State: {state}")
             print(f"  📈 Divergence: {divergence:+.3f}")
             print(f"  🔍 Activity: {activity:.2%}  Fear: {fear:.2%}  Euphoria: {euphoria:.2%}")
+
+            # Record Panic Score snapshot and check >= 60 regime crossing
+            try:
+                panic_signal = await asyncio.to_thread(self.check_panic_regime_crossing)
+                if panic_signal:
+                    print(f"\n  ⚠️  \033[1;33mPANIC REGIME: {panic_signal.description}\033[0m")
+                    await self.alert_manager.broadcast_signal(panic_signal)
+            except Exception as e:
+                logger.error(f"Error checking panic regime crossing: {e}")
 
             # Check for signal
             signal = await self.check_signals()

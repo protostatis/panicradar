@@ -201,6 +201,11 @@ const Dashboard = () => {
               title="Panic Score"
               value={panicHasData ? panicScore.panic_score : 'Unavailable'}
               subtitle={panicHasData ? panicScore.sentiment_label : 'No current score'}
+              delta={
+                panicHasData && typeof panicScore?.panic_score_24h_delta === 'number'
+                  ? `${panicScore.panic_score_24h_delta > 0 ? '+' : panicScore.panic_score_24h_delta < 0 ? '−' : ''}${Math.abs(panicScore.panic_score_24h_delta).toFixed(1)} vs 24h`
+                  : null
+              }
               score={panicHasData ? panicScore.panic_score : undefined}
               info="24h Reddit sample plus market fear context."
               href="/learn/panic-score"
@@ -352,7 +357,7 @@ const Dashboard = () => {
           style={{ animationDelay: '135ms' }}
         >
           <p className="max-w-xl text-sm leading-relaxed text-slate-300">
-            Daily market briefings and extreme-sentiment alerts on Telegram, plus a weekly research summary by email.
+            Daily briefings, extreme-sentiment alerts, and High Panic (≥60) regime crossings on Telegram, plus a weekly research summary by email.
           </p>
           <div className="flex flex-wrap items-center gap-2.5 shrink-0">
             <a

@@ -152,6 +152,9 @@ class PanicScoreResponse(BaseModel):
     fear_greed_index: Optional[int] = None
     fear_greed_as_of: Optional[str] = None
     components: list[PanicScoreComponent] = []
+    panic_score_24h_ago: Optional[float] = None
+    panic_score_24h_delta: Optional[float] = None
+    previous_sentiment_label: Optional[str] = None
 
 
 class SourceRankings(BaseModel):
