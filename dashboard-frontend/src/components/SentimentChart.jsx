@@ -150,20 +150,23 @@ const SentimentChart = ({ data, sourcesData }) => {
             </h3>
             {/* Source Selector */}
             {availableSources.length > 0 && (
-              <select
-                value={selectedSource}
-                onChange={(e) => setSelectedSource(e.target.value)}
-                className="bg-slate-700 border border-slate-600 rounded-lg px-3 py-1.5 text-sm text-slate-200 focus:outline-none focus:ring-2 focus:ring-cyan-400"
-              >
-                <option value="aggregate">All Sources (Avg)</option>
-                <optgroup label="Individual Sources">
-                  {availableSources.map((source) => (
-                    <option key={source} value={source}>
-                      {formatSourceName(source)}
-                    </option>
-                  ))}
-                </optgroup>
-              </select>
+              <div className="relative">
+                <select
+                  value={selectedSource}
+                  onChange={(e) => setSelectedSource(e.target.value)}
+                  className="appearance-none [-webkit-appearance:none] [-moz-appearance:none] bg-none bg-slate-700 border border-slate-600 rounded-lg py-1.5 pl-3 pr-8 text-sm text-slate-200 focus:outline-none focus:ring-2 focus:ring-cyan-400"
+                >
+                  <option value="aggregate">All Sources (Avg)</option>
+                  <optgroup label="Individual Sources">
+                    {availableSources.map((source) => (
+                      <option key={source} value={source}>
+                        {formatSourceName(source)}
+                      </option>
+                    ))}
+                  </optgroup>
+                </select>
+                <span aria-hidden="true" className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-[0.65rem] text-slate-400">▾</span>
+              </div>
             )}
           </div>
 

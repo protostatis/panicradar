@@ -43,7 +43,6 @@ const MarketTicker = ({ context }) => {
     context.liquidations_24h && {
       label: 'LIQ',
       value: context.liquidations_24h,
-      isNegative: true,
     },
     context.total_tvl && { label: 'TVL', value: context.total_tvl },
     context.stablecoins_mcap && { label: 'STABLES', value: context.stablecoins_mcap },

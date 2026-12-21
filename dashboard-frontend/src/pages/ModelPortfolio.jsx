@@ -16,6 +16,7 @@ import RecordedDiagnosticsPanel from '../components/portfolio/RecordedDiagnostic
 import ForwardPaperSection from '../components/portfolio/ForwardPaperSection';
 import WeeklyInferenceSection from '../components/portfolio/WeeklyInferenceSection';
 import useSEO from '../hooks/useSEO';
+import { GA_EVENTS, trackEvent } from '../utils/analytics';
 import { parseDiagnosticsBundle, resolveRecordedDiagnostics } from '../utils/recordedDiagnostics';
 import {
   ALLOCATION_HISTORY_TICKS,
@@ -589,8 +590,7 @@ const ProvenanceSection = ({ catalog, model, benchmark }) => {
       </div>
       <Panel pad="lg" className="space-y-3 text-sm leading-relaxed text-slate-400">
         <p>
-          <span className="font-medium text-slate-200">{model.label}:</span> {model.method}. Source{' '}
-          <code className="break-all text-xs text-slate-300">{model.source}</code>; coverage{' '}
+          <span className="font-medium text-slate-200">{model.label}:</span> {model.method}; coverage{' '}
           {modelWindowLabel(model)}. {model.status_label}.
         </p>
         {model.gates && (
@@ -620,17 +620,44 @@ const ProvenanceSection = ({ catalog, model, benchmark }) => {
           {benchmark?.label || 'Fixed Mix 60/30/10'} is a weekly-rebalanced constant-weight
           benchmark. {benchmark?.cost_treatment || 'Cost treatment is recorded in the replay.'}
         </p>
-        <p>
-          <span className="font-medium text-slate-200">Artifact:</span> generated from{' '}
-          <code className="break-all text-xs text-slate-300">{catalog.provenance?.source}</code> (source
-          SHA-256 <code className="break-all text-xs text-slate-300">{digest}…</code>) by{' '}
-          <code className="break-all text-xs text-slate-300">
-            {catalog.provenance?.generator || 'scripts/cpm_replay/build_portfolio_models.py'}
-          </code>
-          . Coverage through {catalog.as_of}. This is not a live signal or investment advice.
-        </p>
+        <details
+          className="rounded-lg border border-slate-800/80 bg-slate-950/50 px-3.5 py-2.5 text-xs"
+          onToggle={(event) =>
+            trackEvent(GA_EVENTS.PORTFOLIO_AUDIT_TOGGLE, {
+              open: event.currentTarget.open,
+              section: 'provenance',
+            })
+          }
+        >
+          <summary className="cursor-pointer select-none font-medium text-slate-300 hover:text-cyan-200">
+            Audit &amp; provenance (artifact paths and SHA-256)
+          </summary>
+          <div className="mt-2.5 space-y-1.5 border-t border-slate-800/70 pt-2.5 leading-relaxed text-slate-400">
+            <p>
+              <span className="font-medium text-slate-300">Model source:</span>{' '}
+              <code className="break-all [overflow-wrap:anywhere] text-slate-300">{model.source}</code>
+            </p>
+            <p>
+              <span className="font-medium text-slate-300">Artifact:</span> generated from{' '}
+              <code className="break-all [overflow-wrap:anywhere] text-slate-300">
+                {catalog.provenance?.source}
+              </code>{' '}
+              (SHA-256{' '}
+              <code className="break-all [overflow-wrap:anywhere] text-slate-300">{digest}…</code>)
+              by{' '}
+              <code className="break-all [overflow-wrap:anywhere] text-slate-300">
+                {catalog.provenance?.generator || 'scripts/cpm_replay/build_portfolio_models.py'}
+              </code>
+              . Coverage through {catalog.as_of}. This is not a live signal or investment advice.
+            </p>
+          </div>
+        </details>
         <div className="flex flex-wrap gap-x-4 gap-y-2 pt-1 text-xs">
-          <Link className="text-cyan-300 underline" to="/portfolio/replay">
+          <Link
+            className="text-cyan-300 underline"
+            to="/portfolio/replay"
+            onClick={() => trackEvent(GA_EVENTS.PORTFOLIO_REPLAY_CLICK, { model: model.id, location: 'provenance' })}
+          >
             Research replay
           </Link>
           <Link className="text-cyan-300 underline" to="/portfolio/full">
@@ -719,6 +746,9 @@ export default function ModelPortfolio() {
   const benchmark = catalog?.benchmarks?.find((item) => item.id === 'static') || null;
 
   const chooseModel = (nextId) => {
+    if (nextId !== modelId) {
+      trackEvent(GA_EVENTS.PORTFOLIO_MODEL_SWITCH, { model: nextId });
+    }
     setModelId(nextId);
     setWindowKey('full');
     setSelectedDate(null);
@@ -755,7 +785,8 @@ export default function ModelPortfolio() {
                 catalog?.disclaimer ||
                 'Not live signals, not the PanicRadar rules portfolio, and not investment advice. Cost conventions differ by series.';
               const trimmed = raw.replace(/^Research backtests only[.:\s—–-]*/i, '');
-              return trimmed ? <>{' '}{trimmed}</> : null;
+              const formatted = trimmed ? `${trimmed[0].toUpperCase()}${trimmed.slice(1)}` : '';
+              return formatted ? <>{' '}{formatted}</> : null;
             })()}
           </p>
         </div>
@@ -824,27 +855,36 @@ export default function ModelPortfolio() {
                 {selectedModel && (
                   <label className="inline-flex items-center gap-2 text-xs text-slate-400">
                     <span>Historical frame</span>
-                    <select
-                      id="portfolio-frame"
-                      value={activeDate || ''}
-                      onChange={(event) => setSelectedDate(event.target.value)}
-                      className="rounded border border-slate-700 bg-slate-900 p-2 text-xs text-slate-100"
-                    >
-                      {selectedModel.frames
-                        .slice()
-                        .reverse()
-                        .map((frame) => (
-                          <option key={frame.date} value={frame.date}>
-                            {frame.date}
-                            {frame.date === latestDate ? ' · latest' : ''}
-                          </option>
-                        ))}
-                    </select>
+                    <span className="relative inline-flex">
+                      <select
+                        id="portfolio-frame"
+                        value={activeDate || ''}
+                        onChange={(event) => setSelectedDate(event.target.value)}
+                        className="min-h-[40px] appearance-none [-webkit-appearance:none] [-moz-appearance:none] bg-none rounded border border-slate-700 bg-slate-900 py-2 pl-3 pr-8 text-xs text-slate-100"
+                      >
+                        {selectedModel.frames
+                          .slice()
+                          .reverse()
+                          .map((frame) => (
+                            <option key={frame.date} value={frame.date}>
+                              {frame.date}
+                              {frame.date === latestDate ? ' · latest' : ''}
+                            </option>
+                          ))}
+                      </select>
+                      <span
+                        aria-hidden="true"
+                        className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-[0.65rem] text-slate-400"
+                      >
+                        ▾
+                      </span>
+                    </span>
                   </label>
                 )}
                 <Link
                   className="text-cyan-300 underline"
                   to={`/portfolio/replay?policy=${modelId === 'macro_allocator' ? 'ch' : 'ai'}`}
+                  onClick={() => trackEvent(GA_EVENTS.PORTFOLIO_REPLAY_CLICK, { model: modelId, location: 'header' })}
                 >
                   Open corresponding replay →
                 </Link>
@@ -924,6 +964,12 @@ export default function ModelPortfolio() {
                       ? candidate
                       : null;
                   })()}
+                  onAuditToggle={(open) =>
+                    trackEvent(GA_EVENTS.PORTFOLIO_AUDIT_TOGGLE, {
+                      open,
+                      section: 'diagnostics',
+                    })
+                  }
                 />
                 {selectedModel.id === 'macro_allocator' && <WeeklyInferenceSection />}
                 <ForwardPaperSection />

@@ -273,7 +273,6 @@ const HistoricalExplorer = () => {
     trackEvent(GA_EVENTS.HISTORY_RANGE_CHANGE, { days });
     hasLoadedRef.current = false;
     setRangeDays(days);
-    setResponse(null);
     setError(null);
     setRefreshWarning(null);
     setLoading(true);
@@ -545,6 +544,7 @@ const HistoricalExplorer = () => {
               {formatRangeSpan(response.start_date, response.end_date)}
               {' · '}refreshes every 5 min
               {alignmentActive ? ' · aligned (experimental)' : ' · raw scores'}
+              {loading ? ' · updating window…' : ''}
             </span>
             <span>Independent scales · Left: sentiment · Right: BTC daily avg (USD)</span>
           </div>

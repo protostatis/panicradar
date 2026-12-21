@@ -21,9 +21,12 @@ export const useScrollFade = (ref, deps = []) => {
       setCanScrollRight(el.scrollLeft < max - 1);
     };
     update();
+    const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(update) : null;
+    observer?.observe(el);
     el.addEventListener('scroll', update, { passive: true });
     window.addEventListener('resize', update);
     return () => {
+      observer?.disconnect();
       el.removeEventListener('scroll', update);
       window.removeEventListener('resize', update);
     };

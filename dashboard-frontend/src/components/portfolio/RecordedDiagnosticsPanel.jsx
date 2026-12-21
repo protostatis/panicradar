@@ -16,6 +16,7 @@ const StatusNote = ({ section }) => (
 export default function RecordedDiagnosticsPanel({
   diagnostics,
   evidenceLabel = 'Historical replay evidence',
+  onAuditToggle,
 }) {
   if (!diagnostics) {
     return (
@@ -82,27 +83,38 @@ export default function RecordedDiagnosticsPanel({
               <p className="mt-2 text-xs text-slate-400">
                 {seeds.seed_count} recorded seed paths · range of target weights (not uncertainty).
               </p>
-              <div className="mt-3 overflow-x-auto">
-                <table className="w-full min-w-[18rem] text-left text-xs">
-                  <thead className="text-slate-500">
-                    <tr><th className="py-1 font-medium">Asset</th><th className="py-1 font-medium">Min</th><th className="py-1 font-medium">Max</th><th className="py-1 font-medium">Range</th></tr>
-                  </thead>
-                  <tbody>
-                    {DIAGNOSTIC_ASSETS.map((asset) => (
-                      <tr key={asset} className="border-t border-slate-800/70">
-                        <td className="py-1.5 text-slate-300">{asset}</td>
-                        <td className="radar-tabular py-1.5 text-slate-300">{formatDiagnosticWeight(seeds.per_asset[asset].min)}</td>
-                        <td className="radar-tabular py-1.5 text-slate-300">{formatDiagnosticWeight(seeds.per_asset[asset].max)}</td>
-                        <td className="radar-tabular py-1.5 text-slate-300">{formatDiagnosticWeight(seeds.per_asset[asset].range)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-              {seeds.definition && <p className="mt-2 text-[0.68rem] leading-relaxed text-slate-500">{seeds.definition}</p>}
               {seeds.missing_seed_ids?.length > 0 && (
                 <p className="mt-2 text-xs text-amber-200">Missing seed evidence: {seeds.missing_seed_ids.join(', ')}</p>
               )}
+              <details
+                className="mt-3 rounded-lg border border-slate-800/80 bg-slate-950/40 px-3 py-2 text-xs"
+                onToggle={(event) => onAuditToggle?.(event.currentTarget.open)}
+              >
+                <summary className="cursor-pointer select-none font-medium text-slate-300 hover:text-cyan-200">
+                  Show per-asset seed range table &amp; provenance
+                </summary>
+                <div className="mt-3 overflow-x-auto border-t border-slate-800/70 pt-2.5">
+                  <table className="w-full min-w-[18rem] text-left text-xs">
+                    <thead className="text-slate-500">
+                      <tr><th className="py-1 font-medium">Asset</th><th className="py-1 font-medium">Min</th><th className="py-1 font-medium">Max</th><th className="py-1 font-medium">Range</th></tr>
+                    </thead>
+                    <tbody>
+                      {DIAGNOSTIC_ASSETS.map((asset) => (
+                        <tr key={asset} className="border-t border-slate-800/70">
+                          <td className="py-1.5 text-slate-300">{asset}</td>
+                          <td className="radar-tabular py-1.5 text-slate-300">{formatDiagnosticWeight(seeds.per_asset[asset].min)}</td>
+                          <td className="radar-tabular py-1.5 text-slate-300">{formatDiagnosticWeight(seeds.per_asset[asset].max)}</td>
+                          <td className="radar-tabular py-1.5 text-slate-300">{formatDiagnosticWeight(seeds.per_asset[asset].range)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                {seeds.definition && <p className="mt-2 text-[0.68rem] leading-relaxed text-slate-500">{seeds.definition}</p>}
+                <p className="mt-2.5 border-t border-slate-800/70 pt-2 text-[0.68rem] leading-relaxed text-slate-500">
+                  Source: <code className="break-all [overflow-wrap:anywhere]">{diagnostics.provenance.source}</code> · SHA-256 <code className="break-all [overflow-wrap:anywhere]">{diagnostics.provenance.sha256.slice(0, 12)}…</code> · {diagnostics.research_status}.
+                </p>
+              </details>
             </>
           ) : (
             <p className="mt-2 text-sm text-slate-400">{seeds?.reason || 'Seed evidence not recorded.'}</p>
@@ -126,9 +138,11 @@ export default function RecordedDiagnosticsPanel({
         <p><span className="font-medium text-slate-300">Feature attribution:</span> {diagnostics.feature_attribution.reason || 'Recorded.'}</p>
         <p><span className="font-medium text-slate-300">Policy sensitivity:</span> {diagnostics.policy_sensitivity.reason || 'Recorded.'}</p>
       </div>
-      <p className="text-[0.68rem] leading-relaxed text-slate-500">
-        Source: <code className="break-all">{diagnostics.provenance.source}</code> · SHA-256 <code className="break-all">{diagnostics.provenance.sha256.slice(0, 12)}…</code> · {diagnostics.research_status}.
-      </p>
+      {!isRecorded(seeds) && (
+        <p className="text-[0.68rem] leading-relaxed text-slate-500">
+          Source: <code className="break-all [overflow-wrap:anywhere]">{diagnostics.provenance.source}</code> · SHA-256 <code className="break-all [overflow-wrap:anywhere]">{diagnostics.provenance.sha256.slice(0, 12)}…</code> · {diagnostics.research_status}.
+        </p>
+      )}
     </section>
   );
 }
