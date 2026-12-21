@@ -60,6 +60,18 @@ _PANIC_PROFILE_LLM = {
     "fallback_shift_scale": 0.25,
 }
 
+# Calibration profile for TypeSafe Jev decision-model scoring ([-1, +1] expected tier).
+_PANIC_PROFILE_JEV = {
+    "name": "jev",
+    "bearish_threshold": -0.25,
+    "bullish_threshold": 0.25,
+    "neg_floor": 0.15,
+    "neg_span": 0.65,
+    "shift_z_cap": 2.5,
+    "baseline_sd_floor": 0.08,
+    "fallback_shift_scale": 0.25,
+}
+
 # Frozen empirical calibration for the 2026-07-25 cutover from local MiniLM
 # scores to the Qwen3-Embedding-8B pipeline. These are display-alignment
 # coefficients, not a validated correction of true sentiment.
@@ -843,6 +855,8 @@ def _detect_calibration_profile(
     ).fetchone()
     if row and row["scoring_model"]:
         model_lower = str(row["scoring_model"]).lower()
+        if "jev" in model_lower or model_lower.startswith("typesafe/"):
+            return _PANIC_PROFILE_JEV
         if model_lower.startswith("llm/"):
             return _PANIC_PROFILE_LLM
         if "qwen" in model_lower:
@@ -975,7 +989,12 @@ def get_reddit_panic_score(conn: sqlite3.Connection) -> dict:
     baseline_params: tuple = ()
     has_scoring_model = _table_has_column(conn, "user_sentiment_scores", "scoring_model")
     has_created_at = _table_has_column(conn, "user_sentiment_scores", "created_at")
-    if profile["name"] == "llm" and has_scoring_model:
+    if profile["name"] == "jev" and has_scoring_model:
+        model_baseline_clause = (
+            "AND (LOWER(COALESCE(uss.scoring_model, '')) LIKE '%jev%' "
+            "OR LOWER(COALESCE(uss.scoring_model, '')) LIKE 'typesafe/%')"
+        )
+    elif profile["name"] == "llm" and has_scoring_model:
         model_baseline_clause = "AND LOWER(COALESCE(uss.scoring_model, '')) LIKE 'llm/%'"
     elif profile["name"] == "qwen3" and has_scoring_model:
         if has_created_at:

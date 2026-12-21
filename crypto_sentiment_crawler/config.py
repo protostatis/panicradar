@@ -43,6 +43,13 @@ class Settings(BaseSettings):
     llm_sentiment_enabled: bool = False
     llm_sentiment_model: str = "openai/gpt-4o-mini"
 
+    # Optional TypeSafe Jev decision-model scoring via OpenRouter /decisions.
+    # Opt-in: set JEV_SENTIMENT_ENABLED=true alongside OPENROUTER_API_KEY.
+    # Takes precedence over LLM chat scoring when both are enabled.
+    jev_sentiment_enabled: bool = False
+    jev_sentiment_model: str = "~typesafe/jev-latest"
+    jev_relevance_threshold: float = 0.5
+
     # Database
     database_path: str = "data/sentiment.db"
 
