@@ -156,6 +156,20 @@ CREATE TABLE IF NOT EXISTS confounders (
 );
 CREATE INDEX IF NOT EXISTS idx_confounders_timestamp ON confounders(timestamp);
 
+-- Periodic Panic Score snapshots for 24h deltas and regime-crossing alerts.
+CREATE TABLE IF NOT EXISTS panic_score_snapshots (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    timestamp DATETIME NOT NULL,
+    panic_score FLOAT NOT NULL,
+    sentiment_label VARCHAR(50) NOT NULL,
+    total_posts INTEGER NOT NULL,
+    avg_sentiment FLOAT,
+    fear_greed_index INTEGER,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_panic_score_snapshots_time
+ON panic_score_snapshots(timestamp);
+
 -- Pipeline job status used by the operational health endpoint.
 CREATE TABLE IF NOT EXISTS pipeline_heartbeats (
     id INTEGER PRIMARY KEY AUTOINCREMENT,

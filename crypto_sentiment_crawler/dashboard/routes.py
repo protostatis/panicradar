@@ -5,10 +5,12 @@ import os
 import sqlite3
 import threading
 import time
+import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta, timezone
+from email.utils import format_datetime
 from pathlib import Path
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, HTTPException, Query, Response
 
 from ..config import settings
 from ..portfolio_diagnostics import build_diagnostics
@@ -1117,3 +1119,58 @@ def get_trending_signals():
             status_code=500,
             detail=f"Trending data validation failed: {e}",
         )
+
+
+def _format_rss_datetime(raw: str | None) -> str:
+    """Format an ISO timestamp or YYYY-MM-DD date string into RFC 2822 UTC."""
+    if raw:
+        try:
+            dt = datetime.fromisoformat(raw.replace("Z", "+00:00"))
+            if dt.tzinfo is None:
+                dt = dt.replace(tzinfo=timezone.utc)
+            return format_datetime(dt.astimezone(timezone.utc), usegmt=True)
+        except ValueError:
+            pass
+    return format_datetime(datetime.now(timezone.utc), usegmt=True)
+
+
+@router.get("/news/rss")
+def get_trending_rss():
+    """Return today's intelligence briefing as an RSS 2.0 XML feed."""
+    trending = get_trending_signals()
+
+    rss = ET.Element("rss", version="2.0")
+    channel = ET.SubElement(rss, "channel")
+    ET.SubElement(channel, "title").text = "PanicRadar Daily Crypto Intelligence Briefing"
+    ET.SubElement(channel, "link").text = "https://panicradar.ai/news"
+    ET.SubElement(channel, "description").text = (
+        trending.summary
+        or "Daily crypto crowd-risk intelligence briefing from PanicRadar.ai."
+    )
+    ET.SubElement(channel, "language").text = "en-us"
+    pub_rfc2822 = _format_rss_datetime(trending.generated_at or trending.date)
+    ET.SubElement(channel, "lastBuildDate").text = pub_rfc2822
+
+    for idx, signal in enumerate(trending.signals):
+        item = ET.SubElement(channel, "item")
+        ET.SubElement(item, "title").text = signal.headline
+        raw_url = getattr(signal, "url", None) or getattr(signal, "source_url", None) or ""
+        link = (
+            raw_url
+            if isinstance(raw_url, str) and raw_url.startswith(("http://", "https://"))
+            else "https://panicradar.ai/news"
+        )
+        ET.SubElement(item, "link").text = link
+        guid = ET.SubElement(item, "guid", isPermaLink="false")
+        guid.text = f"panicradar-news-{trending.date}-{idx}"
+        ET.SubElement(item, "pubDate").text = _format_rss_datetime(
+            getattr(signal, "timestamp", None) or trending.generated_at or trending.date
+        )
+        summary_part = getattr(signal, "summary", None)
+        parts = [p for p in (summary_part, signal.why_interesting) if p]
+        if signal.source:
+            parts.append(f"Source: {signal.source}")
+        ET.SubElement(item, "description").text = " — ".join(parts)
+
+    xml_bytes = ET.tostring(rss, encoding="utf-8", xml_declaration=True)
+    return Response(content=xml_bytes, media_type="application/rss+xml; charset=utf-8")

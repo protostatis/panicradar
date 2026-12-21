@@ -363,6 +363,14 @@ const News = () => {
             >
               Weekly Email
             </a>
+            <a
+              href="/api/news/rss"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="radar-button-ghost px-6 py-3 active:scale-[0.97]"
+            >
+              RSS Feed
+            </a>
           </div>
         </section>
       </Reveal>

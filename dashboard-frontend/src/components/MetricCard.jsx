@@ -21,7 +21,7 @@ const typeToTone = (type) => {
   }
 };
 
-const MetricCard = ({ title, value, subtitle, info, type = 'default', score, category, href }) => {
+const MetricCard = ({ title, value, subtitle, delta, info, type = 'default', score, category, href }) => {
   const toneKey = useMemo(() => {
     if (type !== 'default') return typeToTone(type);
     if (typeof score === 'number') return levelToTone(score);
@@ -39,7 +39,14 @@ const MetricCard = ({ title, value, subtitle, info, type = 'default', score, cat
       <div className="font-display radar-tabular mt-3 text-[2.4rem] font-semibold leading-none tracking-tight text-slate-50">
         {value}
       </div>
-      <div className={`mt-2 text-sm font-medium ${t.text}`}>{subtitle}</div>
+      <div className="mt-2 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+        <span className={`text-sm font-medium ${t.text}`}>{subtitle}</span>
+        {delta && (
+          <span className="radar-tabular text-xs font-medium text-slate-400">
+            {delta}
+          </span>
+        )}
+      </div>
       {info && <p className="mt-3 max-w-xs text-xs leading-relaxed text-slate-400">{info}</p>}
     </div>
   );

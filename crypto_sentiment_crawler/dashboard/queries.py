@@ -819,6 +819,9 @@ def get_reddit_panic_score(conn: sqlite3.Connection) -> dict:
             "fear_greed_index": None,
             "fear_greed_as_of": None,
             "components": [],
+            "panic_score_24h_ago": None,
+            "panic_score_24h_delta": None,
+            "previous_sentiment_label": None,
         }
 
     total = row["total_posts"]
@@ -957,8 +960,11 @@ def get_reddit_panic_score(conn: sqlite3.Connection) -> dict:
         },
     ]
 
+    rounded_panic = round(panic_score, 1)
+    comparison = get_panic_score_24h_comparison(conn, rounded_panic)
+
     return {
-        "panic_score": round(panic_score, 1),
+        "panic_score": rounded_panic,
         "total_posts": total,
         "bearish_posts": bearish_posts,
         "bullish_posts": bullish_posts,
@@ -972,6 +978,158 @@ def get_reddit_panic_score(conn: sqlite3.Connection) -> dict:
         "fear_greed_index": fear_greed_index,
         "fear_greed_as_of": fear_greed_as_of,
         "components": components,
+        **comparison,
+    }
+
+
+def _panic_snapshots_table_exists(conn: sqlite3.Connection) -> bool:
+    row = conn.execute(
+        "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'panic_score_snapshots'"
+    ).fetchone()
+    return row is not None
+
+
+def _ensure_panic_snapshots_table(conn: sqlite3.Connection) -> None:
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS panic_score_snapshots (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            timestamp DATETIME NOT NULL,
+            panic_score FLOAT NOT NULL,
+            sentiment_label VARCHAR(50) NOT NULL,
+            total_posts INTEGER NOT NULL,
+            avg_sentiment FLOAT,
+            fear_greed_index INTEGER,
+            created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+        )
+        """
+    )
+    conn.execute(
+        """
+        CREATE INDEX IF NOT EXISTS idx_panic_score_snapshots_time
+        ON panic_score_snapshots(timestamp)
+        """
+    )
+
+
+def get_latest_panic_score_snapshot(conn: sqlite3.Connection) -> Optional[dict]:
+    """Return the most recent persisted Panic Score snapshot, if any."""
+    if not _panic_snapshots_table_exists(conn):
+        return None
+    row = conn.execute(
+        """
+        SELECT timestamp, panic_score, sentiment_label, total_posts,
+               avg_sentiment, fear_greed_index
+        FROM panic_score_snapshots
+        ORDER BY timestamp DESC, id DESC
+        LIMIT 1
+        """
+    ).fetchone()
+    return dict(row) if row is not None else None
+
+
+def record_panic_score_snapshot(
+    conn: sqlite3.Connection,
+    snapshot: dict,
+    min_interval_minutes: int = 30,
+    now: Optional[datetime] = None,
+) -> bool:
+    """Persist a Panic Score snapshot if the sample is valid and outside throttle.
+
+    Intended to be called from background jobs (e.g. SignalService), never from
+    read-only HTTP GET handlers.
+    """
+    total_posts = int(snapshot.get("total_posts") or 0)
+    if total_posts <= 0:
+        return False
+
+    _ensure_panic_snapshots_table(conn)
+    ts_now = (now or datetime.now(timezone.utc)).astimezone(timezone.utc)
+
+    latest = get_latest_panic_score_snapshot(conn)
+    if latest and min_interval_minutes > 0:
+        try:
+            prev_ts = datetime.fromisoformat(str(latest["timestamp"]).replace("Z", "+00:00"))
+            if prev_ts.tzinfo is None:
+                prev_ts = prev_ts.replace(tzinfo=timezone.utc)
+            if (ts_now - prev_ts) < timedelta(minutes=min_interval_minutes):
+                return False
+        except ValueError:
+            pass
+
+    conn.execute(
+        """
+        INSERT INTO panic_score_snapshots (
+            timestamp, panic_score, sentiment_label, total_posts,
+            avg_sentiment, fear_greed_index
+        ) VALUES (?, ?, ?, ?, ?, ?)
+        """,
+        (
+            ts_now.isoformat(),
+            float(snapshot["panic_score"]),
+            str(snapshot["sentiment_label"]),
+            total_posts,
+            snapshot.get("avg_sentiment"),
+            snapshot.get("fear_greed_index"),
+        ),
+    )
+    conn.commit()
+    return True
+
+
+def get_panic_score_24h_comparison(
+    conn: sqlite3.Connection,
+    current_score: float,
+    now: Optional[datetime] = None,
+) -> dict:
+    """Look up the snapshot closest to 24h ago (within [18h, 30h] ago)."""
+    empty = {
+        "panic_score_24h_ago": None,
+        "panic_score_24h_delta": None,
+        "previous_sentiment_label": None,
+    }
+    if not _panic_snapshots_table_exists(conn):
+        return empty
+
+    ts_now = (now or datetime.now(timezone.utc)).astimezone(timezone.utc)
+    target = ts_now - timedelta(hours=24)
+    window_start = (ts_now - timedelta(hours=30)).isoformat()
+    window_end = (ts_now - timedelta(hours=18)).isoformat()
+
+    rows = conn.execute(
+        """
+        SELECT timestamp, panic_score, sentiment_label
+        FROM panic_score_snapshots
+        WHERE timestamp >= ? AND timestamp <= ?
+        ORDER BY timestamp ASC
+        """,
+        (window_start, window_end),
+    ).fetchall()
+    if not rows:
+        return empty
+
+    best_row = None
+    best_diff = None
+    for row in rows:
+        try:
+            row_ts = datetime.fromisoformat(str(row["timestamp"]).replace("Z", "+00:00"))
+            if row_ts.tzinfo is None:
+                row_ts = row_ts.replace(tzinfo=timezone.utc)
+            diff = abs((row_ts - target).total_seconds())
+            if best_diff is None or diff < best_diff:
+                best_diff = diff
+                best_row = row
+        except ValueError:
+            continue
+
+    if best_row is None:
+        return empty
+
+    prev_score = round(float(best_row["panic_score"]), 1)
+    return {
+        "panic_score_24h_ago": prev_score,
+        "panic_score_24h_delta": round(float(current_score) - prev_score, 1),
+        "previous_sentiment_label": best_row["sentiment_label"],
     }
 
 
