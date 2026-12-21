@@ -52,9 +52,9 @@ FROM ${TORCH_BASE_IMAGE} AS ml-base
 # Refresh dependency files (may have non-ML changes since base was built)
 COPY pyproject.toml uv.lock* roadmap.md ./
 
-# Re-run sync — torch is already installed, so this only installs the delta
-RUN uv sync --frozen --no-dev --no-editable --extra-index-url https://download.pytorch.org/whl/cpu 2>/dev/null || \
-    uv sync --no-dev --no-editable --extra-index-url https://download.pytorch.org/whl/cpu
+# Re-run sync — torch is already installed (CPU wheel on Linux via uv.lock)
+RUN uv sync --frozen --no-dev --no-editable 2>/dev/null || \
+    uv sync --no-dev --no-editable
 
 COPY crypto_sentiment_crawler/ ./crypto_sentiment_crawler/
 COPY scripts/ ./scripts/
