@@ -319,3 +319,72 @@ def test_panic_score_qwen3_calibration_and_support_exclusion(tmp_path, monkeypat
     assert quiet_body["panic_score"] < 40
     assert quiet_body["crowd_regime"] == "quiet_fear"
     assert quiet_body["crowd_regime_label"] == "Quiet Fear (Apathy)"
+
+
+def test_panic_score_qwen3_60d_baseline_includes_post_cutover_untagged_rows(tmp_path, monkeypatch):
+    path = tmp_path / "qwen_cutover.db"
+    conn = sqlite3.connect(path)
+    conn.executescript(SCHEMA)
+    conn.execute("ALTER TABLE user_sentiment_scores ADD COLUMN scoring_model TEXT")
+    conn.execute("ALTER TABLE user_sentiment_scores ADD COLUMN created_at TEXT")
+
+    def _add(raw_id, timestamp, score, model=None, created_at=None):
+        conn.execute(
+            "INSERT INTO sentiment_raw (id, source, timestamp) VALUES (?, 'reddit_bitcoin', ?)",
+            (raw_id, timestamp),
+        )
+        conn.execute(
+            "INSERT INTO user_sentiment_scores "
+            "(raw_id, timestamp, final_score, fear_index, scoring_model, created_at) "
+            "VALUES (?, ?, ?, 0.0, ?, ?)",
+            (raw_id, timestamp, score, model, created_at),
+        )
+
+    rid = 100
+    # 10 days of untagged post-cutover Qwen3 rows (5 posts/day).
+    for day_offset in range(5, 15):
+        ts_day = _iso(60 * 24 * day_offset)
+        for j in range(5):
+            rid += 1
+            _add(rid, ts_day, -0.015, model=None, created_at=ts_day)
+
+    # 2 days of explicitly tagged Qwen3 rows (5 posts/day).
+    for day_offset in (2, 3):
+        ts_day = _iso(60 * 24 * day_offset)
+        for j in range(5):
+            rid += 1
+            _add(rid, ts_day, -0.010, model="qwen/qwen3-embedding-8b", created_at=ts_day)
+
+    # Explicit MiniLM row inside 60d and pre-cutover untagged row must be excluded from sentiment.
+    rid += 1
+    _add(rid, _iso(60 * 24 * 20), -0.50, model="all-MiniLM-L6-v2", created_at=_iso(60 * 24 * 20))
+    rid += 1
+    _add(
+        rid,
+        "2026-07-01T12:00:00+00:00",
+        -0.50,
+        model=None,
+        created_at="2026-07-01T12:00:00+00:00",
+    )
+
+    # Current 24h: only 2 quiet posts tagged Qwen3 vs 5/day median -> quiet_fear.
+    _add(1, _iso(60), -0.005, model="qwen/qwen3-embedding-8b", created_at=_iso(60))
+    _add(2, _iso(90), -0.008, model="qwen/qwen3-embedding-8b", created_at=_iso(90))
+    conn.execute(
+        "INSERT INTO confounders (timestamp, fear_greed_index, volatility_24h) "
+        "VALUES (?, 14, 3.8)",
+        (_iso(30),),
+    )
+    conn.commit()
+    conn.close()
+    monkeypatch.setattr(routes, "DB_PATH", str(path))
+
+    body = client.get("/api/dashboard/panic-score").json()
+    assert body["formula_version"] == "v2_qwen3_market"
+    assert body["baseline_window_days"] == 12
+    assert body["baseline_daily_posts"] == 5.0
+    assert body["activity_ratio"] == 0.4
+    assert body["crowd_regime"] == "quiet_fear"
+    assert body["crowd_regime_label"] == "Quiet Fear (Apathy)"
+    # MiniLM (-0.50) must not contaminate the Qwen3 sentiment baseline.
+    assert body["baseline_sentiment"] > -0.03
