@@ -950,12 +950,31 @@ def get_reddit_panic_score(conn: sqlite3.Connection) -> dict:
     avg_sentiment = row["avg_sentiment"] or 0
     avg_negative = row["avg_negative_sentiment"] or 0
 
-    # 2. Get 60-day rolling daily baseline (excluding last 24h)
+    # 2. Get 60-day rolling daily baseline (excluding last 24h).
+    # For Qwen3, include untagged rows written on or after the 2026-07-25
+    # cutover so older post-cutover Qwen3 history (which predates the
+    # scoring_model column) is preserved, while excluding explicitly legacy
+    # MiniLM rows and pre-cutover untagged rows.
     model_baseline_clause = ""
-    if profile["name"] == "qwen3" and _table_has_column(
-        conn, "user_sentiment_scores", "scoring_model"
-    ):
-        model_baseline_clause = "AND LOWER(COALESCE(uss.scoring_model, '')) LIKE '%qwen%'"
+    baseline_params: tuple = ()
+    has_scoring_model = _table_has_column(conn, "user_sentiment_scores", "scoring_model")
+    has_created_at = _table_has_column(conn, "user_sentiment_scores", "created_at")
+    if profile["name"] == "qwen3" and has_scoring_model:
+        if has_created_at:
+            model_baseline_clause = (
+                "AND (LOWER(COALESCE(uss.scoring_model, '')) LIKE '%qwen%' "
+                "OR (uss.scoring_model IS NULL AND ("
+                "(uss.created_at IS NOT NULL AND datetime(uss.created_at) >= datetime(?)) "
+                "OR (uss.created_at IS NULL AND datetime(uss.timestamp) >= datetime(?))"
+                ")))"
+            )
+            baseline_params = (_MODEL_CUTOVER_DB, _MODEL_CUTOVER_DB)
+        else:
+            model_baseline_clause = (
+                "AND (LOWER(COALESCE(uss.scoring_model, '')) LIKE '%qwen%' "
+                "OR (uss.scoring_model IS NULL AND datetime(uss.timestamp) >= datetime(?)))"
+            )
+            baseline_params = (_MODEL_CUTOVER_DB,)
 
     prior_days = conn.execute(
         f"""
@@ -972,11 +991,30 @@ def get_reddit_panic_score(conn: sqlite3.Connection) -> dict:
           {model_baseline_clause}
         GROUP BY substr(uss.timestamp, 1, 10)
         ORDER BY day ASC
-        """
+        """,
+        baseline_params,
     ).fetchall()
     day_means = [r["day_mean"] for r in prior_days if r["day_mean"] is not None]
-    day_counts = [int(r["day_posts"]) for r in prior_days]
     baseline_window_days = len(day_means) if day_means else None
+
+    # Daily market post volume is model-independent, so always compute the
+    # 60-day median activity baseline across all scored market Reddit posts.
+    volume_days = conn.execute(
+        f"""
+        SELECT
+            substr(uss.timestamp, 1, 10) AS day,
+            COUNT(*) AS day_posts
+        FROM user_sentiment_scores uss
+        JOIN sentiment_raw sr ON uss.raw_id = sr.id
+        WHERE uss.timestamp >= {iso_cutoff_sql(_MOD_61D)}
+          AND uss.timestamp < {iso_cutoff_sql(_MOD_24H)}
+          AND uss.final_score IS NOT NULL
+          AND {market_filter}
+        GROUP BY substr(uss.timestamp, 1, 10)
+        ORDER BY day ASC
+        """
+    ).fetchall()
+    vol_day_counts = [int(r["day_posts"]) for r in volume_days]
 
     # 3. Get latest Fear & Greed Index from confounders
     fgi_row = conn.execute(
@@ -1001,15 +1039,17 @@ def get_reddit_panic_score(conn: sqlite3.Connection) -> dict:
     baseline_sentiment: Optional[float] = None
     baseline_daily_posts: Optional[float] = None
     activity_ratio: Optional[float] = None
+    if len(vol_day_counts) >= 7:
+        baseline_daily_posts = round(float(statistics.median(vol_day_counts)), 1)
+        activity_ratio = (
+            round(total / baseline_daily_posts, 2) if baseline_daily_posts > 0 else None
+        )
+
     if len(day_means) >= 7:
         baseline_sentiment = statistics.mean(day_means)
         baseline_sd = max(statistics.stdev(day_means), profile["baseline_sd_floor"])
         shift_z = (baseline_sentiment - avg_sentiment) / baseline_sd
         relative_panic = min(25.0, max(0.0, (shift_z / profile["shift_z_cap"]) * 25.0))
-        baseline_daily_posts = round(float(statistics.median(day_counts)), 1)
-        activity_ratio = (
-            round(total / baseline_daily_posts, 2) if baseline_daily_posts > 0 else None
-        )
         relative_label = "Shift vs 60-day baseline"
         relative_detail = (
             f"24h mean {avg_sentiment:+.3f} vs {len(day_means)}d mean "
