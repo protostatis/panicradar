@@ -236,6 +236,7 @@ class UserSentimentScorer:
         aggregation_method: str = "title_weighted",
         min_segment_length: int = 20,
         llm_scorer=None,
+        jev_scorer=None,
     ):
         self.db_path = db_path
         self.aggregation_method = aggregation_method
@@ -243,11 +244,42 @@ class UserSentimentScorer:
         from .semantic_sentiment import SemanticSentimentAnalyzer
 
         self.analyzer = SemanticSentimentAnalyzer()
+        self.jev_scorer = jev_scorer
         self.llm_scorer = llm_scorer
-        if self.llm_scorer is None:
+        if self.jev_scorer is None or self.llm_scorer is None:
             from ..config import settings
 
-            if settings.llm_sentiment_enabled and settings.openrouter_api_key:
+            if (
+                self.jev_scorer is None
+                and settings.jev_sentiment_enabled
+                and settings.openrouter_api_key
+            ):
+                try:
+                    from .jev_sentiment import OpenRouterJevSentimentScorer
+
+                    self.jev_scorer = OpenRouterJevSentimentScorer(
+                        model=settings.jev_sentiment_model,
+                        api_key=settings.openrouter_api_key,
+                        relevance_threshold=settings.jev_relevance_threshold,
+                    )
+                    logger.info(
+                        "Jev decision sentiment scorer enabled: model=%s",
+                        self.jev_scorer.model,
+                    )
+                except Exception as exc:
+                    logger.warning(
+                        "Failed to initialize Jev sentiment scorer; "
+                        "falling back to embeddings: %s",
+                        exc,
+                    )
+                    self.jev_scorer = None
+
+            if (
+                self.llm_scorer is None
+                and self.jev_scorer is None
+                and settings.llm_sentiment_enabled
+                and settings.openrouter_api_key
+            ):
                 try:
                     from .llm_sentiment import OpenRouterLLMSentimentScorer
 
@@ -436,6 +468,105 @@ class UserSentimentScorer:
 
         # Split and categorize segments
         segments = self._split_into_segments(content)[:20]
+
+        # Optional TypeSafe Jev decision-model scoring path (falls back on error)
+        if self.jev_scorer is not None:
+            try:
+                jev_result = self.jev_scorer.score_post(
+                    title=title, content=content, source=source
+                )
+            except Exception as exc:
+                logger.warning(
+                    "Jev scoring failed for post %s; falling back to embeddings: %s",
+                    raw_id,
+                    exc,
+                )
+            else:
+                if not jev_result.is_market_relevant:
+                    logger.debug(
+                        "Skipping non-market post %s (%s): relevance_prob=%.2f",
+                        raw_id,
+                        source,
+                        jev_result.market_relevance_prob,
+                    )
+                    return None
+
+                activity_segments = 0
+                fear_segments = 0
+                euphoria_segments = 0
+                filtered_segments = 0
+                scored_segment_values: list[float] = []
+                segment_objs: list[SegmentScore] = []
+                for seg in segments:
+                    category = categorize_segment(seg)
+                    included = category in (
+                        SegmentCategory.STANDARD,
+                        SegmentCategory.TRUE_BEARISH,
+                    )
+                    if category == SegmentCategory.FILTER:
+                        filtered_segments += 1
+                    elif category == SegmentCategory.ACTIVITY:
+                        activity_segments += 1
+                    elif category == SegmentCategory.TRUE_BEARISH:
+                        fear_segments += 1
+                    elif category == SegmentCategory.EUPHORIA:
+                        euphoria_segments += 1
+                    if included:
+                        scored_segment_values.append(jev_result.sentiment_score)
+                    segment_objs.append(
+                        SegmentScore(
+                            text=seg[:100],
+                            score=jev_result.sentiment_score,
+                            char_length=len(seg),
+                            category=category,
+                            included=included,
+                        )
+                    )
+
+                total_segments = len(segment_objs)
+                if total_segments > 0:
+                    activity_level = activity_segments / total_segments
+                    regex_fear = fear_segments / total_segments
+                    regex_euphoria = euphoria_segments / total_segments
+                else:
+                    activity_level = regex_fear = regex_euphoria = 0.0
+
+                final_score = float(jev_result.sentiment_score)
+                fear_index = max(
+                    regex_fear,
+                    jev_result.fear_prob if jev_result.has_fear_signal else 0.0,
+                )
+                euphoria_index = max(
+                    regex_euphoria,
+                    jev_result.euphoria_prob if jev_result.has_euphoria_signal else 0.0,
+                )
+                pos_count = 1 if final_score > 0.25 else 0
+                neg_count = 1 if final_score < -0.25 else 0
+                neu_count = 1 if -0.25 <= final_score <= 0.25 else 0
+
+                return PostScore(
+                    raw_id=raw_id,
+                    timestamp=timestamp,
+                    coin=coin,
+                    username=username,
+                    source=source,
+                    title=title[:200],
+                    title_score=final_score,
+                    body_score=final_score,
+                    segment_scores=segment_objs,
+                    final_score=final_score,
+                    aggregation_method="jev_decision",
+                    scoring_model=jev_result.resolved_model,
+                    pos_count=pos_count,
+                    neg_count=neg_count,
+                    neu_count=neu_count,
+                    activity_level=activity_level,
+                    fear_index=fear_index,
+                    euphoria_index=euphoria_index,
+                    segments_total=total_segments,
+                    segments_filtered=filtered_segments,
+                    segments_scored=len(scored_segment_values),
+                )
 
         # Optional structured LLM scoring path (falls back to embeddings on error)
         if self.llm_scorer is not None:
