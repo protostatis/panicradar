@@ -42,7 +42,7 @@ def _fakebin(tmp_path):
 
 def _paths(tmp_path):
     root = tmp_path / "portfolio"
-    for sub in ("inputs", "checkpoint", "prices", "backups"):
+    for sub in ("inputs", "checkpoint", "prices", "backups", "data"):
         (root / sub).mkdir(parents=True, exist_ok=True)
     (root / "inputs" / "current.json").write_text("{}")
     (root / "checkpoint" / "manifest.json").write_text("{}")
@@ -50,7 +50,7 @@ def _paths(tmp_path):
     return root
 
 
-def _config(tmp_path, root, *, enabled=1, publish=0, acks=1):
+def _config(tmp_path, root, *, enabled=1, publish=0, acks=1, allow_non_pit=0):
     config = tmp_path / "portfolio.env"
     lines = [
         f"PORTFOLIO_CRON_ENABLED={enabled}",
@@ -58,7 +58,10 @@ def _config(tmp_path, root, *, enabled=1, publish=0, acks=1):
         f"PORTFOLIO_ACK_SCHEDULER={acks}",
         f"PORTFOLIO_ACK_ALERTING={acks}",
         f"PORTFOLIO_ACK_BACKUP_RESTORE={acks}",
+        f"PORTFOLIO_ALLOW_NON_PIT_AUDIT={allow_non_pit}",
         f"PORTFOLIO_DATA_ROOT={root}",
+        f"PORTFOLIO_DATA_DIR={root / 'data'}",
+        "PORTFOLIO_INPUT_AUDIT_STATUS=owner-approved-reconstructed",
         f"PORTFOLIO_INPUT_FILE={root / 'inputs' / 'current.json'}",
         f"PORTFOLIO_CHECKPOINT_MANIFEST={root / 'checkpoint' / 'manifest.json'}",
         f"PORTFOLIO_M2_STORE={root / 'm2.sqlite'}",
@@ -204,12 +207,14 @@ def test_deploy_wiring_is_disabled_by_default_and_mounts_ledger():
     assert "PORTFOLIO_CRON_ENABLED=0" in example
     assert "PORTFOLIO_PUBLISH_ENABLED=0" in example
     release = (ROOT / "deploy" / "release.sh").read_text()
+    assert "portfolio-weekly.sh input" in release
     assert "portfolio-weekly.sh weekly" in release
     assert "portfolio-weekly.sh outcomes" in release
     assert "portfolio-weekly.sh backup" in release
     assert "PANICRADAR_FORWARD_LEDGER_PATH=/app/portfolio/forward.sqlite" in release
     assert "PANICRADAR_M2_STORE_PATH=/app/portfolio/m2.sqlite" in release
     assert "PORTFOLIO_ACK_SCHEDULER=0" in example
+    assert "PORTFOLIO_ALLOW_NON_PIT_AUDIT=0" in example
     ignore = (ROOT / ".dockerignore").read_text()
     assert "scripts/cpm_replay/out/" in ignore
     assert "scripts/cpm_replay/ppo_macro/runs/" in ignore
@@ -482,3 +487,31 @@ def test_cron_config_rejects_timing_overrides(tmp_path):
     assert "not allowed in cron config" in result.stderr
     assert "run_weekly_inference.py" not in log.read_text()
     assert "publish_forward_snapshot.py" not in log.read_text()
+
+
+def test_input_mode_builds_upcoming_snapshot(tmp_path):
+    fakebin, log = _fakebin(tmp_path)
+    root = _paths(tmp_path)
+    config = _config(tmp_path, root, allow_non_pit=1)
+    result = _run(tmp_path, config, "input", fakebin, log)
+    assert result.returncode == 0, result.stderr
+    calls = log.read_text()
+    assert "build_weekly_input.py" in calls
+    assert "--data-dir /app/portfolio/data" in calls
+    assert "--out /app/portfolio/inputs/current.json" in calls
+    assert "--audit-status owner-approved-reconstructed" in calls
+    assert "--schedule upcoming" in calls
+    assert "verify_portfolio_activation.py" not in calls
+
+
+def test_weekly_non_pit_override_passes_flags(tmp_path):
+    fakebin, log = _fakebin(tmp_path)
+    root = _paths(tmp_path)
+    config = _config(tmp_path, root, publish=0, allow_non_pit=1)
+    result = _run(tmp_path, config, "weekly", fakebin, log)
+    assert result.returncode == 0, result.stderr
+    calls = log.read_text()
+    assert "verify_portfolio_activation.py --phase weekly" in calls
+    assert "--allow-non-pit-audit" in calls
+    assert "run_weekly_inference.py" in calls
+    assert calls.count("--allow-non-pit-audit") >= 2

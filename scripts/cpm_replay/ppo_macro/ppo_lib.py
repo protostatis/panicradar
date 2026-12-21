@@ -7,8 +7,9 @@ HERE = Path(__file__).resolve().parent
 BASE = str(HERE.parent / 'datasets') + os.sep
 FEE=0.001  # 10 bps per unit L1 turnover
 
-def load_data():
-    td=pd.read_parquet(BASE+'ticker_daily_extended.pqt')
+def load_data(base=None):
+    base = BASE if base is None else base
+    td=pd.read_parquet(base+'ticker_daily_extended.pqt')
     eth=td[td.ticker=='ETH-USD'].copy(); btc=td[td.ticker=='BTC-USD'].copy().reindex(eth.index)
     ret=np.column_stack([btc['close'].values/btc['open'].values, eth['close'].values/eth['open'].values, np.ones(len(eth))])
     dates=eth.index
@@ -22,10 +23,11 @@ def _roll_mom(W,j,w,t):
     lo=max(0,t-w+1)
     return float(np.prod(1+W[lo:t+1,j])-1)
 
-def build_features(W, frame_dates, macro_lag_days=0):
+def build_features(W, frame_dates, macro_lag_days=0, base=None):
+    base = BASE if base is None else base
     n=len(W)
     dates=frame_dates
-    macro=pd.read_parquet(BASE+'macro_daily.pqt')
+    macro=pd.read_parquet(base+'macro_daily.pqt')
     align_dates = dates - pd.Timedelta(days=macro_lag_days) if macro_lag_days else dates
     m=macro.reindex(align_dates, method='ffill')
     pb=np.cumprod(1+W[:,0]); pe=np.cumprod(1+W[:,1])
