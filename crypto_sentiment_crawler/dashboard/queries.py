@@ -48,6 +48,18 @@ _PANIC_PROFILE_QWEN3 = {
     "fallback_shift_scale": 0.04,
 }
 
+# Calibration profile for structured OpenRouter LLM scoring (direct [-1, +1] range).
+_PANIC_PROFILE_LLM = {
+    "name": "llm",
+    "bearish_threshold": -0.25,
+    "bullish_threshold": 0.25,
+    "neg_floor": 0.10,
+    "neg_span": 0.65,
+    "shift_z_cap": 2.5,
+    "baseline_sd_floor": 0.08,
+    "fallback_shift_scale": 0.25,
+}
+
 # Frozen empirical calibration for the 2026-07-25 cutover from local MiniLM
 # scores to the Qwen3-Embedding-8B pipeline. These are display-alignment
 # coefficients, not a validated correction of true sentiment.
@@ -829,8 +841,12 @@ def _detect_calibration_profile(
         LIMIT 1
         """
     ).fetchone()
-    if row and row["scoring_model"] and "qwen" in str(row["scoring_model"]).lower():
-        return _PANIC_PROFILE_QWEN3
+    if row and row["scoring_model"]:
+        model_lower = str(row["scoring_model"]).lower()
+        if model_lower.startswith("llm/"):
+            return _PANIC_PROFILE_LLM
+        if "qwen" in model_lower:
+            return _PANIC_PROFILE_QWEN3
     return _PANIC_PROFILE_LEGACY_MINILM
 
 
@@ -959,7 +975,9 @@ def get_reddit_panic_score(conn: sqlite3.Connection) -> dict:
     baseline_params: tuple = ()
     has_scoring_model = _table_has_column(conn, "user_sentiment_scores", "scoring_model")
     has_created_at = _table_has_column(conn, "user_sentiment_scores", "created_at")
-    if profile["name"] == "qwen3" and has_scoring_model:
+    if profile["name"] == "llm" and has_scoring_model:
+        model_baseline_clause = "AND LOWER(COALESCE(uss.scoring_model, '')) LIKE 'llm/%'"
+    elif profile["name"] == "qwen3" and has_scoring_model:
         if has_created_at:
             model_baseline_clause = (
                 "AND (LOWER(COALESCE(uss.scoring_model, '')) LIKE '%qwen%' "
