@@ -19,7 +19,7 @@ from scripts.cpm_replay.weekly_inference import (
     materialize,
 )
 
-CUTOFF = datetime(2026, 6, 15, tzinfo=timezone.utc)
+CUTOFF = datetime(2026, 6, 12, 0, 10, tzinfo=timezone.utc)
 
 
 def _input(tmp_path, **changes):
