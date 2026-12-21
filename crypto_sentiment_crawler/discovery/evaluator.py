@@ -18,6 +18,7 @@ from bs4 import BeautifulSoup
 from ..crawler.fetcher import Fetcher
 from ..crawler.unbrowser_reddit import ACCESS_DENIAL_ERRORS
 from ..logging_config import logger
+from ..source_taxonomy import is_market_reddit_source
 from .reddit_discovery import CRYPTO_PATTERNS, DiscoveredSubreddit
 
 
@@ -204,14 +205,18 @@ class SourceEvaluator:
         )
 
         # Determine recommendation
-        recommendation, reason = self._get_recommendation(
-            posts_per_hour=posts_per_hour,
-            avg_score=avg_score,
-            crypto_relevance=crypto_relevance,
-            freshness_hours=freshness_hours,
-            newest_post_hours=newest_post_hours,
-            overall=overall,
-        )
+        if not is_market_reddit_source(f"reddit_{subreddit.lower()}"):
+            recommendation = "reject"
+            reason = "Non-market support/scam/tax/meta subreddit excluded from market sentiment"
+        else:
+            recommendation, reason = self._get_recommendation(
+                posts_per_hour=posts_per_hour,
+                avg_score=avg_score,
+                crypto_relevance=crypto_relevance,
+                freshness_hours=freshness_hours,
+                newest_post_hours=newest_post_hours,
+                overall=overall,
+            )
 
         return EvaluationResult(
             subreddit=subreddit,

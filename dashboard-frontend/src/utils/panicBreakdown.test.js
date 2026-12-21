@@ -200,3 +200,24 @@ test('component sorting is deterministic on ties and tolerates missing points', 
     'third',
   ]);
 });
+
+test('breakdown surfaces baseline window, activity ratio, and excluded non-market counts', () => {
+  const insight = summarizePanicBreakdown({
+    ...marketLedPanic,
+    bearish_threshold: -0.05,
+    baseline_window_days: 60,
+    baseline_daily_posts: 65,
+    activity_ratio: 0.38,
+    sample_confidence: 'normal',
+    crowd_regime: 'quiet_fear',
+    crowd_regime_label: 'Quiet Fear (Apathy)',
+    excluded_non_market_posts: 4,
+  });
+
+  assert.equal(insight.bearishThreshold, -0.05);
+  assert.equal(insight.baselineShift.windowDays, 60);
+  assert.equal(insight.activity.ratio, 0.38);
+  assert.equal(insight.activity.baselineDailyPosts, 65);
+  assert.equal(insight.activity.regime, 'quiet_fear');
+  assert.equal(insight.activity.excludedNonMarketPosts, 4);
+});

@@ -233,7 +233,9 @@ const PanicBreakdown = ({ panic, loading = false, showLink = true, className = '
             ))}
         </div>
         <p className="mt-2 text-xs leading-relaxed text-slate-500">
-          Bearish: below −0.10 · Neutral: −0.10 to +0.10 · Bullish: above +0.10.
+          {insight.bearishThreshold !== null
+            ? `Bearish: below ${signedDecimal(insight.bearishThreshold, 2).replace('-', '−')} · Neutral: ${signedDecimal(insight.bearishThreshold, 2).replace('-', '−')} to ${signedDecimal(Math.abs(insight.bearishThreshold), 2)} · Bullish: above ${signedDecimal(Math.abs(insight.bearishThreshold), 2)}.`
+            : 'Bearish: below −0.10 · Neutral: −0.10 to +0.10 · Bullish: above +0.10.'}
         </p>
         {insight.baselineShift.available ? (
           <p className="mt-2 text-xs leading-relaxed text-slate-400">
@@ -252,12 +254,27 @@ const PanicBreakdown = ({ panic, loading = false, showLink = true, className = '
                   ? `${Math.abs(insight.baselineShift.delta).toFixed(3)} below`
                   : 'Level with'}
             </span>{' '}
-            the 7-day baseline · Reddit mean {signedDecimal(insight.baselineShift.average)} vs{' '}
+            the {insight.baselineShift.windowDays}-day baseline · Reddit mean {signedDecimal(insight.baselineShift.average)} vs{' '}
             {signedDecimal(insight.baselineShift.baseline)}.
           </p>
         ) : (
           <p className="mt-2 text-xs leading-relaxed text-slate-500">
-            No prior 7-day baseline; the relative-shift input marked its fallback.
+            No prior {insight.baselineShift.windowDays > 7 ? `${insight.baselineShift.windowDays}-day` : '60-day'} baseline; the relative-shift input marked its fallback.
+          </p>
+        )}
+        {(insight.activity.ratio !== null ||
+          insight.activity.excludedNonMarketPosts > 0 ||
+          insight.activity.sampleConfidence === 'thin') && (
+          <p className="mt-1.5 text-xs leading-relaxed text-slate-500">
+            {[
+              insight.activity.ratio !== null &&
+                `Crowd activity: ${insight.activity.ratio.toFixed(2)}× ${insight.baselineShift.windowDays}d median${insight.activity.baselineDailyPosts !== null ? ` (${insight.activity.baselineDailyPosts}/day)` : ''}`,
+              insight.activity.excludedNonMarketPosts > 0 &&
+                `${insight.activity.excludedNonMarketPosts} support/scam post${insight.activity.excludedNonMarketPosts === 1 ? '' : 's'} excluded`,
+              insight.activity.sampleConfidence === 'thin' && 'Thin 24h sample (<20 posts)',
+            ]
+              .filter(Boolean)
+              .join(' · ')}
           </p>
         )}
       </div>

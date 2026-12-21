@@ -75,6 +75,8 @@ export function summarizePanicBreakdown(panic = {}) {
   const noBearish = totalPosts > 0 && bearishPosts === 0;
   const averageSentiment = finiteNumber(panic?.avg_sentiment);
   const baselineSentiment = finiteNumber(panic?.baseline_sentiment);
+  const baselineWindowDays = finiteCount(panic?.baseline_window_days) || 7;
+  const bearishThreshold = finiteNumber(panic?.bearish_threshold);
   const baselineShift =
     averageSentiment !== null && baselineSentiment !== null
       ? {
@@ -82,13 +84,23 @@ export function summarizePanicBreakdown(panic = {}) {
           average: averageSentiment,
           baseline: baselineSentiment,
           delta: averageSentiment - baselineSentiment,
+          windowDays: baselineWindowDays,
         }
       : {
           available: false,
           average: averageSentiment,
           baseline: baselineSentiment,
           delta: null,
+          windowDays: baselineWindowDays,
         };
+  const activity = {
+    ratio: finiteNumber(panic?.activity_ratio),
+    baselineDailyPosts: finiteNumber(panic?.baseline_daily_posts),
+    sampleConfidence: panic?.sample_confidence || null,
+    regime: panic?.crowd_regime || null,
+    regimeLabel: panic?.crowd_regime_label || null,
+    excludedNonMarketPosts: finiteCount(panic?.excluded_non_market_posts),
+  };
 
   let headline;
   if (totalPoints <= 0) {
@@ -168,6 +180,8 @@ export function summarizePanicBreakdown(panic = {}) {
       bullish: { count: bullishPosts, share: shareOfPosts(bullishPosts) },
     },
     baselineShift,
+    bearishThreshold,
+    activity,
   };
 }
 

@@ -204,3 +204,118 @@ def test_summary_does_not_invent_freshness_on_empty_database(tmp_path, monkeypat
     assert body["price_as_of"] is None
     assert body["fear_greed_index"] is None
     assert body["btc_price"] is None
+
+
+def test_source_taxonomy_sql_matches_python():
+    from crypto_sentiment_crawler.source_taxonomy import (
+        is_market_reddit_source,
+        sql_market_reddit_filter,
+    )
+
+    conn = sqlite3.connect(":memory:")
+    conn.execute("CREATE TABLE t (source TEXT)")
+    samples = [
+        "reddit_bitcoin",
+        "reddit_cryptomarkets",
+        "reddit_ethereum",
+        "reddit_solana",
+        "REDDIT_BTC",
+        "reddit_coinbase",
+        "reddit_binance",
+        "reddit_cryptoscams",
+        "reddit_cryptotax",
+        "reddit_bitcoinbeginners",
+        "reddit_cryptocurrencymeta",
+        "reddit_cryptotechnology",
+        "reddit_ledgerwallet",
+        "reddit_some_scam_reports",
+        "reddit_kraken_support",
+        "reddit_wallet_help",
+        "reddit_ethdev",
+        "reddit_bitcoinmining",
+        "twitter_btc",
+        "coindesk_rss",
+        "",
+    ]
+    conn.executemany("INSERT INTO t (source) VALUES (?)", [(s,) for s in samples])
+    sql = f"SELECT source FROM t WHERE {sql_market_reddit_filter('source')}"
+    sql_matches = {row[0] for row in conn.execute(sql).fetchall()}
+    py_matches = {s for s in samples if is_market_reddit_source(s)}
+    assert sql_matches == py_matches
+    assert "reddit_bitcoin" in sql_matches
+    assert "reddit_coinbase" not in sql_matches
+    assert "reddit_cryptoscams" not in sql_matches
+    conn.close()
+
+
+def test_panic_score_qwen3_calibration_and_support_exclusion(tmp_path, monkeypatch):
+    path = tmp_path / "qwen_story.db"
+    conn = sqlite3.connect(path)
+    conn.executescript(SCHEMA)
+    conn.execute("ALTER TABLE user_sentiment_scores ADD COLUMN scoring_model TEXT")
+
+    def _add(raw_id, source, timestamp, score, fear=0.0, model="qwen/qwen3-embedding-8b"):
+        conn.execute(
+            "INSERT INTO sentiment_raw (id, source, timestamp) VALUES (?, ?, ?)",
+            (raw_id, source, timestamp),
+        )
+        conn.execute(
+            "INSERT INTO user_sentiment_scores "
+            "(raw_id, timestamp, final_score, fear_index, scoring_model) "
+            "VALUES (?, ?, ?, ?, ?)",
+            (raw_id, timestamp, score, fear, model),
+        )
+
+    # 14 prior days of steady Qwen3 baseline (~5 market posts/day, mean ~0.00).
+    raw_id = 100
+    for day_offset in range(2, 16):
+        for j in range(5):
+            raw_id += 1
+            _add(raw_id, "reddit_bitcoin", _iso(60 * 24 * day_offset + j * 10), 0.01 - j * 0.005)
+    # Pre-cutover MiniLM outlier inside 60d window must be ignored by Qwen3 baseline.
+    raw_id += 1
+    _add(raw_id, "reddit_bitcoin", _iso(60 * 24 * 20), -0.45, model="all-MiniLM-L6-v2")
+
+    # Last 24h: 2 market posts (thin sample, low activity vs 5/day median), mild bearish Qwen3.
+    _add(1, "reddit_bitcoin", _iso(60), -0.075, fear=0.0)
+    _add(2, "reddit_cryptomarkets", _iso(90), -0.060, fear=0.0)
+    # 3 non-market support/scam/tax posts with extreme negative scores (must be excluded).
+    _add(3, "reddit_coinbase", _iso(70), -0.240, fear=1.0)
+    _add(4, "reddit_cryptoscams", _iso(80), -0.220, fear=1.0)
+    _add(5, "reddit_cryptotax", _iso(85), -0.210, fear=0.0)
+
+    conn.execute(
+        "INSERT INTO confounders (timestamp, fear_greed_index, volatility_24h) "
+        "VALUES (?, 12, 4.1)",
+        (_iso(30),),
+    )
+    conn.commit()
+    conn.close()
+    monkeypatch.setattr(routes, "DB_PATH", str(path))
+
+    resp = client.get("/api/dashboard/panic-score")
+    assert resp.status_code == 200
+    body = resp.json()
+
+    assert body["formula_version"] == "v2_qwen3_market"
+    assert body["bearish_threshold"] == -0.05
+    assert body["total_posts"] == 2
+    assert body["bearish_posts"] == 2
+    assert body["excluded_non_market_posts"] == 3
+    assert body["baseline_window_days"] == 14
+    assert body["baseline_daily_posts"] == 5.0
+    assert body["activity_ratio"] == 0.4
+    assert body["sample_confidence"] == "thin"
+    assert body["crowd_regime"] == "acute_panic"
+    assert abs(sum(c["points"] for c in body["components"]) - body["panic_score"]) < 0.35
+
+    # Now switch FGI to 12 with neutral 24h scores -> quiet_fear (apathy) regime.
+    conn = sqlite3.connect(path)
+    conn.execute("UPDATE user_sentiment_scores SET final_score = -0.005 WHERE raw_id IN (1, 2)")
+    conn.commit()
+    conn.close()
+
+    quiet_body = client.get("/api/dashboard/panic-score").json()
+    assert quiet_body["panic_score"] < 40
+    assert quiet_body["crowd_regime"] == "quiet_fear"
+    assert quiet_body["crowd_regime_label"] == "Quiet Fear (Apathy)"

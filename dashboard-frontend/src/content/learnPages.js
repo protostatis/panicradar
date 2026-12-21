@@ -9,27 +9,27 @@ export const learnPages = [
     navTitle: 'The Panic Score',
     category: 'Indicator guide',
     readTime: '5 min read',
-    updated: '2026-12-17',
+    updated: '2026-12-21',
     seoTitle: 'Crypto Panic Score Explained: The 5 Inputs | PanicRadar',
     description:
-      'See how PanicRadar’s 0–100 crypto Panic Score is calculated from Reddit sentiment and market fear, what each component contributes, and what it cannot tell you.',
+      'See how PanicRadar’s 0–100 crypto Panic Score is calculated from market-discussion Reddit sentiment and market fear, how it is calibrated, and what it cannot tell you.',
     intro:
-      'The Panic Score is a 0–100 reading of fear in a specific slice of crypto discussion: scored Reddit posts from the last 24 hours, placed next to recent market fear. It is a description of current conditions, not a prediction that prices will fall or rebound.',
+      'The Panic Score is a 0–100 reading of fear in a specific slice of crypto discussion: scored market-discussion Reddit posts from the last 24 hours, placed next to recent market fear. Exchange-support, wallet-help, scam-report, and tax subreddits are excluded so account complaints do not masquerade as market panic. It describes current conditions, not what prices will do next.',
     takeaways: [
       'The score is built from five additive inputs and caps at 100.',
       'Fear & Greed can supply up to 25 of the 100 points, so the two readings are not independent.',
-      'A high score means more fear inputs are present — not that a bottom has arrived.',
+      'Crowd activity helps separate acute panic (elevated stress with active posting) from quiet fear or bear-market apathy.',
     ],
     sections: [
       {
         heading: 'What goes into the 24-hour score',
         paragraphs: [
-          'Each request to the panic-score endpoint reads recent Reddit posts with a valid sentiment score. It compares the current 24 hours with the previous seven-day window for its baseline. Market fear is read from the latest Fear & Greed observation.',
+          'Each request to the panic-score endpoint reads recent Reddit posts from market-discussion subreddits with a valid sentiment score. Exchange-support, scam-report, wallet-help, tax, beginner Q&A, meta, and mining subreddits are filtered out. The current 24 hours are compared with a rolling 60-day baseline of the same scoring model, and market fear is read from the latest Fear & Greed observation.',
         ],
         bullets: [
-          'Bearish post share — up to 25 points: the share of scored Reddit posts below -0.10 sentiment.',
-          'Shift vs 7-day baseline — up to 25 points: how much more negative today’s average is than the baseline.',
-          'Negative post intensity — up to 20 points: how strongly the negative posts are, capped at an average of -0.30.',
+          'Bearish post share — up to 25 points: share of market Reddit posts below the model’s bearish threshold (−0.05 under Qwen3-Embedding-8B, −0.10 under legacy MiniLM).',
+          'Shift vs 60-day baseline — up to 25 points: how many standard deviations below the 60-day daily mean today sits (2.5σ reaches the cap).',
+          'Negative post intensity — up to 20 points: severity of negative-scoring posts, scaled to the active model’s observed range (−0.045 floor to −0.145 cap under Qwen3-Embedding-8B).',
           'Market fear context — up to 25 points: lower Fear & Greed readings contribute more points.',
           'Explicit fear language — up to 5 points: posts containing literal fear-phrase triggers.',
         ],
@@ -37,20 +37,20 @@ export const learnPages = [
       {
         heading: 'How the live breakdown shows the split',
         paragraphs: [
-          'The live breakdown sorts inputs by the points they contribute and separates external market fear from the Reddit sample. A market-led score can therefore sit beside zero bearish Reddit posts: the shares describe where awarded points came from, not independent confirmation.',
-          'Negative post intensity averages every post below zero, while the bearish share counts only posts below -0.10. Some mildly negative posts can add intensity points even when no post crosses the bearish threshold.',
+          'The live breakdown sorts inputs by the points they contribute and separates external market fear from the filtered Reddit sample. A market-led score can therefore sit beside few or zero bearish Reddit posts: the shares describe where awarded points came from, not independent confirmation.',
+          'Negative post intensity averages every market post below zero, while the bearish share counts only posts below the bearish threshold. When a 60-day baseline has at least seven days of history, the dashboard also reports crowd activity as today’s 24-hour post count divided by the 60-day daily median.',
         ],
       },
       {
-        heading: 'How to read the bands',
+        heading: 'How to read the bands and crowd regimes',
         paragraphs: [
-          'The bands are labels for ranges of the score, not probabilities: 0–19 is Calm, 20–39 Moderate, 40–59 Elevated, and 60–100 High Panic. A Moderate reading can still include an Extreme Fear market index and a modest bearish Reddit share.',
+          'The score bands are descriptive ranges, not probabilities: 0–19 is Calm, 20–39 Moderate, 40–59 Elevated, and 60–100 High Panic. Alongside the score, crowd regime labels distinguish Acute Panic (score 60+) from Quiet Fear / Apathy (Fear & Greed at or below 25 while posting activity sits at or below 0.65× the 60-day median) and Market Fear, Calm Crowd.',
         ],
       },
       {
         heading: 'What it cannot tell you',
         paragraphs: [
-          'A score is only as representative as the posts that were scored. Our own audit found sentiment-scoring bias and small or clustered source samples, so treat source-level accuracy as provisional. Missing inputs are not neutral votes: the breakdown marks unavailable fields. A missing Fear & Greed reading contributes zero of 25 points and is labeled unavailable; when no prior seven-day baseline exists, the relative-shift component falls back to the current mean and is marked as a fallback.',
+          'A score is only as representative as the posts that were scored. Our own audit found sentiment-scoring bias and small or clustered source samples, so treat source-level accuracy as provisional and watch for the thin-sample notice when fewer than 20 market posts appear in the 24-hour window. Missing inputs are not neutral votes: a missing Fear & Greed reading contributes zero of 25 points and is labeled unavailable; when no prior baseline exists, the relative-shift component falls back to the current mean and is marked as a fallback.',
           'The score does not tell you what price will do next. Extreme fear and subsequent returns need out-of-sample testing before any predictive claim is justified.',
         ],
       },
