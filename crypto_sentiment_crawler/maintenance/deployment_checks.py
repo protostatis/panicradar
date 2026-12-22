@@ -284,6 +284,53 @@ def check_openrouter(
     }
 
 
+def check_jev(
+    *,
+    expected_prefix: str = "typesafe/jev",
+) -> dict[str, Any]:
+    """Make one uncached OpenRouter Decisions API request using Jev config."""
+
+    from ..config import settings
+    from ..processing.jev_sentiment import OpenRouterJevSentimentScorer
+
+    if not settings.openrouter_api_key:
+        raise DeploymentCheckError("OPENROUTER_API_KEY is empty")
+
+    model = (settings.jev_sentiment_model or "~typesafe/jev-latest").strip()
+    scorer = OpenRouterJevSentimentScorer(
+        model=model,
+        api_key=settings.openrouter_api_key,
+        relevance_threshold=settings.jev_relevance_threshold,
+        max_retries=1,
+    )
+    result = scorer.score_post(
+        title=f"Bitcoin breaks resistance on ETF inflows (canary {time.time_ns()})",
+        content="Spot demand is picking up across major exchanges.",
+        source="reddit_bitcoin",
+    )
+    resolved = result.resolved_model.strip()
+    if expected_prefix and not resolved.lower().startswith(expected_prefix.lower()):
+        raise DeploymentCheckError(
+            f"Expected resolved Jev model prefix {expected_prefix!r}, got {resolved!r}"
+        )
+    if not (-1.0 <= result.sentiment_score <= 1.0):
+        raise DeploymentCheckError(
+            f"Jev returned out-of-range sentiment_score: {result.sentiment_score}"
+        )
+    if not (0.0 <= result.market_relevance_prob <= 1.0):
+        raise DeploymentCheckError(
+            f"Jev returned out-of-range market_relevance_prob: {result.market_relevance_prob}"
+        )
+
+    return {
+        "requested_model": model,
+        "resolved_model": resolved,
+        "sentiment_score": result.sentiment_score,
+        "market_relevance_prob": result.market_relevance_prob,
+        "cost_usd": result.cost_usd,
+    }
+
+
 def check_runtime_database(
     *,
     db_path: Path,
@@ -378,6 +425,9 @@ def _build_parser() -> argparse.ArgumentParser:
     openrouter.add_argument("--expected-model", required=True)
     openrouter.add_argument("--expected-dimensions", type=int, required=True)
 
+    jev = subparsers.add_parser("jev", help="Run a TypeSafe Jev Decisions API canary")
+    jev.add_argument("--expected-prefix", default="typesafe/jev")
+
     runtime = subparsers.add_parser("runtime", help="Check post-start runtime state")
     runtime.add_argument("--db", type=Path, required=True)
     runtime.add_argument("--state", type=Path, required=True)
@@ -409,6 +459,8 @@ def main(argv: Sequence[str] | None = None) -> int:
                 expected_model=args.expected_model,
                 expected_dimensions=args.expected_dimensions,
             )
+        elif args.command == "jev":
+            result = check_jev(expected_prefix=args.expected_prefix)
         else:
             result = check_runtime_database(
                 db_path=args.db,

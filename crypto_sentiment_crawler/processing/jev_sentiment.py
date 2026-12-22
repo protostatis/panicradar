@@ -22,17 +22,20 @@ DECISION_QUESTIONS: dict = {
         "type": "noul",
         "instructions": (
             "Is this post about crypto market prices, macro, adoption, "
-            "regulation, trading, or market sentiment?"
+            "regulation, trading, market sentiment, or major industry/protocol "
+            "security news?"
         ),
         "criteria": {
             "true": (
                 "Discusses crypto price action, macro, market mood, investing, "
-                "adoption, regulation, or trading."
+                "adoption, regulation, trading, or major exchange/protocol/"
+                "ecosystem-wide hacks or security breaches affecting market "
+                "confidence."
             ),
             "false": (
-                "Personal tech support, wallet migration trouble, lost "
-                "device/seed phrase, locked exchange account, KYC/tax help, "
-                "or scam recovery."
+                "An individual's personal tech support, wallet migration "
+                "trouble, lost personal device/seed phrase, locked personal "
+                "exchange account, KYC/tax help, or personal scam recovery."
             ),
         },
     },

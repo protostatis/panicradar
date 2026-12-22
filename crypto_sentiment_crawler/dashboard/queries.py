@@ -490,7 +490,9 @@ def get_history_explorer(conn: sqlite3.Connection, days: int = 365) -> dict:
             "(created_at IS NULL AND datetime(timestamp) < datetime(?)))))"
         )
         current_expr = (
-            "(COALESCE(scoring_model = ?, 0) OR (scoring_model IS NULL AND ("
+            "(COALESCE(scoring_model = ?, 0) "
+            "OR LOWER(COALESCE(scoring_model, '')) LIKE 'typesafe/jev%' "
+            "OR (scoring_model IS NULL AND ("
             "(created_at IS NOT NULL AND datetime(created_at) >= datetime(?)) OR "
             "(created_at IS NULL AND datetime(timestamp) >= datetime(?)))))"
         )
