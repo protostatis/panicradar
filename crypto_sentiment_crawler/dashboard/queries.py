@@ -491,18 +491,33 @@ def get_history_explorer(conn: sqlite3.Connection, days: int = 365) -> dict:
         for row in conn.execute("PRAGMA table_info(user_sentiment_scores)").fetchall()
     }
     has_scoring_model = "scoring_model" in columns
+    has_raw_join = (
+        "raw_id" in columns
+        and conn.execute(
+            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'sentiment_raw'"
+        ).fetchone()
+        is not None
+    )
+    table_alias = "uss." if has_raw_join else ""
+    from_clause = (
+        "FROM user_sentiment_scores uss JOIN sentiment_raw sr ON uss.raw_id = sr.id"
+        if has_raw_join
+        else "FROM user_sentiment_scores"
+    )
+    market_clause = f"AND {sql_market_reddit_filter('sr.source')}" if has_raw_join else ""
+
     if has_scoring_model:
         legacy_expr = (
-            "(COALESCE(scoring_model = ?, 0) OR (scoring_model IS NULL AND ("
-            "(created_at IS NOT NULL AND datetime(created_at) < datetime(?)) OR "
-            "(created_at IS NULL AND datetime(timestamp) < datetime(?)))))"
+            f"(COALESCE({table_alias}scoring_model = ?, 0) OR ({table_alias}scoring_model IS NULL AND ("
+            f"({table_alias}created_at IS NOT NULL AND datetime({table_alias}created_at) < datetime(?)) OR "
+            f"({table_alias}created_at IS NULL AND datetime({table_alias}timestamp) < datetime(?)))))"
         )
         current_expr = (
-            "(COALESCE(scoring_model = ?, 0) "
-            "OR LOWER(COALESCE(scoring_model, '')) LIKE 'typesafe/jev%' "
-            "OR (scoring_model IS NULL AND ("
-            "(created_at IS NOT NULL AND datetime(created_at) >= datetime(?)) OR "
-            "(created_at IS NULL AND datetime(timestamp) >= datetime(?)))))"
+            f"(COALESCE({table_alias}scoring_model = ?, 0) "
+            f"OR LOWER(COALESCE({table_alias}scoring_model, '')) LIKE 'typesafe/jev%' "
+            f"OR ({table_alias}scoring_model IS NULL AND ("
+            f"({table_alias}created_at IS NOT NULL AND datetime({table_alias}created_at) >= datetime(?)) OR "
+            f"({table_alias}created_at IS NULL AND datetime({table_alias}timestamp) >= datetime(?)))))"
         )
         legacy_params = (previous_model, _MODEL_CUTOVER_DB, _MODEL_CUTOVER_DB)
         current_params = (
@@ -512,12 +527,12 @@ def get_history_explorer(conn: sqlite3.Connection, days: int = 365) -> dict:
         )
     else:
         legacy_expr = (
-            "((created_at IS NOT NULL AND datetime(created_at) < datetime(?)) OR "
-            "(created_at IS NULL AND datetime(timestamp) < datetime(?)))"
+            f"(({table_alias}created_at IS NOT NULL AND datetime({table_alias}created_at) < datetime(?)) OR "
+            f"({table_alias}created_at IS NULL AND datetime({table_alias}timestamp) < datetime(?)))"
         )
         current_expr = (
-            "((created_at IS NOT NULL AND datetime(created_at) >= datetime(?)) OR "
-            "(created_at IS NULL AND datetime(timestamp) >= datetime(?)))"
+            f"(({table_alias}created_at IS NOT NULL AND datetime({table_alias}created_at) >= datetime(?)) OR "
+            f"({table_alias}created_at IS NULL AND datetime({table_alias}timestamp) >= datetime(?)))"
         )
         legacy_params = (_MODEL_CUTOVER_DB, _MODEL_CUTOVER_DB)
         current_params = (_MODEL_CUTOVER_DB, _MODEL_CUTOVER_DB)
@@ -525,23 +540,24 @@ def get_history_explorer(conn: sqlite3.Connection, days: int = 365) -> dict:
     sentiment_cursor = conn.execute(
         f"""
         SELECT
-            date(timestamp) as date,
-            AVG(final_score) as sentiment_score,
+            date({table_alias}timestamp) as date,
+            AVG({table_alias}final_score) as sentiment_score,
             AVG(
                 CASE
                     WHEN {legacy_expr}
-                    THEN MIN(1.0, MAX(-1.0, ? * final_score + ?))
-                    ELSE final_score
+                    THEN MIN(1.0, MAX(-1.0, ? * {table_alias}final_score + ?))
+                    ELSE {table_alias}final_score
                 END
             ) as adjusted_sentiment_score,
             COUNT(*) as sample_count,
             SUM(CASE WHEN {legacy_expr} THEN 1 ELSE 0 END) as legacy_sample_count,
             SUM(CASE WHEN {current_expr} THEN 1 ELSE 0 END) as current_sample_count
-        FROM user_sentiment_scores
-        WHERE timestamp >= ?
-          AND timestamp < ?
-          AND final_score IS NOT NULL
-        GROUP BY date(timestamp)
+        {from_clause}
+        WHERE {table_alias}timestamp >= ?
+          AND {table_alias}timestamp < ?
+          AND {table_alias}final_score IS NOT NULL
+          {market_clause}
+        GROUP BY date({table_alias}timestamp)
         ORDER BY date ASC
         """,
         (
@@ -559,9 +575,10 @@ def get_history_explorer(conn: sqlite3.Connection, days: int = 365) -> dict:
     live_current_cursor = conn.execute(
         f"""
         SELECT COUNT(*) as count
-        FROM user_sentiment_scores
-        WHERE final_score IS NOT NULL
+        {from_clause}
+        WHERE {table_alias}final_score IS NOT NULL
           AND COALESCE(({current_expr}), 0)
+          {market_clause}
         """,
         current_params,
     )
@@ -570,12 +587,13 @@ def get_history_explorer(conn: sqlite3.Connection, days: int = 365) -> dict:
     active_model: Optional[str] = CURRENT_SENTIMENT_MODEL
     if has_scoring_model:
         active_row = conn.execute(
-            """
-            SELECT scoring_model
-            FROM user_sentiment_scores
-            WHERE scoring_model IS NOT NULL
-              AND TRIM(scoring_model) != ''
-            ORDER BY timestamp DESC, id DESC
+            f"""
+            SELECT {table_alias}scoring_model
+            {from_clause}
+            WHERE {table_alias}scoring_model IS NOT NULL
+              AND TRIM({table_alias}scoring_model) != ''
+              {market_clause}
+            ORDER BY {table_alias}timestamp DESC, {table_alias}id DESC
             LIMIT 1
             """
         ).fetchone()
