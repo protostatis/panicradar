@@ -102,7 +102,7 @@ const LiveEvidenceSection = ({ briefing, posts = [], excludedCount = 0 }) => {
               Posts behind the score
             </span>
             <span className="text-[0.68rem] text-slate-500">
-              Qwen3-scored · market subs only
+              Jev-scored · market subs only
             </span>
           </div>
 

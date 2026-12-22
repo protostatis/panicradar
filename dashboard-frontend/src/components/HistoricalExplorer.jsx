@@ -207,11 +207,16 @@ const HistoricalExplorer = () => {
   const rows = useMemo(() => response?.data || [], [response]);
   const modelAdjustment = response?.model_adjustment || null;
   const cutoverDate = modelAdjustment?.cutover_at?.slice(0, 10) || null;
+  const hasLegacySamples = useMemo(
+    () => rows.some((row) => (row.legacy_sample_count || 0) > 0),
+    [rows],
+  );
   const alignmentAvailable = useMemo(
     () =>
       Boolean(modelAdjustment?.experimental) &&
+      hasLegacySamples &&
       rows.some((row) => typeof row.adjusted_sentiment_score === 'number'),
-    [modelAdjustment, rows],
+    [modelAdjustment, hasLegacySamples, rows],
   );
   const alignmentActive = useAdjusted && alignmentAvailable;
   const liveCurrentPosts =
@@ -251,7 +256,9 @@ const HistoricalExplorer = () => {
   const priceVisible = showPrice && priceAvailable;
   const hasAnySeries = sentimentAvailable || priceAvailable;
   const hasAnyData = hasAnySeries || summary.hasFearGreed;
-  const cutoverInRange = Boolean(cutoverDate && rows.some((row) => row.date === cutoverDate));
+  const cutoverInRange = Boolean(
+    hasLegacySamples && cutoverDate && rows.some((row) => row.date === cutoverDate),
+  );
 
   const sentimentDomain = useMemo(() => {
     if (!summary.sentimentRange) return [-0.5, 0.5];
@@ -393,40 +400,41 @@ const HistoricalExplorer = () => {
             </button>
           </div>
 
-          <button
-            type="button"
-            role="switch"
-            aria-checked={alignmentActive}
-            disabled={!alignmentAvailable}
-            onClick={() => {
-              const next = !alignmentActive;
-              setUseAdjusted(next);
-              trackEvent(GA_EVENTS.HISTORY_ALIGNMENT_TOGGLE, { enabled: next, days: rangeDays });
-            }}
-            title="Experimental affine alignment of pre-cutover scores to the current model scale"
-            className={`inline-flex items-center gap-2 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
-              alignmentActive
-                ? 'border-amber-300/35 bg-amber-300/10 text-slate-100'
-                : 'border-slate-800 text-slate-400 hover:text-slate-200'
-            }`}
-          >
-            <span
-              aria-hidden="true"
-              className={`relative inline-flex h-3.5 w-6 shrink-0 rounded-full transition-colors ${
-                alignmentActive ? 'bg-amber-300/70' : 'bg-slate-700'
+          {alignmentAvailable && (
+            <button
+              type="button"
+              role="switch"
+              aria-checked={alignmentActive}
+              onClick={() => {
+                const next = !alignmentActive;
+                setUseAdjusted(next);
+                trackEvent(GA_EVENTS.HISTORY_ALIGNMENT_TOGGLE, { enabled: next, days: rangeDays });
+              }}
+              title="Experimental affine alignment of pre-cutover scores to the current model scale"
+              className={`inline-flex items-center gap-2 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors ${
+                alignmentActive
+                  ? 'border-amber-300/35 bg-amber-300/10 text-slate-100'
+                  : 'border-slate-800 text-slate-400 hover:text-slate-200'
               }`}
             >
               <span
-                className={`absolute top-0.5 h-2.5 w-2.5 rounded-full bg-slate-950 transition-transform ${
-                  alignmentActive ? 'translate-x-3' : 'translate-x-0.5'
+                aria-hidden="true"
+                className={`relative inline-flex h-3.5 w-6 shrink-0 rounded-full transition-colors ${
+                  alignmentActive ? 'bg-amber-300/70' : 'bg-slate-700'
                 }`}
-              />
-            </span>
-            Cutover alignment
-            <span className="rounded-full border border-amber-300/30 px-1.5 py-0.5 text-[0.58rem] font-semibold uppercase tracking-[0.1em] text-amber-200">
-              Experimental
-            </span>
-          </button>
+              >
+                <span
+                  className={`absolute top-0.5 h-2.5 w-2.5 rounded-full bg-slate-950 transition-transform ${
+                    alignmentActive ? 'translate-x-3' : 'translate-x-0.5'
+                  }`}
+                />
+              </span>
+              Cutover alignment
+              <span className="rounded-full border border-amber-300/30 px-1.5 py-0.5 text-[0.58rem] font-semibold uppercase tracking-[0.1em] text-amber-200">
+                Experimental
+              </span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -675,13 +683,19 @@ const HistoricalExplorer = () => {
             <p>
               Axes scale independently; crossing lines do not indicate equal values. Coverage counts days with at least one observation, not complete intraday coverage, and summary statistics equally weight observed days. Shared dates describe co-movement, not causation; today is partial.
             </p>
-            {modelAdjustment && (
+            {modelAdjustment && hasLegacySamples ? (
               <p>
                 {alignmentActive
                   ? 'Chart and summary use the experimental cutover alignment above; raw and adjusted values remain in the table and CSV.'
                   : `Scores before ${formatFullUtcDate(cutoverDate)} used ${modelAdjustment.previous_model}; later scores use ${modelAdjustment.current_model}. Raw scores contain a model-scale break; enable experimental cutover alignment to compare across it.`}
               </p>
-            )}
+            ) : modelAdjustment?.active_model ? (
+              <p>
+                Market-discussion Reddit posts across this window are uniformly scored by{' '}
+                <span className="font-mono text-slate-300">{modelAdjustment.active_model}</span>{' '}
+                (exchange-support, scam-report, wallet-help, and tax subreddits excluded).
+              </p>
+            ) : null}
           </div>
 
           <div className="mt-4 flex flex-wrap items-center gap-3 border-t border-slate-800/80 pt-3 text-xs">
@@ -720,8 +734,12 @@ const HistoricalExplorer = () => {
                 <thead className="sticky top-0 bg-slate-900 text-slate-400">
                   <tr>
                     <th scope="col" className="px-3 py-2 font-medium">Date (UTC)</th>
-                    <th scope="col" className="px-3 py-2 text-right font-medium">Sentiment raw</th>
-                    <th scope="col" className="px-3 py-2 text-right font-medium">Aligned (exp.)</th>
+                    <th scope="col" className="px-3 py-2 text-right font-medium">
+                      {alignmentAvailable ? 'Sentiment raw' : 'Sentiment avg'}
+                    </th>
+                    {alignmentAvailable && (
+                      <th scope="col" className="px-3 py-2 text-right font-medium">Aligned (exp.)</th>
+                    )}
                     <th scope="col" className="px-3 py-2 text-right font-medium">Posts scored</th>
                     <th scope="col" className="px-3 py-2 text-right font-medium">BTC daily avg</th>
                     <th scope="col" className="px-3 py-2 text-right font-medium">Fear &amp; Greed avg</th>
@@ -732,7 +750,9 @@ const HistoricalExplorer = () => {
                     <tr key={row.date}>
                       <th scope="row" className="px-3 py-2 font-normal text-slate-200">{formatFullUtcDate(row.date)}</th>
                       <td className="radar-tabular px-3 py-2 text-right text-slate-300">{formatSignedScore(row.sentiment_score)}</td>
-                      <td className="radar-tabular px-3 py-2 text-right text-amber-200/85">{formatSignedScore(row.adjusted_sentiment_score)}</td>
+                      {alignmentAvailable && (
+                        <td className="radar-tabular px-3 py-2 text-right text-amber-200/85">{formatSignedScore(row.adjusted_sentiment_score)}</td>
+                      )}
                       <td className="radar-tabular px-3 py-2 text-right text-slate-300">
                         {row.sample_count > 0 ? row.sample_count.toLocaleString() : '—'}
                       </td>

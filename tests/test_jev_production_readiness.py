@@ -117,6 +117,53 @@ def test_history_explorer_counts_jev_rows_as_current_without_minilm_adjustment()
     conn.close()
 
 
+def test_history_explorer_excludes_non_market_legacy_subreddits() -> None:
+    from crypto_sentiment_crawler.dashboard.queries import get_history_explorer
+
+    conn = sqlite3.connect(":memory:")
+    conn.row_factory = sqlite3.Row
+    conn.executescript(
+        """
+        CREATE TABLE sentiment_raw (id INTEGER PRIMARY KEY, source TEXT, timestamp TEXT);
+        CREATE TABLE user_sentiment_scores (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            raw_id INTEGER,
+            timestamp TEXT,
+            final_score REAL,
+            scoring_model TEXT,
+            created_at TEXT DEFAULT CURRENT_TIMESTAMP
+        );
+        CREATE TABLE price_data (timestamp TEXT, coin TEXT, price_usd REAL);
+        CREATE TABLE confounders (timestamp TEXT, fear_greed_index INTEGER);
+        """
+    )
+    day = (datetime.now(timezone.utc).date() - timedelta(days=1)).isoformat()
+    ts = f"{day}T12:00:00+00:00"
+    conn.execute("INSERT INTO sentiment_raw VALUES (1, 'reddit_bitcoin', ?)", (ts,))
+    conn.execute(
+        "INSERT INTO user_sentiment_scores "
+        "(raw_id, timestamp, final_score, scoring_model, created_at) "
+        "VALUES (1, ?, 0.40, 'typesafe/jev-1.16-20261216', ?)",
+        (ts, ts),
+    )
+    # Non-market support/scam row on legacy MiniLM must be excluded from History Explorer.
+    conn.execute("INSERT INTO sentiment_raw VALUES (2, 'reddit_cryptoscams', ?)", (ts,))
+    conn.execute(
+        "INSERT INTO user_sentiment_scores "
+        "(raw_id, timestamp, final_score, scoring_model, created_at) "
+        "VALUES (2, ?, -0.90, 'all-MiniLM-L6-v2', '2026-03-01 00:00:00')",
+        (ts,),
+    )
+    res = get_history_explorer(conn, days=3)
+    row = next(r for r in res["data"] if r["date"] == day)
+    assert row["sample_count"] == 1
+    assert row["legacy_sample_count"] == 0
+    assert row["current_sample_count"] == 1
+    assert row["sentiment_score"] == 0.40
+    assert res["model_adjustment"]["active_model"] == "typesafe/jev-1.16-20261216"
+    conn.close()
+
+
 def test_panic_score_jev_formula_version_and_model_provenance() -> None:
     from crypto_sentiment_crawler.dashboard.queries import (
         PANIC_SCORE_FORMULA_VERSION_JEV,
