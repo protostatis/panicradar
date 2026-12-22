@@ -22,10 +22,13 @@ _MOD_8D = "'-8 days'"
 _MOD_61D = "'-61 days'"
 
 PANIC_SCORE_FORMULA_VERSION = "v2_qwen3_market"
+PANIC_SCORE_FORMULA_VERSION_JEV = "v3_jev_market"
+PANIC_SCORE_FORMULA_VERSION_LLM = "v2_llm_market"
 LEGACY_PANIC_FORMULA_VERSION = "v1_legacy"
 
 _PANIC_PROFILE_LEGACY_MINILM = {
     "name": "legacy_minilm",
+    "formula_version": PANIC_SCORE_FORMULA_VERSION,
     "bearish_threshold": -0.10,
     "bullish_threshold": 0.10,
     "neg_floor": 0.0,
@@ -39,6 +42,7 @@ _PANIC_PROFILE_LEGACY_MINILM = {
 # (2026-07-26..2026-12-21): daily mean -0.0143, sd 0.0163, market posts p25 -0.037.
 _PANIC_PROFILE_QWEN3 = {
     "name": "qwen3",
+    "formula_version": PANIC_SCORE_FORMULA_VERSION,
     "bearish_threshold": -0.05,
     "bullish_threshold": 0.05,
     "neg_floor": 0.045,
@@ -51,6 +55,7 @@ _PANIC_PROFILE_QWEN3 = {
 # Calibration profile for structured OpenRouter LLM scoring (direct [-1, +1] range).
 _PANIC_PROFILE_LLM = {
     "name": "llm",
+    "formula_version": PANIC_SCORE_FORMULA_VERSION_LLM,
     "bearish_threshold": -0.25,
     "bullish_threshold": 0.25,
     "neg_floor": 0.10,
@@ -65,6 +70,7 @@ _PANIC_PROFILE_LLM = {
 # (20% Calm / 50% Moderate / 25% Elevated / 4.4% High Panic).
 _PANIC_PROFILE_JEV = {
     "name": "jev",
+    "formula_version": PANIC_SCORE_FORMULA_VERSION_JEV,
     "bearish_threshold": -0.25,
     "bullish_threshold": 0.25,
     "neg_floor": 0.15,
@@ -561,6 +567,21 @@ def get_history_explorer(conn: sqlite3.Connection, days: int = 365) -> dict:
     )
     live_current_posts = int(live_current_cursor.fetchone()["count"] or 0)
 
+    active_model: Optional[str] = CURRENT_SENTIMENT_MODEL
+    if has_scoring_model:
+        active_row = conn.execute(
+            """
+            SELECT scoring_model
+            FROM user_sentiment_scores
+            WHERE scoring_model IS NOT NULL
+              AND TRIM(scoring_model) != ''
+            ORDER BY timestamp DESC, id DESC
+            LIMIT 1
+            """
+        ).fetchone()
+        if active_row and active_row["scoring_model"]:
+            active_model = str(active_row["scoring_model"])
+
     price_cursor = conn.execute(
         """
         SELECT
@@ -645,6 +666,7 @@ def get_history_explorer(conn: sqlite3.Connection, days: int = 365) -> dict:
         "end_date": today.isoformat(),
         "model_adjustment": {
             **_MODEL_CUTOVER_METADATA,
+            "active_model": active_model,
             "calibration_live_current_posts": live_current_posts,
         },
         "data": data,
@@ -858,14 +880,16 @@ def _detect_calibration_profile(
         """
     ).fetchone()
     if row and row["scoring_model"]:
-        model_lower = str(row["scoring_model"]).lower()
+        model_id = str(row["scoring_model"])
+        model_lower = model_id.lower()
         if "jev" in model_lower or model_lower.startswith("typesafe/"):
-            return _PANIC_PROFILE_JEV
+            return {**_PANIC_PROFILE_JEV, "scoring_model": model_id}
         if model_lower.startswith("llm/"):
-            return _PANIC_PROFILE_LLM
+            return {**_PANIC_PROFILE_LLM, "scoring_model": model_id}
         if "qwen" in model_lower:
-            return _PANIC_PROFILE_QWEN3
-    return _PANIC_PROFILE_LEGACY_MINILM
+            return {**_PANIC_PROFILE_QWEN3, "scoring_model": model_id}
+        return {**_PANIC_PROFILE_LEGACY_MINILM, "scoring_model": model_id}
+    return {**_PANIC_PROFILE_LEGACY_MINILM, "scoring_model": None}
 
 
 def _classify_crowd_regime(
@@ -924,6 +948,8 @@ def get_reddit_panic_score(conn: sqlite3.Connection) -> dict:
     excluded_non_market = int(excluded_row["excluded_count"]) if excluded_row else 0
 
     profile = _detect_calibration_profile(conn, market_filter)
+    active_formula_version = profile["formula_version"]
+    active_scoring_model = profile.get("scoring_model")
     bearish_thr = profile["bearish_threshold"]
     bullish_thr = profile["bullish_threshold"]
 
@@ -966,7 +992,8 @@ def get_reddit_panic_score(conn: sqlite3.Connection) -> dict:
             "panic_score_24h_ago": None,
             "panic_score_24h_delta": None,
             "previous_sentiment_label": None,
-            "formula_version": PANIC_SCORE_FORMULA_VERSION,
+            "formula_version": active_formula_version,
+            "scoring_model": active_scoring_model,
             "bearish_threshold": bearish_thr,
             "baseline_window_days": None,
             "baseline_daily_posts": None,
@@ -1219,12 +1246,17 @@ def get_reddit_panic_score(conn: sqlite3.Connection) -> dict:
             "points": round(fear_bonus, 1),
             "max_points": 5,
             "available": True,
-            "detail": f"{explicit_fear} of {total} market posts contain a literal fear phrase",
+            "detail": (
+                f"{explicit_fear} of {total} market posts flagged with explicit "
+                "fear/capitulation signals"
+                if profile["name"] == "jev"
+                else f"{explicit_fear} of {total} market posts contain a literal fear phrase"
+            ),
         },
     ]
 
     comparison = get_panic_score_24h_comparison(
-        conn, rounded_panic, formula_version=PANIC_SCORE_FORMULA_VERSION
+        conn, rounded_panic, formula_version=active_formula_version
     )
 
     return {
@@ -1242,7 +1274,8 @@ def get_reddit_panic_score(conn: sqlite3.Connection) -> dict:
         "fear_greed_index": fear_greed_index,
         "fear_greed_as_of": fear_greed_as_of,
         "components": components,
-        "formula_version": PANIC_SCORE_FORMULA_VERSION,
+        "formula_version": active_formula_version,
+        "scoring_model": active_scoring_model,
         "bearish_threshold": bearish_thr,
         "baseline_window_days": baseline_window_days,
         "baseline_daily_posts": baseline_daily_posts,

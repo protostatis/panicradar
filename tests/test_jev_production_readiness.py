@@ -113,6 +113,68 @@ def test_history_explorer_counts_jev_rows_as_current_without_minilm_adjustment()
     # Must NOT have MiniLM->Qwen3 affine adjustment applied.
     assert today_row["sentiment_score"] == 0.45
     assert today_row["adjusted_sentiment_score"] == 0.45
+    assert res["model_adjustment"]["active_model"] == "typesafe/jev-1.16-20261216"
+    conn.close()
+
+
+def test_panic_score_jev_formula_version_and_model_provenance() -> None:
+    from crypto_sentiment_crawler.dashboard.queries import (
+        PANIC_SCORE_FORMULA_VERSION_JEV,
+        get_reddit_panic_score,
+        record_panic_score_snapshot,
+    )
+
+    conn = sqlite3.connect(":memory:")
+    conn.row_factory = sqlite3.Row
+    conn.executescript(
+        """
+        CREATE TABLE sentiment_raw (id INTEGER PRIMARY KEY, source TEXT, timestamp TEXT);
+        CREATE TABLE user_sentiment_scores (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            raw_id INTEGER,
+            timestamp TEXT,
+            final_score REAL,
+            fear_index REAL DEFAULT 0,
+            euphoria_index REAL DEFAULT 0,
+            scoring_model TEXT,
+            created_at TEXT DEFAULT CURRENT_TIMESTAMP
+        );
+        CREATE TABLE confounders (timestamp TEXT, fear_greed_index INTEGER);
+        """
+    )
+    now = datetime.now(timezone.utc)
+    ts = (now - timedelta(hours=1)).isoformat()
+    conn.execute("INSERT INTO confounders VALUES (?, 15)", (ts,))
+    for idx, (score, fear) in enumerate([(-0.45, 0.8), (-0.35, 0.0), (0.30, 0.0)], start=1):
+        conn.execute(
+            "INSERT INTO sentiment_raw VALUES (?, 'reddit_bitcoin', ?)", (idx, ts)
+        )
+        conn.execute(
+            "INSERT INTO user_sentiment_scores "
+            "(raw_id, timestamp, final_score, fear_index, scoring_model, created_at) "
+            "VALUES (?, ?, ?, ?, 'typesafe/jev-1.16-20261216', ?)",
+            (idx, ts, score, fear, ts),
+        )
+
+    # Stale Qwen3 snapshot from 24h ago must NOT produce a cross-model 24h delta.
+    record_panic_score_snapshot(
+        conn,
+        {
+            "panic_score": 25.0,
+            "sentiment_label": "Moderate",
+            "total_posts": 20,
+            "formula_version": "v2_qwen3_market",
+        },
+        now=now - timedelta(hours=24),
+    )
+
+    res = get_reddit_panic_score(conn)
+    assert res["formula_version"] == PANIC_SCORE_FORMULA_VERSION_JEV
+    assert res["scoring_model"] == "typesafe/jev-1.16-20261216"
+    assert res["bearish_threshold"] == -0.25
+    assert res["panic_score_24h_ago"] is None
+    fear_comp = next(c for c in res["components"] if c["key"] == "fear_language")
+    assert "fear/capitulation signals" in fear_comp["detail"]
     conn.close()
 
 

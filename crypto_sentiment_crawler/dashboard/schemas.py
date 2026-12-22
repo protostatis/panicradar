@@ -94,6 +94,7 @@ class SentimentModelAdjustment(BaseModel):
     cutover_at: str
     previous_model: str
     current_model: str
+    active_model: Optional[str] = None
     slope: float
     intercept: float
     calibration_start: str
@@ -156,6 +157,7 @@ class PanicScoreResponse(BaseModel):
     panic_score_24h_delta: Optional[float] = None
     previous_sentiment_label: Optional[str] = None
     formula_version: Optional[str] = None
+    scoring_model: Optional[str] = None
     bearish_threshold: Optional[float] = None
     baseline_window_days: Optional[int] = None
     baseline_daily_posts: Optional[float] = None
