@@ -60,7 +60,9 @@ _PANIC_PROFILE_LLM = {
     "fallback_shift_scale": 0.25,
 }
 
-# Calibration profile for TypeSafe Jev decision-model scoring ([-1, +1] expected tier).
+# Empirically validated on 135 rolling days (9,468 paired posts, 2026-07-26..2026-12-21;
+# docs/jev_causal_study_202612.md): p25=20.9, p50=31.9, p75=41.6, max=69.4
+# (20% Calm / 50% Moderate / 25% Elevated / 4.4% High Panic).
 _PANIC_PROFILE_JEV = {
     "name": "jev",
     "bearish_threshold": -0.25,

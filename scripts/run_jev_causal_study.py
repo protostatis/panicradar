@@ -241,11 +241,15 @@ def load_paired_datasets(
             .reset_index()
         )
         hourly = hourly.merge(hourly_conf, on="hour", how="left")
+        for c in ("vix_level", "dxy_value", "sp500_price", "volatility_24h"):
+            if c in hourly.columns:
+                hourly[c] = hourly[c].ffill(limit=24)
 
     hourly["ret_1h"] = np.log(hourly["btc_price"] / hourly["btc_price"].shift(1)) * 100.0
     hourly["lag_ret_1h"] = hourly["ret_1h"].shift(1)
     hourly["lag_ret_4h"] = np.log(hourly["btc_price"] / hourly["btc_price"].shift(4)) * 100.0
     hourly["lag_ret_24h"] = np.log(hourly["btc_price"] / hourly["btc_price"].shift(24)) * 100.0
+    hourly["lag_ret_7d"] = np.log(hourly["btc_price"] / hourly["btc_price"].shift(168)) * 100.0
     hourly["fwd_ret_4h"] = np.log(hourly["btc_price"].shift(-4) / hourly["btc_price"]) * 100.0
     hourly["fwd_ret_12h"] = np.log(hourly["btc_price"].shift(-12) / hourly["btc_price"]) * 100.0
     hourly["fwd_ret_24h"] = np.log(hourly["btc_price"].shift(-24) / hourly["btc_price"]) * 100.0
@@ -320,7 +324,10 @@ def run_hac_regression(
     hac_lags: int,
 ) -> dict[str, Any]:
     """Run naive vs backdoor-adjusted Newey-West HAC OLS (standardized feature)."""
-    avail_controls = [c for c in controls if c in df.columns and df[c].notna().sum() >= 30]
+    min_cov = max(30, int(0.5 * len(df)))
+    avail_controls = [
+        c for c in controls if c in df.columns and df[c].notna().sum() >= min_cov
+    ]
     cols = [feature, outcome] + avail_controls
     sub = df[cols].dropna().copy()
     if len(sub) < max(30, len(avail_controls) + 10) or sub[feature].std() == 0:
@@ -510,7 +517,6 @@ def run_study(
         "lag_ret_2d",
         "lag_ret_7d",
         "volatility_24h",
-        "btc_trend_7d",
         "vix_level",
         "dxy_value",
         "sp500_price",
@@ -519,9 +525,11 @@ def run_study(
         "lag_ret_1h",
         "lag_ret_4h",
         "lag_ret_24h",
+        "lag_ret_7d",
         "volatility_24h",
-        "btc_trend_7d",
         "vix_level",
+        "dxy_value",
+        "sp500_price",
     ]
 
     # 1. Stationarity + Granger
