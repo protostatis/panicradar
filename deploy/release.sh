@@ -232,6 +232,18 @@ docker run --rm \
     --expected-dimensions 4096
 echo "Candidate OpenRouter canary passed."
 
+if grep -Eq '^[[:space:]]*JEV_SENTIMENT_ENABLED[[:space:]]*=[[:space:]]*(true|1|yes)[[:space:]]*$' /opt/crypto-sentiment/.env; then
+  echo "Checking candidate TypeSafe Jev Decisions API access..."
+  docker run --rm \
+    --network crypto-sentiment_crypto-net \
+    "${CRAWLER_ENV_ARGS[@]}" \
+    crypto-sentiment-crawler:current \
+    uv run python -m crypto_sentiment_crawler.maintenance.deployment_checks \
+      jev \
+      --expected-prefix typesafe/jev
+  echo "Candidate Jev canary passed."
+fi
+
 # A solver outage degrades only Reddit collection. It must not block unrelated
 # API, frontend, or security releases.
 #
