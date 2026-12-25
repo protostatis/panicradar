@@ -99,7 +99,7 @@ def temp_state(tmp_path: Path) -> str:
 
 @pytest.fixture
 def temp_state_stale(tmp_path: Path) -> str:
-    """Create a temporary orchestrator state file with an old belief update (3 hours ago → critical)."""
+    """Create a temporary orchestrator state file with an old belief update (3h ago -> critical)."""
     state_path = tmp_path / "orchestrator_state.json"
     state = {
         "last_belief_update": _ts(180),  # 3 hours ago
@@ -271,7 +271,7 @@ class TestHealthEndpoint:
             (_ts(2),),
         )
         _insert_sentiment(conn, "stocktwits_btc", 1)
-        _insert_sentiment(conn, "reddit_crypto", 7 * 60)
+        _insert_sentiment(conn, "reddit_crypto", 13 * 60)
         conn.commit()
         conn.close()
 
@@ -281,6 +281,90 @@ class TestHealthEndpoint:
         assert detail["status"] == "unhealthy"
         assert detail["checks"]["sentiment_freshness"]["status"] == "ok"
         assert detail["checks"]["reddit_sentiment_freshness"]["status"] == "critical"
+
+    def test_recently_scored_older_reddit_thread_is_healthy(
+        self, tmp_path, temp_state, monkeypatch
+    ):
+        """Freshness uses created_at (ingestion time) when present, not post publication time."""
+        db_path = tmp_path / "test_created_at.db"
+        conn = sqlite3.connect(str(db_path))
+        conn.executescript(
+            """
+            CREATE TABLE price_data (timestamp TEXT, coin TEXT, price_usd REAL);
+            CREATE TABLE sentiment_raw (
+                id INTEGER PRIMARY KEY, source TEXT, timestamp TEXT, raw_data TEXT
+            );
+            CREATE TABLE user_sentiment_scores (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                raw_id INTEGER,
+                timestamp TEXT,
+                final_score REAL,
+                created_at TEXT
+            );
+            """
+        )
+        conn.execute(
+            "INSERT INTO price_data (timestamp, coin, price_usd) VALUES (?, 'BTC', 50000)",
+            (_ts(2),),
+        )
+        # Thread posted 5 hours ago, but crawled and scored 4 minutes ago.
+        old_post_ts = _ts(5 * 60)
+        scored_at_sql = (datetime.now(timezone.utc) - timedelta(minutes=4)).strftime(
+            "%Y-%m-%d %H:%M:%S"
+        )
+        raw_id = conn.execute(
+            "INSERT INTO sentiment_raw (source, timestamp, raw_data) "
+            "VALUES ('reddit_bitcoin', ?, '{}')",
+            (old_post_ts,),
+        ).lastrowid
+        conn.execute(
+            "INSERT INTO user_sentiment_scores (raw_id, timestamp, final_score, created_at) "
+            "VALUES (?, ?, -0.35, ?)",
+            (raw_id, old_post_ts, scored_at_sql),
+        )
+        conn.commit()
+        conn.close()
+
+        monkeypatch.setattr(
+            "crypto_sentiment_crawler.dashboard.routes.DB_PATH", str(db_path)
+        )
+        monkeypatch.setattr(
+            "crypto_sentiment_crawler.dashboard.routes.STATE_PATH", temp_state
+        )
+
+        resp = client.get("/api/ops/health")
+        assert resp.status_code == 200
+        data = resp.json()
+        assert data["status"] == "healthy"
+        assert data["checks"]["sentiment_freshness"]["status"] == "ok"
+        assert data["checks"]["reddit_sentiment_freshness"]["status"] == "ok"
+        assert data["checks"]["reddit_sentiment_freshness"]["age_seconds"] < 600
+
+    def test_reddit_sentiment_degraded_between_3h_and_12h(
+        self, temp_db, temp_state, monkeypatch
+    ):
+        """Reddit sentiment 4h old is degraded (200), not critical (503)."""
+        monkeypatch.setattr(
+            "crypto_sentiment_crawler.dashboard.routes.DB_PATH", temp_db
+        )
+        monkeypatch.setattr(
+            "crypto_sentiment_crawler.dashboard.routes.STATE_PATH", temp_state
+        )
+        conn = sqlite3.connect(temp_db)
+        conn.execute(
+            "INSERT INTO price_data (timestamp, coin, price_usd) VALUES (?, 'BTC', 50000)",
+            (_ts(2),),
+        )
+        _insert_sentiment(conn, "reddit_bitcoin", 4 * 60)
+        conn.commit()
+        conn.close()
+
+        resp = client.get("/api/ops/health")
+        assert resp.status_code == 200
+        data = resp.json()
+        assert data["status"] == "degraded"
+        assert data["checks"]["sentiment_freshness"]["status"] == "degraded"
+        assert data["checks"]["reddit_sentiment_freshness"]["status"] == "degraded"
 
     def test_missing_reddit_sentiment_returns_unhealthy(
         self, temp_db, temp_state, monkeypatch

@@ -924,27 +924,58 @@ def get_ops_health():
         overall_status = "unhealthy"
 
     # --- Sentiment freshness ---
+    # Prefer row ingestion time (`created_at`) over Reddit post publication time
+    # (`timestamp`) so threads that take >1h to cross the comment threshold do
+    # not look like a stalled crawler. Thresholds reflect real bear-market and
+    # overnight Reddit cadence (3h warn, 12h critical).
+    sentiment_warn_age = 10800  # 3 hr -> degraded
+    sentiment_crit_age = 43200  # 12 hr -> critical
     try:
+        uss_cols = {
+            r[1] for r in conn.execute("PRAGMA table_info(user_sentiment_scores)").fetchall()
+        }
+        has_uss_created_at = "created_at" in uss_cols
+        uss_fresh_expr = (
+            "MAX(datetime(COALESCE(created_at, timestamp)))"
+            if has_uss_created_at
+            else "MAX(datetime(timestamp))"
+        )
         cursor = conn.execute(
-            "SELECT MAX(timestamp) as ts FROM user_sentiment_scores"
+            f"SELECT {uss_fresh_expr} as ts FROM user_sentiment_scores"
         )
         row = cursor.fetchone()
         if row and row["ts"]:
             ts = datetime.fromisoformat(row["ts"])
             if ts.tzinfo is None:
                 ts = ts.replace(tzinfo=timezone.utc)
-            age = (now - ts).total_seconds()
-            if age > 21600:  # 6 hr → critical
-                checks["sentiment_freshness"] = {"status": "critical", "age_seconds": round(age), "max_age": 21600}
+            age = max(0.0, (now - ts).total_seconds())
+            if age > sentiment_crit_age:  # 12 hr → critical
+                checks["sentiment_freshness"] = {
+                    "status": "critical",
+                    "age_seconds": round(age),
+                    "max_age": sentiment_crit_age,
+                }
                 overall_status = "unhealthy"
-            elif age > 3600:  # 1 hr → warn
-                checks["sentiment_freshness"] = {"status": "degraded", "age_seconds": round(age), "max_age": 3600}
+            elif age > sentiment_warn_age:  # 3 hr → warn
+                checks["sentiment_freshness"] = {
+                    "status": "degraded",
+                    "age_seconds": round(age),
+                    "max_age": sentiment_warn_age,
+                }
                 if overall_status != "unhealthy":
                     overall_status = "degraded"
             else:
-                checks["sentiment_freshness"] = {"status": "ok", "age_seconds": round(age), "max_age": 3600}
+                checks["sentiment_freshness"] = {
+                    "status": "ok",
+                    "age_seconds": round(age),
+                    "max_age": sentiment_warn_age,
+                }
         else:
-            checks["sentiment_freshness"] = {"status": "critical", "age_seconds": None, "max_age": 3600}
+            checks["sentiment_freshness"] = {
+                "status": "critical",
+                "age_seconds": None,
+                "max_age": sentiment_warn_age,
+            }
             overall_status = "unhealthy"
     except Exception:
         ops_logger.exception("Sentiment freshness health check failed")
@@ -956,8 +987,13 @@ def get_ops_health():
 
     # --- Reddit sentiment freshness (drives the 24h panic score) ---
     try:
+        uss_reddit_fresh_expr = (
+            "MAX(datetime(COALESCE(uss.created_at, uss.timestamp)))"
+            if has_uss_created_at
+            else "MAX(datetime(uss.timestamp))"
+        )
         cursor = conn.execute(
-            "SELECT MAX(uss.timestamp) as ts "
+            f"SELECT {uss_reddit_fresh_expr} as ts "
             "FROM user_sentiment_scores uss "
             "JOIN sentiment_raw sr ON uss.raw_id = sr.id "
             "WHERE sr.source LIKE 'reddit_%' "
@@ -968,19 +1004,19 @@ def get_ops_health():
             ts = datetime.fromisoformat(row["ts"])
             if ts.tzinfo is None:
                 ts = ts.replace(tzinfo=timezone.utc)
-            age = (now - ts).total_seconds()
-            if age > 21600:  # 6 hr → critical
+            age = max(0.0, (now - ts).total_seconds())
+            if age > sentiment_crit_age:  # 12 hr → critical
                 checks["reddit_sentiment_freshness"] = {
                     "status": "critical",
                     "age_seconds": round(age),
-                    "max_age": 21600,
+                    "max_age": sentiment_crit_age,
                 }
                 overall_status = "unhealthy"
-            elif age > 3600:  # 1 hr → warn
+            elif age > sentiment_warn_age:  # 3 hr → warn
                 checks["reddit_sentiment_freshness"] = {
                     "status": "degraded",
                     "age_seconds": round(age),
-                    "max_age": 3600,
+                    "max_age": sentiment_warn_age,
                 }
                 if overall_status != "unhealthy":
                     overall_status = "degraded"
@@ -988,13 +1024,13 @@ def get_ops_health():
                 checks["reddit_sentiment_freshness"] = {
                     "status": "ok",
                     "age_seconds": round(age),
-                    "max_age": 3600,
+                    "max_age": sentiment_warn_age,
                 }
         else:
             checks["reddit_sentiment_freshness"] = {
                 "status": "critical",
                 "age_seconds": None,
-                "max_age": 3600,
+                "max_age": sentiment_warn_age,
             }
             overall_status = "unhealthy"
     except Exception:

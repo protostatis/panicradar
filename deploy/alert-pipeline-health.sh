@@ -33,8 +33,10 @@ trap 'rm -f "$BODY_FILE" "$EMAIL_JSON"' EXIT
 
 HTTP_CODE="$(curl -sS --max-time 15 -o "$BODY_FILE" -w '%{http_code}' "$API_URL" 2>/dev/null || echo 000)"
 
-# Parse the JSON body as well as the HTTP status: connection errors, invalid
-# JSON, 503 (unhealthy), and 200 with status=degraded all count as unhealthy.
+# Parse the JSON body as well as the HTTP status: page only on actual
+# outages (connection errors, invalid JSON, HTTP != 200, or status=unhealthy).
+# Transient HTTP 200 status=degraded warnings stay visible on /api/ops/health
+# without triggering email flaps during low-volume quiet hours.
 HEALTH_RESULT="$(
   python3 - "$BODY_FILE" "$HTTP_CODE" <<'PY'
 import json
@@ -64,9 +66,9 @@ except Exception:
     print("invalid health response (HTTP %s)" % http_code)
     sys.exit(0)
 
-if http_code == "200" and status == "healthy":
+if http_code == "200" and status in ("healthy", "degraded"):
     print("healthy")
-    print("")
+    print(reason if status == "degraded" else "")
 else:
     print("unhealthy")
     print(reason)
