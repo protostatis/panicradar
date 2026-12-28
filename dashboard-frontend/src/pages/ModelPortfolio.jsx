@@ -763,23 +763,15 @@ export default function ModelPortfolio() {
     <div className="space-y-8 sm:space-y-10">
       <header className="radar-reveal space-y-4">
         <SectionHeader
-          kicker="Historical model portfolio · research backtests"
+          kicker="Model portfolio · weekly paper & historical replay"
           kickerTick
-          title="Replay-backed model allocations"
-          description="Inspect weekly BTC, ETH, and USD targets and historical outcomes for Macro Allocator and Adaptive Core against Fixed Mix 60/30/10. All figures are historical simulations, not live signals or investment advice."
-          actions={
-            <span className="radar-chip px-2.5 py-1 text-xs">
-              <span className="text-slate-500">coverage</span>
-              <span className="radar-tabular text-slate-300">
-                {catalog?.as_of || 'unavailable'}
-              </span>
-            </span>
-          }
+          title="Model portfolio allocations"
+          description="Track the scheduled weekly Macro Allocator paper target and immutable forward ledger above, then inspect 2016–2026 historical backtest replays against Fixed Mix 60/30/10 below. Research paper only — not live signals or investment advice."
         />
         <div className="flex items-start gap-2.5 rounded-lg border border-amber-400/25 bg-amber-400/[0.06] px-4 py-3">
           <span className="mt-0.5 text-xs text-amber-300" aria-hidden="true">◆</span>
           <p className="text-sm leading-relaxed text-slate-300">
-            <span className="font-semibold text-amber-200">Research backtests only.</span>
+            <span className="font-semibold text-amber-200">Research &amp; paper only.</span>
             {(() => {
               const raw =
                 catalog?.disclaimer ||
@@ -791,6 +783,28 @@ export default function ModelPortfolio() {
           </p>
         </div>
       </header>
+
+      <div className="space-y-4">
+        <WeeklyInferenceSection />
+        <ForwardPaperSection />
+      </div>
+
+      <section className="space-y-4 border-t border-slate-800/80 pt-8" aria-label="Historical backtest replay">
+        <SectionHeader
+          kicker="Historical research backtest"
+          kickerTick
+          title="Replay-backed model allocations"
+          description="Static historical walk-forward replay from 2016-05-26 through 2026-12-17. Kept separate from the scheduled weekly paper runs above."
+          actions={
+            <span className="radar-chip px-2.5 py-1 text-xs">
+              <span className="text-slate-500">replay coverage</span>
+              <span className="radar-tabular text-slate-300">
+                {catalog?.as_of || 'unavailable'}
+              </span>
+            </span>
+          }
+        />
+      </section>
 
       {loadFailed && (
         <Panel pad="lg" role="alert">
@@ -971,8 +985,6 @@ export default function ModelPortfolio() {
                     })
                   }
                 />
-                {selectedModel.id === 'macro_allocator' && <WeeklyInferenceSection />}
-                <ForwardPaperSection />
                 <ProvenanceSection
                   catalog={catalog}
                   model={selectedModel}

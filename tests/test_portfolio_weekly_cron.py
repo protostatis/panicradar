@@ -175,8 +175,13 @@ def test_outcomes_backup_and_publish_disabled_paths(tmp_path):
     assert "publish_forward_snapshot.py" not in log.read_text()
     log.unlink()
     assert _run(tmp_path, config, "outcomes", fakebin, log).returncode == 0
-    assert "evaluate_forward_outcomes.py" in log.read_text()
-    assert "verify_portfolio_activation.py --phase outcomes" in log.read_text()
+    outcomes_calls = log.read_text()
+    preflight_idx = outcomes_calls.index("verify_portfolio_activation.py --phase outcomes")
+    prices_idx = outcomes_calls.index("build_forward_prices.py")
+    eval_idx = outcomes_calls.index("evaluate_forward_outcomes.py")
+    assert preflight_idx < prices_idx < eval_idx
+    assert "--data-dir /app/portfolio/data" in outcomes_calls
+    assert "--out /app/portfolio/prices/current.json" in outcomes_calls
     log.unlink()
     backup = _run(tmp_path, config, "backup", fakebin, log)
     assert backup.returncode == 0

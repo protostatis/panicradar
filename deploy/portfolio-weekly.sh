@@ -165,16 +165,24 @@ run_weekly() {
 }
 
 run_outcomes() {
-  local ledger price_file container_ledger container_price args
+  local ledger price_file data_dir container_ledger container_price container_data price_args eval_args
   ledger="$(require PORTFOLIO_FORWARD_LEDGER)"
   price_file="$(require PORTFOLIO_PRICE_FILE)"
+  data_dir="$(require PORTFOLIO_DATA_DIR)"
   container_ledger="$(container_path "$ledger" PORTFOLIO_FORWARD_LEDGER)"
   container_price="$(container_path "$price_file" PORTFOLIO_PRICE_FILE)"
-  args=(--ledger "$container_ledger" --price-file "$container_price" --apply)
-  [ -n "${PORTFOLIO_OUTCOME_NOW:-}" ] && args+=(--now "$PORTFOLIO_OUTCOME_NOW")
+  container_data="$(container_path "$data_dir" PORTFOLIO_DATA_DIR)"
+  price_args=(--ledger "$container_ledger" --data-dir "$container_data" --out "$container_price")
+  eval_args=(--ledger "$container_ledger" --price-file "$container_price" --apply)
+  if [ -n "${PORTFOLIO_OUTCOME_NOW:-}" ]; then
+    price_args+=(--now "$PORTFOLIO_OUTCOME_NOW")
+    eval_args+=(--now "$PORTFOLIO_OUTCOME_NOW")
+  fi
   run_preflight outcomes --forward-ledger "$container_ledger"
+  log "building weekly forward price snapshot"
+  run_worker uv run python scripts/cpm_replay/build_forward_prices.py "${price_args[@]}"
   log "evaluating closed forward windows"
-  run_worker uv run python scripts/cpm_replay/evaluate_forward_outcomes.py "${args[@]}"
+  run_worker uv run python scripts/cpm_replay/evaluate_forward_outcomes.py "${eval_args[@]}"
 }
 
 run_backup() {

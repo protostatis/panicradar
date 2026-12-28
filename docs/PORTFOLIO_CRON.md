@@ -12,7 +12,7 @@ Git at `/opt/crypto-sentiment/portfolio.env` (see
 |---|---|---|
 | Friday 00:01 | `input` | Fetch/refresh market data after the Thursday frame closes at Friday 00:00 and build the upcoming Friday 00:10 cutoff `inputs/current.json` snapshot |
 | Friday 00:15 | `weekly` | Run private M2 inference; optionally publish to forward ledger when `PORTFOLIO_PUBLISH_ENABLED=1` |
-| Friday 00:30 | `outcomes` | Evaluate closed return windows from the configured weekly price file |
+| Friday 00:30 | `outcomes` | Build/refresh `prices/current.json` from Coinbase daily UTC closes and evaluate closed return windows |
 | Daily 01:00 | `backup` | Online backup of the forward ledger under `/opt/crypto-sentiment/portfolio/backups` |
 
 The wrapper shares the deployment reconcile lock file, uses a 900 s hard timeout,
