@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { Kicker, Panel, ToneBadge } from '../ui';
 import {
   DIAGNOSTIC_ASSETS,
@@ -13,8 +13,11 @@ const ASSET_COLORS = {
   USD: '#64748b',
 };
 
-export default function WeeklyInferenceSection() {
+export default function WeeklyInferenceSection({ onDecisionDate }) {
   const [state, setState] = useState({ loading: true, data: null });
+  const [showDiagnostics, setShowDiagnostics] = useState(false);
+  const detailsPanelId = useId();
+
   useEffect(() => {
     let active = true;
     fetch('/api/portfolio/weekly-diagnostics')
@@ -23,7 +26,12 @@ export default function WeeklyInferenceSection() {
         return response.json();
       })
       .then((body) => {
-        if (active) setState({ loading: false, data: parseWeeklyDiagnostics(body) });
+        if (!active) return;
+        const parsed = parseWeeklyDiagnostics(body);
+        setState({ loading: false, data: parsed });
+        if (parsed?.diagnostics?.identity?.decision_date) {
+          onDecisionDate?.(parsed.diagnostics.identity.decision_date);
+        }
       })
       .catch(() => {
         if (active) setState({ loading: false, data: null });
@@ -31,7 +39,7 @@ export default function WeeklyInferenceSection() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [onDecisionDate]);
 
   const data = state.data;
   const diagnostics = data?.diagnostics || null;
@@ -46,11 +54,11 @@ export default function WeeklyInferenceSection() {
       ? { toneKey: 'neutral', label: 'Unavailable' }
       : data.status === 'stale'
         ? { toneKey: 'warn', label: 'Stale snapshot' }
-        : { toneKey: 'calm', label: 'Weekly paper · active' };
+        : { toneKey: 'calm', label: 'Live scheduled paper' };
 
   return (
     <section aria-labelledby="weekly-inference-heading" className="space-y-4">
-      <Panel pad="lg">
+      <Panel pad="lg" className="border-cyan-400/20">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <Kicker tick>Latest scheduled weekly inference</Kicker>
@@ -60,15 +68,15 @@ export default function WeeklyInferenceSection() {
             >
               <span>Macro Allocator · Weekly Paper Target</span>
               {diagnostics?.identity?.decision_date && (
-                <span className="radar-tabular text-sm font-medium text-cyan-300">
+                <span className="radar-tabular whitespace-nowrap text-sm font-medium text-cyan-300">
                   {diagnostics.identity.decision_date}
                 </span>
               )}
             </h2>
             <p className="mt-1 text-sm text-slate-400">
-              Scheduled Fridays at 00:15 UTC from the private M2 store, separate from the
-              2016–2026 historical replay below. Research paper only — not a live signal or
-              investment advice.
+              Updated Fridays at 00:15 UTC from the private M2 store, separate from the frozen
+              2016–2026 historical replay. Each Friday cutoff is published ahead of the following
+              Friday&rsquo;s 7-day return window.
             </p>
           </div>
           <ToneBadge toneKey={badgeProps.toneKey} label={badgeProps.label} />
@@ -80,8 +88,8 @@ export default function WeeklyInferenceSection() {
           </p>
         ) : !data || data.status === 'unavailable' || !diagnostics ? (
           <p role="status" className="mt-5 text-sm text-slate-400">
-            No valid weekly inference snapshot is available yet. Historical replay figures below
-            are never substituted.
+            No valid weekly inference snapshot is available yet. Historical replay figures are
+            never substituted.
           </p>
         ) : (
           <div className="mt-5 space-y-5">
@@ -91,7 +99,8 @@ export default function WeeklyInferenceSection() {
                 className="rounded-lg border border-amber-400/25 bg-amber-400/[0.06] p-3 text-sm text-amber-200"
               >
                 The latest weekly snapshot is stale ({data.stale_reason}); its original decision
-                date ({diagnostics.identity.decision_date}) and recorded values remain visible.
+                date (<span className="radar-tabular whitespace-nowrap">{diagnostics.identity.decision_date}</span>)
+                and recorded values remain visible.
               </p>
             )}
 
@@ -138,34 +147,36 @@ export default function WeeklyInferenceSection() {
                 </div>
 
                 <dl className="space-y-2.5 rounded-lg border border-slate-800/90 bg-slate-950/40 p-4 text-xs">
-                  <div className="flex justify-between gap-3">
-                    <dt className="text-slate-500">Decision date</dt>
-                    <dd className="radar-tabular text-right font-medium text-slate-200">
+                  <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
+                    <dt className="whitespace-nowrap text-slate-500">Decision date</dt>
+                    <dd className="radar-tabular whitespace-nowrap text-right font-medium text-slate-200">
                       {diagnostics.identity.decision_date}
                     </dd>
                   </div>
-                  <div className="flex justify-between gap-3">
-                    <dt className="text-slate-500">UTC cutoff</dt>
-                    <dd className="radar-tabular text-right text-slate-300">
+                  <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
+                    <dt className="whitespace-nowrap text-slate-500">UTC cutoff</dt>
+                    <dd className="radar-tabular whitespace-nowrap text-right text-slate-300">
                       {diagnostics.identity.cutoff}
                     </dd>
                   </div>
-                  <div className="flex justify-between gap-3">
-                    <dt className="text-slate-500">Model version</dt>
-                    <dd className="text-right font-mono text-slate-300">{data.model_version}</dd>
+                  <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
+                    <dt className="whitespace-nowrap text-slate-500">Model version</dt>
+                    <dd className="whitespace-nowrap text-right font-mono text-slate-300">
+                      {data.model_version}
+                    </dd>
                   </div>
-                  <div className="flex justify-between gap-3">
-                    <dt className="text-slate-500">Input audit</dt>
+                  <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
+                    <dt className="whitespace-nowrap text-slate-500">Input audit</dt>
                     <dd className="text-right text-slate-300">
                       {diagnostics.inputs.status === 'unavailable'
                         ? diagnostics.inputs.reason
                         : diagnostics.inputs.input_audit_status}
                     </dd>
                   </div>
-                  <div className="flex justify-between gap-3">
-                    <dt className="text-slate-500">Run ID</dt>
+                  <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
+                    <dt className="whitespace-nowrap text-slate-500">Run ID</dt>
                     <dd
-                      className="truncate text-right font-mono text-slate-400"
+                      className="whitespace-nowrap text-right font-mono text-cyan-300"
                       title={data.run_id}
                     >
                       {data.run_id.slice(0, 12)}…
@@ -175,17 +186,28 @@ export default function WeeklyInferenceSection() {
               </div>
             )}
 
-            <details className="rounded-lg border border-slate-800/80 bg-slate-950/30 px-4 py-3 text-xs">
-              <summary className="cursor-pointer select-none font-medium text-slate-300 hover:text-cyan-200">
-                Inspect full weekly inference diagnostics &amp; audit trail
-              </summary>
-              <div className="mt-4">
-                <RecordedDiagnosticsPanel
-                  diagnostics={diagnostics}
-                  evidenceLabel="Weekly inference evidence"
-                />
-              </div>
-            </details>
+            <div className="rounded-lg border border-slate-800/80 bg-slate-950/30">
+              <button
+                type="button"
+                aria-expanded={showDiagnostics}
+                aria-controls={detailsPanelId}
+                onClick={() => setShowDiagnostics((open) => !open)}
+                className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left text-xs font-medium text-slate-300 transition-colors hover:text-cyan-200"
+              >
+                <span>Inspect full weekly inference diagnostics &amp; audit trail</span>
+                <span aria-hidden="true" className="text-slate-500">
+                  {showDiagnostics ? '▴' : '▾'}
+                </span>
+              </button>
+              {showDiagnostics && (
+                <div id={detailsPanelId} className="border-t border-slate-800/80 p-4">
+                  <RecordedDiagnosticsPanel
+                    diagnostics={diagnostics}
+                    evidenceLabel="Weekly inference evidence"
+                  />
+                </div>
+              )}
+            </div>
           </div>
         )}
       </Panel>

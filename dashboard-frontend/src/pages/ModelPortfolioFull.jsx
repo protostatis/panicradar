@@ -1075,7 +1075,7 @@ const ModelPortfolioFull = () => {
           to="/portfolio"
           className="text-sm text-slate-400 transition-colors hover:text-cyan-300"
         >
-          ← View the simplified decision-first mock
+          ← Back to Model Portfolio
         </Link>
       </div>
     </div>
