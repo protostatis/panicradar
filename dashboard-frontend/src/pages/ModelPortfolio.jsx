@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import {
   Area,
   AreaChart,
@@ -136,7 +136,6 @@ const AllocationPanel = ({ model, selectedDate }) => {
   const prior = index > 0 ? frames[index - 1] : null;
   const weights = latest.weights;
   const deltas = prior ? weights.map((weight, index) => weight - prior.weights[index]) : null;
-  const color = MODEL_COLORS[model.id] || '#22d3ee';
   return (
     <Panel pad="lg" className="flex min-w-0 flex-col">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -198,7 +197,6 @@ const AllocationPanel = ({ model, selectedDate }) => {
           <span className="font-medium text-slate-300">Ensemble:</span> {model.ensemble}
         </p>
       </div>
-      <div className="mt-3 h-1 w-16 rounded-full" style={{ backgroundColor: color }} aria-hidden="true" />
     </Panel>
   );
 };
@@ -412,6 +410,18 @@ const AllocationHistorySection = ({ model }) => {
         </p>
       </div>
       <Panel pad="md">
+        <div className="mb-3 flex flex-wrap items-center gap-4 text-xs text-slate-400">
+          {MODEL_ASSETS.map((asset, index) => (
+            <span key={asset} className="inline-flex items-center gap-1.5">
+              <span
+                className="h-2.5 w-2.5 rounded-sm"
+                style={{ backgroundColor: ASSET_COLORS[index] }}
+                aria-hidden="true"
+              />
+              <span>{asset}</span>
+            </span>
+          ))}
+        </div>
         <div
           role="img"
           aria-label={`${model.label} stacked weekly allocation to BTC, ETH, and USD from ${model.window.start} to ${model.window.end}`}
@@ -685,12 +695,29 @@ export default function ModelPortfolio() {
     url: 'https://panicradar.ai/portfolio',
     noindex: true,
   });
+  const [searchParams, setSearchParams] = useSearchParams();
+  const activeView = searchParams.get('view') === 'backtest' ? 'backtest' : 'weekly';
+  const [weeklyDecisionDate, setWeeklyDecisionDate] = useState(null);
   const [catalog, setCatalog] = useState(null);
   const [loadFailed, setLoadFailed] = useState(false);
   const [diagnosticsBundle, setDiagnosticsBundle] = useState(null);
   const [modelId, setModelId] = useState('macro_allocator');
   const [windowKey, setWindowKey] = useState('full');
   const [selectedDate, setSelectedDate] = useState(null);
+
+  const handleWeeklyDecisionDate = useCallback((date) => {
+    setWeeklyDecisionDate(date);
+  }, []);
+
+  const chooseView = (nextView) => {
+    const next = new URLSearchParams(searchParams);
+    if (nextView === 'weekly') {
+      next.delete('view');
+    } else {
+      next.set('view', 'backtest');
+    }
+    setSearchParams(next, { replace: true });
+  };
 
   useEffect(() => {
     let active = true;
@@ -766,7 +793,7 @@ export default function ModelPortfolio() {
           kicker="Model portfolio · weekly paper & historical replay"
           kickerTick
           title="Model portfolio allocations"
-          description="Track the scheduled weekly Macro Allocator paper target and immutable forward ledger above, then inspect 2016–2026 historical backtest replays against Fixed Mix 60/30/10 below. Research paper only — not live signals or investment advice."
+          description="Track the live scheduled weekly Macro Allocator paper target and forward ledger, or explore the pre-launch 2016–2026 historical backtest replay. Research paper only — not live signals or investment advice."
         />
         <div className="flex items-start gap-2.5 rounded-lg border border-amber-400/25 bg-amber-400/[0.06] px-4 py-3">
           <span className="mt-0.5 text-xs text-amber-300" aria-hidden="true">◆</span>
@@ -782,29 +809,104 @@ export default function ModelPortfolio() {
             })()}
           </p>
         </div>
+
+        <div
+          className="inline-flex flex-wrap gap-1.5 rounded-xl border border-slate-800 bg-slate-900/70 p-1.5"
+          role="tablist"
+          aria-label="Portfolio views"
+        >
+          <button
+            type="button"
+            role="tab"
+            id="tab-weekly"
+            aria-selected={activeView === 'weekly'}
+            aria-controls="panel-weekly"
+            onClick={() => chooseView('weekly')}
+            className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors sm:text-sm ${
+              activeView === 'weekly'
+                ? 'bg-cyan-400/15 text-cyan-100 ring-1 ring-cyan-300/30'
+                : 'text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            <span>Weekly Paper &amp; Forward Ledger</span>
+            <span className="radar-tabular whitespace-nowrap rounded-full bg-slate-950/70 px-2 py-0.5 text-[0.68rem] font-medium text-cyan-300">
+              {weeklyDecisionDate ? `Updated ${weeklyDecisionDate}` : 'Scheduled Fridays'}
+            </span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            id="tab-backtest"
+            aria-selected={activeView === 'backtest'}
+            aria-controls="panel-backtest"
+            onClick={() => chooseView('backtest')}
+            className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors sm:text-sm ${
+              activeView === 'backtest'
+                ? 'bg-cyan-400/15 text-cyan-100 ring-1 ring-cyan-300/30'
+                : 'text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            <span>Historical Backtest (2016–2026)</span>
+            <span className="radar-tabular whitespace-nowrap rounded-full bg-slate-950/70 px-2 py-0.5 text-[0.68rem] font-medium text-slate-400">
+              Frozen {catalog?.as_of || '2026-12-17'}
+            </span>
+          </button>
+        </div>
       </header>
 
-      <div className="space-y-4">
-        <WeeklyInferenceSection />
-        <ForwardPaperSection />
-      </div>
+      {activeView === 'weekly' && (
+        <div id="panel-weekly" role="tabpanel" aria-labelledby="tab-weekly" className="space-y-4">
+          <WeeklyInferenceSection onDecisionDate={handleWeeklyDecisionDate} />
+          <ForwardPaperSection />
+          <Panel pad="md" className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="text-xs leading-relaxed text-slate-400">
+              <span className="font-semibold text-slate-200">Pre-launch historical backtest archive:</span>{' '}
+              Inspect the frozen 2016–2026 walk-forward simulation ({catalog?.as_of || '2026-12-17'}, 552 weekly frames) for Macro Allocator and Adaptive Core against Fixed Mix 60/30/10.
+            </div>
+            <button
+              type="button"
+              onClick={() => chooseView('backtest')}
+              className="shrink-0 self-start rounded-lg border border-slate-700/80 bg-slate-900 px-3 py-1.5 text-xs font-semibold text-cyan-300 transition-colors hover:border-cyan-400/50 hover:text-cyan-200 sm:self-center"
+            >
+              Open Historical Backtest →
+            </button>
+          </Panel>
+        </div>
+      )}
 
-      <section className="space-y-4 border-t border-slate-800/80 pt-8" aria-label="Historical backtest replay">
-        <SectionHeader
-          kicker="Historical research backtest"
-          kickerTick
-          title="Replay-backed model allocations"
-          description="Static historical walk-forward replay from 2016-05-26 through 2026-12-17. Kept separate from the scheduled weekly paper runs above."
-          actions={
-            <span className="radar-chip px-2.5 py-1 text-xs">
-              <span className="text-slate-500">replay coverage</span>
-              <span className="radar-tabular text-slate-300">
-                {catalog?.as_of || 'unavailable'}
-              </span>
-            </span>
-          }
-        />
-      </section>
+      {activeView === 'backtest' && (
+        <div id="panel-backtest" role="tabpanel" aria-labelledby="tab-backtest" className="space-y-8">
+          <section className="space-y-4" aria-label="Historical backtest replay">
+            <SectionHeader
+              kicker="Pre-launch backtest archive · frozen snapshot"
+              kickerTick
+              title="Replay-backed model allocations"
+              description="Static 2016–2026 walk-forward backtest frozen at 2026-12-17. Production Friday cron runs do not overwrite this archive — switch to Weekly Paper above for scheduled live targets."
+              actions={
+                <span className="radar-chip whitespace-nowrap px-2.5 py-1 text-xs">
+                  <span className="text-slate-500">frozen at</span>
+                  <span className="radar-tabular text-slate-300">
+                    {catalog?.as_of || 'unavailable'}
+                  </span>
+                </span>
+              }
+            />
+            {weeklyDecisionDate && (
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-cyan-400/20 bg-cyan-400/[0.05] px-4 py-2.5 text-xs text-slate-300">
+                <span>
+                  Snapshot frozen <span className="radar-tabular whitespace-nowrap text-slate-100">{catalog?.as_of || '2026-12-17'}</span> — superseded for weekly paper tracking by the{' '}
+                  <span className="radar-tabular whitespace-nowrap font-semibold text-cyan-200">{weeklyDecisionDate}</span> scheduled run.
+                </span>
+                <button
+                  type="button"
+                  onClick={() => chooseView('weekly')}
+                  className="font-semibold text-cyan-300 underline hover:text-cyan-200"
+                >
+                  View Weekly Paper →
+                </button>
+              </div>
+            )}
+          </section>
 
       {loadFailed && (
         <Panel pad="lg" role="alert">
@@ -864,35 +966,27 @@ export default function ModelPortfolio() {
               </div>
               <div className="flex flex-wrap items-center gap-3 text-xs text-slate-400">
                 <span>
-                  Coverage through <span className="radar-tabular text-slate-200">{catalog.as_of}</span>
+                  Coverage through <span className="radar-tabular whitespace-nowrap text-slate-200">{catalog.as_of}</span>
                 </span>
                 {selectedModel && (
                   <label className="inline-flex items-center gap-2 text-xs text-slate-400">
                     <span>Historical frame</span>
-                    <span className="relative inline-flex">
-                      <select
-                        id="portfolio-frame"
-                        value={activeDate || ''}
-                        onChange={(event) => setSelectedDate(event.target.value)}
-                        className="min-h-[40px] appearance-none [-webkit-appearance:none] [-moz-appearance:none] bg-none rounded border border-slate-700 bg-slate-900 py-2 pl-3 pr-8 text-xs text-slate-100"
-                      >
-                        {selectedModel.frames
-                          .slice()
-                          .reverse()
-                          .map((frame) => (
-                            <option key={frame.date} value={frame.date}>
-                              {frame.date}
-                              {frame.date === latestDate ? ' · latest' : ''}
-                            </option>
-                          ))}
-                      </select>
-                      <span
-                        aria-hidden="true"
-                        className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-[0.65rem] text-slate-400"
-                      >
-                        ▾
-                      </span>
-                    </span>
+                    <select
+                      id="portfolio-frame"
+                      value={activeDate || ''}
+                      onChange={(event) => setSelectedDate(event.target.value)}
+                      className="min-h-[40px] rounded border border-slate-700 bg-slate-900 py-2 pl-3 pr-3 text-xs text-slate-100"
+                    >
+                      {selectedModel.frames
+                        .slice()
+                        .reverse()
+                        .map((frame) => (
+                          <option key={frame.date} value={frame.date}>
+                            {frame.date}
+                            {frame.date === latestDate ? ' · latest' : ''}
+                          </option>
+                        ))}
+                    </select>
                   </label>
                 )}
                 <Link
@@ -925,7 +1019,7 @@ export default function ModelPortfolio() {
                       <Kicker tick>
                         {activeDate === latestDate ? 'Latest recorded frame' : 'Selected historical frame'}
                       </Kicker>
-                      <p className="font-display mt-2 text-2xl font-semibold tracking-tight text-slate-50">
+                      <p className="font-display radar-tabular mt-2 whitespace-nowrap text-2xl font-semibold tracking-tight text-slate-50">
                         {activeDate}
                       </p>
                       <p className="mt-1 text-sm text-slate-400">
@@ -933,15 +1027,23 @@ export default function ModelPortfolio() {
                       </p>
                     </div>
                     <dl className="mt-5 space-y-2.5 border-t border-slate-800/80 pt-4 text-xs">
-                      <div className="flex justify-between gap-3">
+                      <div className="flex flex-wrap justify-between gap-x-3 gap-y-1">
                         <dt className="text-slate-500">Coverage</dt>
                         <dd className="radar-tabular text-right text-slate-300">
-                          {modelWindowLabel(selectedModel)}
+                          <span className="whitespace-nowrap">
+                            {selectedModel.window.start} → {selectedModel.window.end}
+                          </span>
+                          {selectedModel.window.warmup_end && selectedModel.window.active_start && (
+                            <span className="block text-[0.7rem] text-slate-400">
+                              warmup through <span className="whitespace-nowrap">{selectedModel.window.warmup_end}</span> · active from{' '}
+                              <span className="whitespace-nowrap">{selectedModel.window.active_start}</span>
+                            </span>
+                          )}
                         </dd>
                       </div>
                       <div className="flex justify-between gap-3">
                         <dt className="text-slate-500">Historical frames</dt>
-                        <dd className="radar-tabular text-slate-300">
+                        <dd className="radar-tabular whitespace-nowrap text-slate-300">
                           {selectedModel.frames.length} weekly dates
                         </dd>
                       </div>
@@ -994,6 +1096,8 @@ export default function ModelPortfolio() {
             )}
           </section>
         </>
+      )}
+        </div>
       )}
     </div>
   );
